@@ -7,7 +7,7 @@ const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const stateWith = (room, extra = {}) => ({
   deck: [], room, discard: [], health: 20, maxHealth: 20,
   weapon: null, weaponLastKill: null, potionsUsed: false,
-  fledLastRoom: false, roomsCleared: 0, status: "playing", log: [], lastAction: null,
+  fledLastRoom: false, roomsCleared: 0, actionsThisRoom: 0, status: "playing", log: [], lastAction: null,
   ...extra
 });
 
