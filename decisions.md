@@ -85,3 +85,51 @@ Use generated concept art to explore direction, not as a substitute for producti
 - The equipped weapon accumulates **mild visual wear** as enemies are defeated. Wear is cosmetic feedback that builds gradually; it should remain subtle and must not imply mechanical degradation unless game rules explicitly add such a mechanic.
 - Wear may be represented through small scratches, edge nicks, dulled highlights, or restrained marks. Keep the weapon recognisable and attractive at every wear level.
 - Weapon strength and wear are separate visual dimensions: changing weapon strength selects the appropriate weapon design, while wear communicates use over time. Do not let wear obscure the weapon's tier or identity.
+
+## Skeleton prototype: breathing idle animation
+
+The first animation prototype is one cute-gothic skeleton grunt. The previous highly ornamented hooded-skeleton concept is not the production target: reduce decorative detail so the silhouette and motion read clearly at card size. Keep the sprite modular enough to revise, but do not add layers that do not serve the design or animation.
+
+### Animation principles
+
+- Build the breathing idle as a **coordinated whole-body action**, not a static sprite with only the chest bobbing.
+- Motion should travel through linked body parts with overlap and slight delay. The rib cage/torso initiates the breath; shoulders and arms follow; the skull/head follows slightly later; loose cloth and held equipment have their own delayed follow-through.
+- The legs participate through knee/ankle flex, a subtle weight shift, and tiny foot pivots. Keep the feet's ground-contact points anchored so the skeleton does not slide or float.
+- Move pixel-art parts sparingly. One-pixel shifts and small silhouette changes can be enough; large uniform translation reads as bouncing rather than breathing.
+- Preserve a clean, readable silhouette and repair joints/overlaps on every frame. Do not leave gaps where moved parts meet.
+- The loop must return cleanly to its neutral pose and run continuously without a visible reset.
+- Add personality sparingly: a blink, jaw movement, or tiny gear/weapon adjustment can occur occasionally across several breath cycles. Do not attach a conspicuous fidget to every breath.
+- When multiple cards show the same creature, offset their idle-cycle start times so they do not move in perfect synchrony.
+
+### First prototype target
+
+- Start with a simple front-facing skeleton grunt: clear skull, rib cage, articulated arms and legs, a small ragged cloak/hood accent, and one simple weapon. Avoid excessive buckles, pouches, stitches, armour plates, and tiny ornaments.
+- Use a compact, restricted palette and a consistent sprite canvas/anchor. Final dimensions and palette are to be selected by checking the sprite at its actual in-game card size.
+- Prototype an approximately 6–8-frame breathing loop, roughly 1.2–1.6 seconds per cycle. Use uneven timing if it improves the inhale/hold/exhale feel; frame count and timing should be refined by playback, not treated as fixed rules.
+- Every body/gear section should contribute movement, but not all parts should move in the same direction or by the same amount:
+  1. Neutral grounded pose.
+  2. Inhale begins: rib cage opens, torso rises slightly, shoulders lift.
+  3. Arms and elbows follow; hands and weapon counter-sway.
+  4. Skull/head follows the torso with a slight delay and tilt.
+  5. Brief top-of-breath settle; cloak/hood follows through.
+  6. Exhale: ribs close, torso and shoulders relax.
+  7. Arms, head, cloak and weapon settle in sequence.
+  8. Return to the exact neutral pose.
+- Keep the feet grounded throughout; show leg motion through joints and weight transfer rather than moving the whole sprite vertically.
+- Review the loop at actual card scale and at enlarged nearest-neighbour scale. Watch it continuously for at least 30 seconds, checking for a visible loop seam, jitter, unintended pixel drift, detached joints, foot sliding, and distracting motion.
+
+### Production workflow
+
+1. Draw/approve a simple neutral skeleton sprite before animating.
+2. Separate only the useful moving pieces (for example: pelvis/legs, rib cage/torso, arms, skull, cloak, weapon). The sprite should not become an over-engineered rig.
+3. Animate the base breath with onion-skinning and frame-by-frame cleanup.
+4. Export individually addressable frames plus a small manifest containing canvas size, anchor/pivot, frame order, frame duration, and loop flag.
+5. Test in the four-card room with staggered animation phases.
+6. Approve the breathing loop before producing warcry, attack, and death sequences.
+
+### Research references
+
+- [AdamCYounis — Pixel Art Class: Simple Character Idle Animation](https://www.youtube.com/watch?v=vs-ierVdE7I): sub-pixel adjustments, chest motion, and secondary arm/accessory movement.
+- [Kaiko-Roku — Pixel Art Tutorial 3](https://kaikoroku.wixsite.com/kaiko-roku/pixel-art-tutorial-3): a head/body/arms layered idle, progressive pixel offsets, and in-between cleanup.
+- [AnimSchool — Breathing Life into Idle Animations](https://blog.animschool.edu/2024/06/14/breathing-life-into-idle-animations/): base loop, body-driven overlap, secondary motion, and variation across several loops.
+- [Adafruit — Sprite Animation Fundamentals](https://learn.adafruit.com/makecode-arcade-pixel-animation/sprite-animation-fundamentals): idle as a reusable game animation cycle, from breathing/blinking to more expressive fidgets.
