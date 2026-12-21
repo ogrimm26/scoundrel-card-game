@@ -74,7 +74,7 @@ function render() {
           <div class="room-cards">${game.room.map(cardMarkup).join("") || '<div class="empty-room">The corridor stretches into darkness…</div>'}</div>
           <div class="table-caption"><span>CHOOSE YOUR FATE</span><span>${game.room.length > 1 ? `${game.room.length-1} MORE TO RESOLVE` : "ROOM COMPLETE"}</span></div>
         </div>
-        <div class="room-controls"><span class="hint">${game.deck.length === 0 ? "The final cards. Clear every remaining threat." : game.fledLastRoom ? "You cannot flee two rooms in succession." : "Resolve three cards. Leave one behind."}</span><button id="flee-btn" class="flee-button" ${!roomFull || game.fledLastRoom || game.status !== "playing" ? "disabled" : ""}>↗ &nbsp; FLEE THIS ROOM</button></div>
+        <div class="room-controls"><span class="hint">${game.deck.length === 0 ? "Final descent: clear every remaining threat." : game.fledLastRoom ? "You cannot flee two rooms in succession." : "Swipe monsters right to strike or left to brace. Swipe potions and weapons up."}</span><button id="flee-btn" class="flee-button" ${!roomFull || game.fledLastRoom || game.status !== "playing" ? "disabled" : ""}>↗ &nbsp; FLEE THIS ROOM</button></div>
       </section>
       <section class="lower-grid">
         <div class="action-panel">
