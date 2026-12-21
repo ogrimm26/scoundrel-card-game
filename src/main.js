@@ -6,14 +6,47 @@ let selected = null;
 let showRules = false;
 const app = document.querySelector("#app");
 
+function cardArt(card) {
+  if (isMonster(card)) {
+    const beast = card.suit === "♠" ? "MARAUDER" : "WRAITH";
+    return `<svg class="card-art monster-art" viewBox="0 0 120 116" aria-hidden="true">
+      <defs><linearGradient id="beastGlow" x2="0" y2="1"><stop stop-color="#a85c43"/><stop offset="1" stop-color="#291d20"/></linearGradient></defs>
+      <path d="M8 105 18 76 12 54 30 63 39 28 53 48 67 17 77 48 99 35 91 65 111 83 91 105Z" fill="#171b1b" stroke="#b17a58" stroke-width="2"/>
+      <path d="M35 68 45 53 60 58 75 51 88 69 83 91 62 101 40 91Z" fill="url(#beastGlow)" stroke="#d19a69" stroke-width="2"/>
+      <path d="m43 72 12 3-9 5Zm32 0-12 3 9 5Z" fill="#f3bd73"/><path d="m53 88 9 5 9-5" fill="none" stroke="#e6c9a0" stroke-width="2"/>
+      <path d="m28 60-15-19 25 9m45-2 18-20-7 30" fill="#3c2928" stroke="#b17a58" stroke-width="2"/>
+      <text x="60" y="112" text-anchor="middle" fill="#d5a77b" font-size="7" letter-spacing="2">${beast}</text>
+    </svg>`;
+  }
+  if (isPotion(card)) return `<svg class="card-art potion-art" viewBox="0 0 120 116" aria-hidden="true">
+    <path d="M45 12h30v18l9 10v52q0 9-9 9H45q-9 0-9-9V40l9-10Z" fill="#6e3e39" stroke="#d6b98a" stroke-width="3"/>
+    <path d="M39 60h42v32q0 5-6 5H45q-6 0-6-5Z" fill="#b44f54" opacity=".9"/>
+    <path d="M45 12h30v10H45Z" fill="#d9c69c"/><path d="M48 48q12-12 24 0" fill="none" stroke="#f2c5a0" stroke-width="3"/>
+    <path d="m60 57 4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1Z" fill="#f1c67e"/>
+    <circle cx="29" cy="54" r="3" fill="#e5bd83"/><circle cx="92" cy="42" r="2" fill="#e5bd83"/>
+    <text x="60" y="112" text-anchor="middle" fill="#d5b68b" font-size="7" letter-spacing="2">ELIXIR</text>
+  </svg>`;
+  return `<svg class="card-art weapon-art" viewBox="0 0 120 116" aria-hidden="true">
+    <path d="M60 10 70 67 60 83 50 67Z" fill="#c7d0c9" stroke="#f0dfb7" stroke-width="2"/>
+    <path d="m60 83 0 22m-21-25h42l-8 8H47Z" fill="#a67a43" stroke="#e0bd7e" stroke-width="2"/>
+    <path d="M52 23 60 12 68 23 60 61Z" fill="#f3f0dc" opacity=".55"/>
+    <circle cx="60" cy="86" r="4" fill="#e3c18b"/>
+    <path d="M19 94 39 75m62 19L81 75" stroke="#9b754b" stroke-width="2"/>
+    <text x="60" y="112" text-anchor="middle" fill="#d5b68b" font-size="7" letter-spacing="2">RELIC</text>
+  </svg>`;
+}
+
 function cardMarkup(card, index) {
   const monster = isMonster(card);
   const type = monster ? "MONSTER" : isPotion(card) ? "POTION" : "WEAPON";
   const tone = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
   const disabled = game.status !== "playing" || selected !== null;
-  return `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}">
+  const gesture = monster ? "Swipe right: strike · left: brace" : isPotion(card) ? "Swipe up: drink" : "Swipe up: equip";
+  return `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}. ${gesture}">
     <span class="corner"><b>${rankLabel(card.rank)}</b><i>${card.suit}</i></span>
-    <span class="card-center"><span class="suit-large">${card.suit}</span><small>${type}</small><strong>${card.rank}</strong></span>
+    ${cardArt(card)}
+    <span class="card-title">${monster ? card.suit === "♠" ? "DREAD KNIGHT" : "CAVE FIEND" : isPotion(card) ? "HEALING DRAUGHT" : "STEEL RELIC"}</span>
+    <span class="card-value">${card.rank} <small>${type}</small></span>
     <span class="corner bottom"><b>${rankLabel(card.rank)}</b><i>${card.suit}</i></span>
   </button>`;
 }
@@ -82,17 +115,71 @@ function endModal() {
   return `<div class="overlay"><div class="modal end-modal"><span class="eyebrow">${won?"DUNGEON CLEARED":"THE END OF THE DESCENT"}</span><h2>${won?"You made it out.":"The dungeon wins."}</h2><p class="modal-copy">${won?"Against all odds, you survived all 44 cards.":"Your adventure ends here. Every run teaches you something."}</p><div class="end-score"><b>${game.health}</b><span>FINAL HEALTH</span></div><button class="primary-button" id="play-again">↻ &nbsp; PLAY AGAIN</button></div></div>`;
 }
 
+function resolveGesture(cardId, direction) {
+  const card = game.room.find(c => c.id === cardId);
+  if (!card) return;
+  if (isMonster(card)) {
+    const canWeapon = game.weapon && (game.weaponLastKill === null || card.rank < game.weaponLastKill);
+    if (direction === "right" && canWeapon) {
+      game = resolveCard(game, cardId, "weapon");
+      showImpact("slash", "STRIKE!");
+    } else {
+      game = resolveCard(game, cardId, "bare");
+      showImpact("block", "BRACE!");
+    }
+  } else {
+    game = resolveCard(game, cardId);
+    showImpact(isPotion(card) ? "heal" : "equip", isPotion(card) ? "RESTORED" : "EQUIPPED");
+  }
+  selected = null;
+  render();
+  showImpact(isMonster(card) ? direction === "right" ? "slash" : "block" : isPotion(card) ? "heal" : "equip",
+    isMonster(card) ? direction === "right" ? "STRIKE!" : "BRACE!" : isPotion(card) ? "RESTORED" : "EQUIPPED");
+}
+
+function showImpact(kind, label) {
+  const layer = document.createElement("div");
+  layer.className = `impact impact-${kind}`;
+  layer.innerHTML = `<span>${kind === "slash" ? "⚔" : kind === "block" ? "⬡" : kind === "heal" ? "✦" : "✧"}</span><b>${label}</b>`;
+  document.querySelector(".room-table")?.append(layer);
+  setTimeout(() => layer.remove(), 850);
+}
+
 function bind() {
-  document.querySelectorAll("[data-card]").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.card;render();}));
-  document.querySelectorAll("[data-mode]").forEach(el=>el.addEventListener("click",()=>{game=resolveCard(game,selected,el.dataset.mode);selected=null;render();}));
-  document.getElementById("confirm-card")?.addEventListener("click",()=>{game=resolveCard(game,selected);selected=null;render();});
-  document.querySelectorAll("#cancel-action").forEach(el=>el.addEventListener("click",()=>{selected=null;render();}));
-  document.getElementById("flee-btn")?.addEventListener("click",()=>{game=fleeRoom(game);render();});
-  document.getElementById("restart-btn")?.addEventListener("click",()=>{if(confirm("Start a new run? Your current adventure will be lost.")){game=createGame();selected=null;render();}});
-  document.getElementById("play-again")?.addEventListener("click",()=>{game=createGame();selected=null;render();});
-  document.getElementById("rules-btn")?.addEventListener("click",()=>{showRules=true;render();});
-  document.getElementById("close-rules")?.addEventListener("click",()=>{showRules=false;render();});
-  document.getElementById("rules-overlay")?.addEventListener("click",e=>{if(e.target.id==="rules-overlay"){showRules=false;render();}});
+  document.querySelectorAll("[data-card]").forEach(el => {
+    el.addEventListener("click", () => { selected = el.dataset.card; render(); });
+    let startX = 0, startY = 0;
+    el.addEventListener("pointerdown", e => { startX = e.clientX; startY = e.clientY; el.dataset.dragging = "1"; });
+    el.addEventListener("pointerup", e => {
+      if (el.dataset.dragging !== "1") return;
+      delete el.dataset.dragging;
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return;
+      e.preventDefault();
+      const card = game.room.find(c => c.id === el.dataset.card);
+      if (!card) return;
+      if (isMonster(card)) resolveGesture(card.id, dx > 0 ? "right" : "left");
+      else if (dy < 0) resolveGesture(card.id, "up");
+      else { selected = card.id; render(); }
+    });
+    el.addEventListener("pointercancel", () => delete el.dataset.dragging);
+  });
+  document.querySelectorAll("[data-mode]").forEach(el => el.addEventListener("click", () => {
+    game = resolveCard(game, selected, el.dataset.mode); selected = null; render();
+    showImpact(el.dataset.mode === "weapon" ? "slash" : "block", el.dataset.mode === "weapon" ? "STRIKE!" : "BRACE!");
+  }));
+  document.getElementById("confirm-card")?.addEventListener("click", () => {
+    const card = game.room.find(c => c.id === selected);
+    game = resolveCard(game, selected); selected = null; render();
+    showImpact(card && isPotion(card) ? "heal" : "equip", card && isPotion(card) ? "RESTORED" : "EQUIPPED");
+  });
+  document.querySelectorAll("#cancel-action").forEach(el => el.addEventListener("click", () => { selected = null; render(); }));
+  document.getElementById("flee-btn")?.addEventListener("click", () => { game = fleeRoom(game); render(); });
+  document.getElementById("restart-btn")?.addEventListener("click", () => { if (confirm("Start a new run? Your current adventure will be lost.")) { game = createGame(); selected = null; render(); } });
+  document.getElementById("play-again")?.addEventListener("click", () => { game = createGame(); selected = null; render(); });
+  document.getElementById("rules-btn")?.addEventListener("click", () => { showRules = true; render(); });
+  document.getElementById("close-rules")?.addEventListener("click", () => { showRules = false; render(); });
+  document.getElementById("rules-overlay")?.addEventListener("click", e => { if (e.target.id === "rules-overlay") { showRules = false; render(); } });
 }
 
 render();
