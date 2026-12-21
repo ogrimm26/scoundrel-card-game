@@ -1,0 +1,101 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createDeck, createGame, resolveCard, fleeRoom, isMonster } from "../src/game.js";
+
+const fixedRandom = () => 0.5;
+const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
+const stateWith = (room, extra = {}) => ({
+  deck: [], room, discard: [], health: 20, maxHealth: 20,
+  weapon: null, weaponLastKill: null, potionsUsed: false,
+  fledLastRoom: false, roomsCleared: 0, status: "playing", log: [], lastAction: null,
+  ...extra
+});
+
+test("deck contains exactly 44 cards with the correct suit composition", () => {
+  const deck = createDeck();
+  assert.equal(deck.length, 44);
+  assert.equal(deck.filter(c => isMonster(c)).length, 26);
+  assert.equal(deck.filter(c => c.suit === "♦").length, 9);
+  assert.equal(deck.filter(c => c.suit === "♥").length, 9);
+  assert.equal(new Set(deck.map(c => c.id)).size, 44);
+});
+
+test("new game starts at 20 HP with a four-card room", () => {
+  const game = createGame(fixedRandom);
+  assert.equal(game.health, 20);
+  assert.equal(game.room.length, 4);
+  assert.equal(game.deck.length, 40);
+});
+
+test("weapon reduces damage and becomes bound to the last monster killed", () => {
+  const game = stateWith([card("♠", 5), card("♣", 4)], { weapon: card("♦", 3) });
+  const first = resolveCard(game, "♠-5", "weapon");
+  assert.equal(first.health, 18);
+  assert.equal(first.weaponLastKill, 5);
+  const second = resolveCard(first, "♣-4", "weapon");
+  assert.equal(second.health, 17);
+  assert.equal(second.weaponLastKill, 4);
+});
+
+test("weapon cannot fight an equal or stronger monster after binding", () => {
+  const game = stateWith([card("♠", 7), card("♣", 7)], {
+    weapon: card("♦", 5), weaponLastKill: 7
+  });
+  const next = resolveCard(game, "♣-7", "weapon");
+  assert.equal(next.health, 13);
+  assert.equal(next.weaponLastKill, 7);
+});
+
+test("barehanded combat always deals full monster damage", () => {
+  const game = stateWith([card("♠", 6)], { weapon: card("♦", 9) });
+  const next = resolveCard(game, "♠-6", "bare");
+  assert.equal(next.health, 14);
+  assert.equal(next.weaponLastKill, null);
+});
+
+test("potions heal to a maximum of 20 and only one works per room", () => {
+  const game = stateWith([card("♥", 8), card("♥", 5)], { health: 15 });
+  const first = resolveCard(game, "♥-8");
+  assert.equal(first.health, 20);
+  const second = resolveCard(first, "♥-5");
+  assert.equal(second.health, 20);
+});
+
+test("new weapon replaces old weapon and resets binding", () => {
+  const game = stateWith([card("♦", 8)], {
+    weapon: card("♦", 4), weaponLastKill: 3
+  });
+  const next = resolveCard(game, "♦-8");
+  assert.equal(next.weapon.rank, 8);
+  assert.equal(next.weaponLastKill, null);
+  assert.equal(next.discard[0].rank, 4);
+});
+
+test("a room resolves after three cards and carries the fourth forward", () => {
+  const game = stateWith([card("♥", 2), card("♦", 3), card("♠", 4), card("♣", 5)], {
+    deck: [card("♥", 6), card("♦", 7), card("♠", 8)]
+  });
+  let next = resolveCard(game, "♥-2");
+  next = resolveCard(next, "♦-3");
+  next = resolveCard(next, "♠-4");
+  assert.equal(next.room.length, 4);
+  assert.equal(next.room[0].rank, 5);
+  assert.equal(next.roomsCleared, 1);
+});
+
+test("flee moves the room to the bottom and cannot be repeated consecutively", () => {
+  const room = [card("♠", 2), card("♣", 3), card("♥", 4), card("♦", 5)];
+  const deck = [card("♠", 6), card("♣", 7), card("♥", 8), card("♦", 9)];
+  const next = fleeRoom(stateWith(room, { deck }));
+  assert.equal(next.room[0].rank, 6);
+  assert.equal(next.deck.length, 4);
+  assert.equal(next.fledLastRoom, true);
+  assert.equal(fleeRoom(next), next);
+});
+
+test("death ends the run immediately", () => {
+  const game = stateWith([card("♠", 14)], { health: 3 });
+  const next = resolveCard(game, "♠-14", "bare");
+  assert.equal(next.health, 0);
+  assert.equal(next.status, "lost");
+});
