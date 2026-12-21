@@ -34,6 +34,7 @@ export function createGame(random = Math.random) {
     potionsUsed: false,
     fledLastRoom: false,
     roomsCleared: 0,
+    actionsThisRoom: 0,
     status: "playing",
     log: ["You descend into the dungeon. Four cards wait in the dark."],
     lastAction: null
@@ -48,6 +49,7 @@ function finishRoom(state) {
   state.roomsCleared += 1;
   state.potionsUsed = false;
   state.fledLastRoom = false;
+  state.actionsThisRoom = 0;
   if (state.health <= 0) {
     state.health = 0;
     state.status = "lost";
@@ -74,6 +76,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
   const state = structuredClone(game);
   state.room.splice(index, 1);
   state.lastAction = { cardId, mode };
+  state.actionsThisRoom += 1;
 
   if (isMonster(card)) {
     const canUseWeapon = state.weapon && (state.weaponLastKill === null || card.rank < state.weaponLastKill);
@@ -109,12 +112,11 @@ export function resolveCard(game, cardId, mode = "weapon") {
     return state;
   }
 
-  if (state.room.length === 1) finishRoom(state);
-  else if (state.room.length === 0) {
+  if (state.room.length === 0) {
     state.roomsCleared += 1;
     state.status = "won";
     note(state, "The dungeon is silent. You made it out alive.");
-  }
+  } else if (state.actionsThisRoom === 3 && state.room.length === 1) finishRoom(state);
   return state;
 }
 
@@ -125,6 +127,7 @@ export function fleeRoom(game) {
   state.room = [];
   state.fledLastRoom = true;
   state.potionsUsed = false;
+  state.actionsThisRoom = 0;
   note(state, "You flee. The room returns to the bottom of the dungeon.");
   while (state.room.length < 4 && state.deck.length > 0) state.room.push(state.deck.shift());
   if (state.room.length === 0) state.status = "won";
