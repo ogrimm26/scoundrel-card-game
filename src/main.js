@@ -4,6 +4,7 @@ import "./style.css";
 let game = createGame();
 let selected = null;
 let showRules = false;
+let suppressCardClick = false;
 const app = document.querySelector("#app");
 
 function cardArt(card) {
@@ -147,7 +148,7 @@ function showImpact(kind, label) {
 
 function bind() {
   document.querySelectorAll("[data-card]").forEach(el => {
-    el.addEventListener("click", () => { selected = el.dataset.card; render(); });
+    el.addEventListener("click", () => { if (suppressCardClick) { suppressCardClick = false; return; } selected = el.dataset.card; render(); });
     let startX = 0, startY = 0;
     el.addEventListener("pointerdown", e => { startX = e.clientX; startY = e.clientY; el.dataset.dragging = "1"; });
     el.addEventListener("pointerup", e => {
@@ -156,6 +157,7 @@ function bind() {
       const dx = e.clientX - startX, dy = e.clientY - startY;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return;
       e.preventDefault();
+      suppressCardClick = true;
       const card = game.room.find(c => c.id === el.dataset.card);
       if (!card) return;
       if (isMonster(card)) resolveGesture(card.id, dx > 0 ? "right" : "left");
