@@ -109,7 +109,12 @@ export function resolveCard(game, cardId, mode = "weapon") {
     return state;
   }
 
-  if (state.room.length === 1) finishRoom(state);
+  if (state.room.length === 1 && state.deck.length > 0) finishRoom(state);
+  else if (state.room.length === 0) {
+    state.roomsCleared += 1;
+    state.status = "won";
+    note(state, "The dungeon is silent. You made it out alive.");
+  }
   return state;
 }
 
