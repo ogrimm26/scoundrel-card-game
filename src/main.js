@@ -9,31 +9,28 @@ const app = document.querySelector("#app");
 
 function cardArt(card) {
   if (isMonster(card)) {
-    const beast = card.suit === "♠" ? "MARAUDER" : "WRAITH";
-    return `<svg class="card-art monster-art" viewBox="0 0 120 116" aria-hidden="true">
-      <defs><linearGradient id="beastGlow" x2="0" y2="1"><stop stop-color="#a85c43"/><stop offset="1" stop-color="#291d20"/></linearGradient></defs>
-      <path d="M8 105 18 76 12 54 30 63 39 28 53 48 67 17 77 48 99 35 91 65 111 83 91 105Z" fill="#171b1b" stroke="#b17a58" stroke-width="2"/>
-      <path d="M35 68 45 53 60 58 75 51 88 69 83 91 62 101 40 91Z" fill="url(#beastGlow)" stroke="#d19a69" stroke-width="2"/>
-      <path d="m43 72 12 3-9 5Zm32 0-12 3 9 5Z" fill="#f3bd73"/><path d="m53 88 9 5 9-5" fill="none" stroke="#e6c9a0" stroke-width="2"/>
-      <path d="m28 60-15-19 25 9m45-2 18-20-7 30" fill="#3c2928" stroke="#b17a58" stroke-width="2"/>
-      <text x="60" y="112" text-anchor="middle" fill="#d5a77b" font-size="7" letter-spacing="2">${beast}</text>
+    const wraith = card.suit === "♠";
+    return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="5" y="1" width="2" height="2" fill="#d7a45f"/><rect x="9" y="1" width="2" height="2" fill="#d7a45f"/>
+      <rect x="3" y="3" width="10" height="2" fill="#46332d"/><rect x="2" y="5" width="12" height="6" fill="${wraith?"#697b75":"#9a5540"}"/>
+      <rect x="4" y="4" width="8" height="7" fill="${wraith?"#91a59a":"#c1784e"}"/>
+      <rect x="4" y="6" width="2" height="2" fill="#f5d27a"/><rect x="10" y="6" width="2" height="2" fill="#f5d27a"/>
+      <rect x="6" y="9" width="4" height="1" fill="#302321"/><rect x="5" y="11" width="6" height="2" fill="#46332d"/>
+      <rect x="1" y="8" width="2" height="4" fill="#46332d"/><rect x="13" y="8" width="2" height="4" fill="#46332d"/>
+      <rect x="3" y="13" width="10" height="2" fill="#292a25"/>
     </svg>`;
   }
-  if (isPotion(card)) return `<svg class="card-art potion-art" viewBox="0 0 120 116" aria-hidden="true">
-    <path d="M45 12h30v18l9 10v52q0 9-9 9H45q-9 0-9-9V40l9-10Z" fill="#6e3e39" stroke="#d6b98a" stroke-width="3"/>
-    <path d="M39 60h42v32q0 5-6 5H45q-6 0-6-5Z" fill="#b44f54" opacity=".9"/>
-    <path d="M45 12h30v10H45Z" fill="#d9c69c"/><path d="M48 48q12-12 24 0" fill="none" stroke="#f2c5a0" stroke-width="3"/>
-    <path d="m60 57 4 9 10 1-8 7 2 10-8-5-8 5 2-10-8-7 10-1Z" fill="#f1c67e"/>
-    <circle cx="29" cy="54" r="3" fill="#e5bd83"/><circle cx="92" cy="42" r="2" fill="#e5bd83"/>
-    <text x="60" y="112" text-anchor="middle" fill="#d5b68b" font-size="7" letter-spacing="2">ELIXIR</text>
+  if (isPotion(card)) return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="6" y="1" width="4" height="2" fill="#d9c49a"/><rect x="5" y="3" width="6" height="2" fill="#896044"/>
+    <rect x="4" y="5" width="8" height="8" fill="#9c4d54"/><rect x="5" y="6" width="6" height="6" fill="#d36b68"/>
+    <rect x="6" y="7" width="2" height="2" fill="#f4d59a"/><rect x="8" y="9" width="2" height="2" fill="#f4d59a"/>
+    <rect x="3" y="8" width="1" height="3" fill="#f1c77d"/><rect x="12" y="6" width="1" height="3" fill="#f1c77d"/>
+    <rect x="5" y="13" width="6" height="1" fill="#6e3940"/>
   </svg>`;
-  return `<svg class="card-art weapon-art" viewBox="0 0 120 116" aria-hidden="true">
-    <path d="M60 10 70 67 60 83 50 67Z" fill="#c7d0c9" stroke="#f0dfb7" stroke-width="2"/>
-    <path d="m60 83 0 22m-21-25h42l-8 8H47Z" fill="#a67a43" stroke="#e0bd7e" stroke-width="2"/>
-    <path d="M52 23 60 12 68 23 60 61Z" fill="#f3f0dc" opacity=".55"/>
-    <circle cx="60" cy="86" r="4" fill="#e3c18b"/>
-    <path d="M19 94 39 75m62 19L81 75" stroke="#9b754b" stroke-width="2"/>
-    <text x="60" y="112" text-anchor="middle" fill="#d5b68b" font-size="7" letter-spacing="2">RELIC</text>
+  return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="7" y="1" width="2" height="10" fill="#dce4dc"/><rect x="6" y="3" width="4" height="6" fill="#f1e8c9"/>
+    <rect x="3" y="10" width="10" height="2" fill="#9b7044"/><rect x="7" y="12" width="2" height="3" fill="#9b7044"/>
+    <rect x="5" y="11" width="6" height="1" fill="#e1c18a"/><rect x="6" y="2" width="4" height="1" fill="#fff7dc"/>
   </svg>`;
 }
 
