@@ -99,3 +99,15 @@ test("death ends the run immediately", () => {
   assert.equal(next.health, 0);
   assert.equal(next.status, "lost");
 });
+
+test("the final partial room must be completely cleared to win", () => {
+  const game = stateWith([card("♥", 2), card("♦", 3), card("♠", 4), card("♣", 5)]);
+  let next = resolveCard(game, "♥-2");
+  next = resolveCard(next, "♦-3");
+  next = resolveCard(next, "♠-4");
+  assert.equal(next.status, "playing");
+  assert.equal(next.room.length, 1);
+  next = resolveCard(next, "♣-5", "bare");
+  assert.equal(next.status, "won");
+  assert.equal(next.room.length, 0);
+});
