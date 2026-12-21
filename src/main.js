@@ -158,6 +158,7 @@ function bind() {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return;
       e.preventDefault();
       suppressCardClick = true;
+      setTimeout(() => { suppressCardClick = false; }, 350);
       const card = game.room.find(c => c.id === el.dataset.card);
       if (!card) return;
       if (isMonster(card)) resolveGesture(card.id, dx > 0 ? "right" : "left");
