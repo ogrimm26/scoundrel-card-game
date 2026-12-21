@@ -68,3 +68,20 @@ Each monster suit/family contains 13 ranks, with the same tier mapping:
 5. Only then expand the environment stages, monster families, weapons, potions, and animation library.
 
 Use generated concept art to explore direction, not as a substitute for production-ready, independently usable assets. Avoid producing the entire deck or a large asset catalogue before the visual and animation prototype has been approved.
+
+## First-person viewpoint and encounter structure
+
+- The game is presented from a **first-person viewpoint (FPS)**. There is no visible player character, avatar, or body in the scene.
+- The player experience is framed as being alone in the dungeon, facing the **four cards in the current room**. The cards are the focal point of the encounter.
+- Do not design a third-person character, character portrait, player sprite, or over-the-shoulder composition. The environment should imply the player's presence through the viewpoint and UI only.
+- A dungeon stage transition occurs **after every four fights**. Each transition signals that the player is delving deeper into the dungeon. This is a deliberate progression beat, not a transition after every room/card.
+- Stage transitions should communicate depth and atmosphere while preserving the first-person viewpoint.
+
+## Equipped weapon and weapon wear
+
+- The UI includes a visible representation of the player's **currently equipped weapon**.
+- The displayed weapon changes when the equipped weapon changes, and its visual design should communicate the weapon's strength/tier.
+- Weapon presentation is part of the persistent player UI, distinct from weapon cards in the room.
+- The equipped weapon accumulates **mild visual wear** as enemies are defeated. Wear is cosmetic feedback that builds gradually; it should remain subtle and must not imply mechanical degradation unless game rules explicitly add such a mechanic.
+- Wear may be represented through small scratches, edge nicks, dulled highlights, or restrained marks. Keep the weapon recognisable and attractive at every wear level.
+- Weapon strength and wear are separate visual dimensions: changing weapon strength selects the appropriate weapon design, while wear communicates use over time. Do not let wear obscure the weapon's tier or identity.
