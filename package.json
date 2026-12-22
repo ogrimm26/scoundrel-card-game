@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test"
+    "test": "node --test",
+    "simulate": "node sim/simulate.js"
   },
   "devDependencies": {
     "vite": "^6.0.0"

@@ -21,9 +21,15 @@ export function shuffle(cards, random = Math.random) {
   return result;
 }
 
-export function createGame(random = Math.random) {
+// Rule variants, for the balance simulator. The default follows the printed rules: after a kill, a weapon
+// can only fight monsters of strictly lower rank ("lt"). "lte" is the common house rule that also allows
+// a monster of equal rank.
+export const DEFAULT_RULES = Object.freeze({ weaponCeiling: "lt" });
+
+export function createGame(random = Math.random, rules = DEFAULT_RULES) {
   const deck = shuffle(createDeck(), random);
   return {
+    rules: { ...DEFAULT_RULES, ...rules },
     deck,
     room: deck.splice(0, 4),
     discard: [],
@@ -39,6 +45,42 @@ export function createGame(random = Math.random) {
     log: ["You descend into the dungeon. Four cards wait in the dark."],
     lastAction: null
   };
+}
+
+// Whether the equipped weapon may fight this monster under the weapon's binding.
+export function canUseWeapon(game, card) {
+  if (!game.weapon || !isMonster(card)) return false;
+  if (game.weaponLastKill === null) return true;
+  return game.rules?.weaponCeiling === "lte" ? card.rank <= game.weaponLastKill : card.rank < game.weaponLastKill;
+}
+
+// Fleeing is only possible before touching a full room, never twice in a row, and only when there is a
+// dungeon to flee into: with an empty dungeon the same four cards would simply come back.
+export function canFlee(game) {
+  return game.status === "playing" && !game.fledLastRoom && game.room.length === 4
+    && game.actionsThisRoom === 0 && game.deck.length > 0;
+}
+
+// How many more cards must be resolved before the room ends. In the final room (dungeon empty) that is
+// every card left, since the game is only won once all 44 cards are dealt with.
+export function cardsToResolve(game) {
+  if (game.status !== "playing") return 0;
+  if (game.deck.length === 0) return game.room.length;
+  return Math.max(0, 3 - game.actionsThisRoom);
+}
+
+// The printed scoring. A win scores the health left, plus the potion's value if the last card was a
+// potion and health is full (best possible: 30). A loss scores the (non-positive) health minus every
+// monster still in the room or the dungeon.
+export function scoreGame(game) {
+  const life = game.lifeAtEnd ?? game.health;
+  if (game.status === "lost") {
+    const left = [...game.room, ...game.deck].filter(isMonster).reduce((sum, c) => sum + c.rank, 0);
+    return Math.min(0, life) - left;
+  }
+  if (game.status !== "won") return null;
+  const last = game.lastAction && game.discard.find((c) => c.id === game.lastAction.cardId);
+  return life + (last && isPotion(last) && life === game.maxHealth ? last.rank : 0);
 }
 
 function note(state, message) {
@@ -79,8 +121,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
   state.actionsThisRoom += 1;
 
   if (isMonster(card)) {
-    const canUseWeapon = state.weapon && (state.weaponLastKill === null || card.rank < state.weaponLastKill);
-    const useWeapon = mode === "weapon" && canUseWeapon;
+    const useWeapon = mode === "weapon" && canUseWeapon(state, card);
     const damage = useWeapon ? Math.max(0, card.rank - state.weapon.rank) : card.rank;
     state.health -= damage;
     if (useWeapon) {
@@ -106,6 +147,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
   }
 
   if (state.health <= 0) {
+    state.lifeAtEnd = state.health;
     state.health = 0;
     state.status = "lost";
     note(state, "Your light goes out. The dungeon claims another soul.");
@@ -114,6 +156,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
 
   if (state.room.length === 0) {
     state.roomsCleared += 1;
+    state.lifeAtEnd = state.health;
     state.status = "won";
     note(state, "The dungeon is silent. You made it out alive.");
   } else if (state.actionsThisRoom === 3 && state.room.length === 1) finishRoom(state);
@@ -121,7 +164,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
 }
 
 export function fleeRoom(game) {
-  if (game.status !== "playing" || game.fledLastRoom || game.room.length !== 4) return game;
+  if (!canFlee(game)) return game;
   const state = structuredClone(game);
   state.deck.push(...state.room);
   state.room = [];
