@@ -1,5 +1,5 @@
 import { GRUNT_CLIPS } from "./grunt-data.js";
-import { TIER_CLIPS } from "./skeleton-data.js";
+import { TIER_CLIPS, TIER_HIT } from "./skeleton-data.js";
 
 // Sheets for ranks 6 to A: 48x48 frames in one row. Idle: four frames, played like the grunt's idle.
 // Attack, full death and short death: frame timings in skeleton-data.js (generated with the sheets).
@@ -41,10 +41,16 @@ export function playTierFight(cardEl, clips) {
   const frames = clips.flatMap((clip) => timing[clip].map((ms, i) => ({ clip, i, ms, n: timing[clip].length })));
   frames[frames.length - 1].ms = LAST_HOLD_MS;
   const entry = { ghost, timer: null, done: false };
+  const hit = TIER_HIT[rank];
   const show = ({ clip, i, n }) => {
     sprite.style.backgroundImage = `url("${SHEETS[rank][clip]}")`;
     sprite.style.backgroundSize = `calc(48px * var(--a) * ${n}) 100%`;
     sprite.style.backgroundPositionX = `calc(-48px * var(--a) * ${i})`;
+    // The blow lands: the art pops toward the player and shakes, harder for higher tiers.
+    if (clip === "attack" && hit && i === hit.frame) ghost.classList.add(`tier-hit-${hit.tier}`);
+    // The killing blow: on the full death's hit frame the copy flashes and shakes; a small thud when the skull lands.
+    if (clip === "death" && hit && i === 1) ghost.classList.add("tier-death-hit", `tier-hit-${hit.tier}`);
+    if (clip === "death" && i === 8) { ghost.classList.remove(`tier-hit-${hit?.tier}`); ghost.classList.add("tier-thud"); }
   };
   const leave = (delay) => {
     entry.done = true;
