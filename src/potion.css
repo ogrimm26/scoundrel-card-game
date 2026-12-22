@@ -1,0 +1,17 @@
+/* Potion cards (hearts 2 to 10): the monster card's pixel frame and Dusk violet face, the potion in the same
+   48px art box as the skeletons, and the red-suit gothic index shared with the weapon cards.
+   --b scales the 9-slice border, --a the sprite (whole pixels only). The .red in each selector lets these
+   rules beat style.css's ivory .playing-card.potion. */
+.playing-card.potion.red{--b:2;--a:2;background:#3a2347;background-clip:padding-box;border-radius:0;border:calc(7px*var(--b)) solid transparent;border-image:url("./assets/grunt/card_border.png") 7 / calc(7px*var(--b)) stretch;padding:calc(3px*var(--b));image-rendering:pixelated;overflow:visible;box-shadow:4px 5px 0 #080b09;color:#f2907f}
+.playing-card.potion.red:before,.playing-card.potion.red:after{display:none}
+.playing-card.potion.red .corner{position:relative;z-index:1;color:#f2907f;--gs:var(--b);--gothic-shadow:#1d1024}
+.playing-card.potion.red .card-title,.playing-card.potion.red .card-value{display:none}
+.playing-card.potion.red .card-center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.potion-art{display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));background:url("./assets/grunt/card_shadow.png") 0 0/100% 100%;image-rendering:pixelated}
+.potion-sprite{display:block;width:100%;height:100%;background:0 0/calc(48px*var(--a)*8) 100% no-repeat;image-rendering:pixelated;animation:potion-idle 1.6s steps(8) infinite}
+@keyframes potion-idle{to{background-position-x:calc(-48px*var(--a)*8)}}
+@media(max-width:946px){.playing-card.potion.red{--b:1}}
+@media(max-width:813px){.playing-card.potion.red{--a:1}}
+@media(max-width:650px){.playing-card.potion.red .corner.bottom{visibility:hidden}.playing-card.potion.red .card-center{padding-bottom:calc(3px*var(--b))}}
+/* Reduced motion: the first frame, still. */
+@media(prefers-reduced-motion:reduce){.potion-sprite{animation:none}}

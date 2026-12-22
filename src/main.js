@@ -2,6 +2,7 @@ import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPo
 import "./style.css";
 import { fightClips } from "./grunt.js";
 import { gruntFrame, gruntArt, playGruntFight } from "./grunt-view.js";
+import { potionCardArt } from "./potion-view.js";
 import { skeletonArt, tierClips } from "./skeleton.js";
 import { tierArt, playTierFight } from "./skeleton-view.js";
 import { gothicIndex, gothicText } from "./gothic.js";
@@ -26,13 +27,7 @@ function cardArt(card) {
       <rect x="3" y="13" width="10" height="2" fill="#292a25"/>
     </svg>`;
   }
-  if (isPotion(card)) return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="6" y="1" width="4" height="2" fill="#d9c49a"/><rect x="5" y="3" width="6" height="2" fill="#896044"/>
-    <rect x="4" y="5" width="8" height="8" fill="#9c4d54"/><rect x="5" y="6" width="6" height="6" fill="#d36b68"/>
-    <rect x="6" y="7" width="2" height="2" fill="#f4d59a"/><rect x="8" y="9" width="2" height="2" fill="#f4d59a"/>
-    <rect x="3" y="8" width="1" height="3" fill="#f1c77d"/><rect x="12" y="6" width="1" height="3" fill="#f1c77d"/>
-    <rect x="5" y="13" width="6" height="1" fill="#6e3940"/>
-  </svg>`;
+  if (isPotion(card)) return potionCardArt(card);
   return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
     <rect x="7" y="1" width="2" height="10" fill="#dce4dc"/><rect x="6" y="3" width="4" height="6" fill="#f1e8c9"/>
     <rect x="3" y="10" width="10" height="2" fill="#9b7044"/><rect x="7" y="12" width="2" height="3" fill="#9b7044"/>
