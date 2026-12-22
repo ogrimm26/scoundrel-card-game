@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { skeletonArt, tierClips, TIER_NAMES } from "../src/skeleton.js";
 import { GLYPHS, SUITS, textBitmap, indexBitmap, gothicIndex, gothicText } from "../src/gothic.js";
 import { rankLabel, resolveCard } from "../src/game.js";
+import { TIER_CLIPS } from "../src/skeleton-data.js";
+import { readFileSync } from "node:fs";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const stateWith = (room, extra = {}) => ({
@@ -25,22 +27,45 @@ test("every monster rank has skeleton art: the grunt at 2 to 5, a tier at 6 to A
   assert.deepEqual(Object.keys(TIER_NAMES).map(Number), [6, 7, 8, 9, 10, 11, 12, 13, 14]);
 });
 
-test("a tier skeleton lunges when it hurts you, then falls; it only falls when it doesn't", () => {
+test("a tier skeleton attacks when it hurts you, then dies; mid-room it uses the short death", () => {
   const m = card("♠", 9);
   const before = stateWith([m, card("♥", 2), card("♦", 3), card("♣", 4)], { deck: [card("♠", 7)] });
-  assert.deepEqual(tierClips(before, resolveCard(before, m.id, "bare"), m), ["lunge", "fall"]);
+  assert.deepEqual(tierClips(before, resolveCard(before, m.id, "bare"), m), ["attack", "death_short"]);
   const armed = stateWith([m, card("♥", 2), card("♦", 3), card("♣", 4)], { deck: [card("♠", 7)], weapon: card("♦", 10) });
-  assert.deepEqual(tierClips(armed, resolveCard(armed, m.id, "weapon"), m), ["fall"]);
+  assert.deepEqual(tierClips(armed, resolveCard(armed, m.id, "weapon"), m), ["death_short"]);
 });
 
-test("if the hero falls a tier skeleton only lunges, and grunts get no tier clips", () => {
+test("a tier skeleton gets the full death when its fight ends the room", () => {
+  const m = card("♣", 9);
+  const before = stateWith([m, card("♥", 2)], { deck: [card("♠", 7), card("♠", 8), card("♠", 9), card("♠", 10)],
+    weapon: card("♦", 10), actionsThisRoom: 2 });
+  const after = resolveCard(before, m.id, "weapon");
+  assert.ok(after.roomsCleared > before.roomsCleared, "this fight should clear the room");
+  assert.deepEqual(tierClips(before, after, m), ["death"]);
+});
+
+test("if the hero falls a tier skeleton only attacks, and grunts get no tier clips", () => {
   const m = card("♣", 14);
   const before = stateWith([m, card("♥", 2), card("♦", 3), card("♣", 4)], { health: 5 });
   const after = resolveCard(before, m.id, "bare");
   assert.equal(after.status, "lost");
-  assert.deepEqual(tierClips(before, after, m), ["lunge"]);
+  assert.deepEqual(tierClips(before, after, m), ["attack"]);
   const g = card("♠", 3);
   assert.deepEqual(tierClips(before, resolveCard(stateWith([g]), g.id, "bare"), g), []);
+});
+
+test("every tier sheet has one 48px frame per timing, and both deaths end on the same pile", () => {
+  for (let rank = 6; rank <= 14; rank++) {
+    const n = String(rank).padStart(2, "0");
+    for (const clip of ["idle", "attack", "death", "death_short"]) {
+      const png = readFileSync(new URL(`../src/assets/skeleton/rank_${n}_${clip}.png`, import.meta.url));
+      const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+      assert.equal(h, 48, `${rank} ${clip}`);
+      const frames = clip === "idle" ? 4 : TIER_CLIPS[rank][clip].length;
+      assert.equal(w, 48 * frames, `${rank} ${clip}`);
+    }
+    assert.ok(TIER_CLIPS[rank].death.at(-1) >= 400 && TIER_CLIPS[rank].death_short.at(-1) >= 400, `${rank} holds its pile`);
+  }
 });
 
 test("gothic glyphs are 11 rows of 7 and suits 7 by 7, as in the locked set", () => {

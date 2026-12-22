@@ -18,12 +18,15 @@ export function skeletonArt(card) {
   return TIER_NAMES[card.rank] ? { kind: "tier", rank: card.rank } : null;
 }
 
-// What a higher-tier skeleton plays after a fight, until its own attack and death sheets exist:
-// a lunge when it deals damage, then it falls. If the hero falls, it only lunges.
+// Which animations a higher-tier skeleton plays after a fight, chosen like the grunt's: it attacks when
+// it deals damage, then dies, with the full collapse for big moments (the fight that ends the room or the
+// dungeon) and the short death otherwise. If the hero falls, it only attacks.
 export function tierClips(before, after, card) {
   const art = skeletonArt(card);
   if (!art || art.kind !== "tier") return [];
   const damage = Math.max(0, before.health - after.health);
-  if (after.status === "lost") return ["lunge"];
-  return damage > 0 ? ["lunge", "fall"] : ["fall"];
+  if (after.status === "lost") return ["attack"];
+  const big = after.roomsCleared > before.roomsCleared || after.status === "won";
+  const death = big ? "death" : "death_short";
+  return damage > 0 ? ["attack", death] : [death];
 }

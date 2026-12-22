@@ -18,11 +18,14 @@
 .mini-card .gothic-index{height:calc(21px*1);--gothic-shadow:#0002}
 @media(max-width:946px){.corner{--gs:1}}
 
-/* Placeholder fight for ranks 6 to A until their own attack and death sheets exist. */
-.tier-ghost .grunt-art{animation:none}
-.tier-ghost.tier-lunge .grunt-art{animation:tier-lunge .26s steps(4) both}
-.tier-ghost.tier-fall .grunt-art{animation:tier-fall .52s steps(8) both}
-.tier-ghost.tier-lunge.tier-fall .grunt-art{animation:tier-lunge .26s steps(4) both,tier-fall .52s steps(8) .26s both}
-@keyframes tier-lunge{0%,100%{transform:none}40%{transform:translateY(calc(-3px*var(--a))) scale(1.06)}70%{transform:translateY(calc(2px*var(--a)))}}
-@keyframes tier-fall{0%{opacity:1;filter:none;transform:none}25%{filter:brightness(2.2) saturate(0)}50%{opacity:.8;filter:none}100%{opacity:0;transform:translateY(calc(6px*var(--a))) scaleY(.7)}}
-@media(prefers-reduced-motion:reduce){.tier-ghost .grunt-art{animation:none!important}}
+/* Ranks 6 to A: on the frame where a blow lands, the art drops toward the player and shakes (1px soldiers,
+   2px commanders, 3px tyrant). Every step is held and moves in whole art pixels, so nothing blurs. */
+.grunt-ghost.tier-hit-soldier .grunt-art{--s:1;animation:tier-hit .24s step-end both}
+.grunt-ghost.tier-hit-commander .grunt-art{--s:2;--dir:-1;animation:tier-hit .26s step-end both}
+.grunt-ghost.tier-hit-tyrant .grunt-art{--s:3;animation:tier-hit .3s step-end both}
+@keyframes tier-hit{0%{transform:translateY(calc(2px*var(--a)))}25%{transform:translateX(calc(-1px*var(--s)*var(--dir,1)*var(--a)))}50%{transform:translateX(calc(1px*var(--s)*var(--dir,1)*var(--a)))}75%{transform:translateX(calc(-1px*var(--dir,1)*var(--a)))}100%{transform:none}}
+/* The skull lands: a 1px thud (2px for the tyrant). */
+.grunt-ghost.tier-thud .grunt-art{animation:tier-thud .16s step-end both}
+.grunt-ghost[data-tier="tyrant"].tier-thud .grunt-art{--t:2}
+@keyframes tier-thud{0%{transform:translateY(calc(1px*var(--t,1)*var(--a)))}50%{transform:none}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.grunt-ghost .grunt-art,.grunt-ghost .grunt-sprite{animation:none!important}}
