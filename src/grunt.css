@@ -1,0 +1,27 @@
+/* Skeleton grunt monster cards (ranks 2 to 5). Pixel art at whole-pixel scales:
+   --b scales the 9-slice border and flame, --a scales the 48 px sprite. */
+.playing-card.grunt{--b:2;--a:2;background:#3a2347;background-clip:padding-box;border-radius:0;border:calc(7px*var(--b)) solid transparent;border-image:url("./assets/grunt/card_border.png") 7 / calc(7px*var(--b)) stretch;padding:calc(3px*var(--b));image-rendering:pixelated}
+.playing-card.grunt.black,.playing-card.grunt.red{color:#f6eedb}
+.playing-card.grunt .corner{position:relative;z-index:1}
+.playing-card.grunt .card-center{display:flex;align-items:center;justify-content:center}
+.grunt-flame,.grunt-gem{position:absolute;pointer-events:none;image-rendering:pixelated;left:calc(50% - 7.5px*var(--b));width:calc(15px*var(--b))}
+.grunt-flame{top:calc(-17px*var(--b));height:calc(16px*var(--b));background:url("./assets/grunt/card_flame.png") 0 0/calc(60px*var(--b)) 100% no-repeat;animation:grunt-flame .4s step-end infinite}
+.grunt-gem{bottom:calc(-7px*var(--b));height:calc(6px*var(--b));background:url("./assets/grunt/card_gem.png") 0 0/100% 100%}
+.grunt-art{display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));background:url("./assets/grunt/card_shadow.png") 0 0/100% 100%;image-rendering:pixelated}
+.grunt-sprite{display:block;width:100%;height:100%;background:0 0/calc(48px*var(--a)*4) 100% no-repeat;image-rendering:pixelated;animation:grunt-idle .8s steps(4) infinite}
+.grunt-sprite.sword{background-image:url("./assets/grunt/sword_idle.png")}
+.grunt-sprite.dagger{background-image:url("./assets/grunt/dagger_idle.png")}
+.grunt-sprite.clip{animation:none}
+.grunt-ghost{z-index:4;pointer-events:none;animation:none!important;transition:opacity .25s ease}
+.grunt-ghost.leaving{opacity:0}
+@keyframes grunt-idle{to{background-position-x:calc(-48px*var(--a)*4)}}
+@keyframes grunt-flame{0%{background-position-x:0}27.5%{background-position-x:calc(-15px*var(--b))}50%{background-position-x:calc(-30px*var(--b))}80%{background-position-x:calc(-45px*var(--b))}}
+@media(max-width:946px){.playing-card.grunt{--b:1}}
+@media(max-width:813px){.playing-card.grunt{--a:1}}
+@media(max-width:650px){.playing-card.grunt .corner.bottom{visibility:hidden}.playing-card.grunt .card-center{justify-content:flex-end;flex-direction:column;padding-bottom:3px}}
+@media(prefers-reduced-motion:reduce){.grunt-sprite,.grunt-flame{animation:none}}
+/* Sit the grunt card on top of the dungeon card styles: let the flame and gem show outside the card
+   and drop the dashed inset that would cover the pixel frame. */
+.playing-card.grunt{overflow:visible;box-shadow:4px 5px 0 #080b09}
+.playing-card.grunt:before,.playing-card.grunt:after{display:none}
+.playing-card.grunt .corner{color:#f6eedb}
