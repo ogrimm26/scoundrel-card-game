@@ -1,5 +1,7 @@
 import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon, remainingCards } from "./game.js";
 import "./style.css";
+import { gruntWeapon, fightClips } from "./grunt.js";
+import { gruntFrame, gruntArt, playGruntFight } from "./grunt-view.js";
 
 let game = createGame();
 let selected = null;
@@ -11,9 +13,10 @@ function cardMarkup(card, index) {
   const type = monster ? "MONSTER" : isPotion(card) ? "POTION" : "WEAPON";
   const tone = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
   const disabled = game.status !== "playing" || selected !== null;
-  return `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}">
+  const grunt = gruntWeapon(card);
+  return `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${grunt ? " grunt" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}">${grunt ? gruntFrame() : ""}
     <span class="corner"><b>${rankLabel(card.rank)}</b><i>${card.suit}</i></span>
-    <span class="card-center"><span class="suit-large">${card.suit}</span><small>${type}</small><strong>${card.rank}</strong></span>
+    <span class="card-center">${grunt ? gruntArt(grunt) : `<span class="suit-large">${card.suit}</span><small>${type}</small><strong>${card.rank}</strong>`}</span>
     <span class="corner bottom"><b>${rankLabel(card.rank)}</b><i>${card.suit}</i></span>
   </button>`;
 }
@@ -82,9 +85,21 @@ function endModal() {
   return `<div class="overlay"><div class="modal end-modal"><span class="eyebrow">${won?"DUNGEON CLEARED":"THE END OF THE DESCENT"}</span><h2>${won?"You made it out.":"The dungeon wins."}</h2><p class="modal-copy">${won?"Against all odds, you survived all 44 cards.":"Your adventure ends here. Every run teaches you something."}</p><div class="end-score"><b>${game.health}</b><span>FINAL HEALTH</span></div><button class="primary-button" id="play-again">↻ &nbsp; PLAY AGAIN</button></div></div>`;
 }
 
+// Resolve a monster card. The game state moves on at once; a grunt's attack and death then play on a
+// copy of its card that never blocks input (see grunt-view.js).
+function fight(mode) {
+  const card = game.room.find(c=>c.id===selected);
+  const cardEl = document.querySelector(`[data-card="${selected}"]`);
+  const before = game;
+  game = resolveCard(game, selected, mode);
+  selected = null;
+  playGruntFight(cardEl, gruntWeapon(card), fightClips(before, game, card));
+  render();
+}
+
 function bind() {
   document.querySelectorAll("[data-card]").forEach(el=>el.addEventListener("click",()=>{selected=el.dataset.card;render();}));
-  document.querySelectorAll("[data-mode]").forEach(el=>el.addEventListener("click",()=>{game=resolveCard(game,selected,el.dataset.mode);selected=null;render();}));
+  document.querySelectorAll("[data-mode]").forEach(el=>el.addEventListener("click",()=>{fight(el.dataset.mode);}));
   document.getElementById("confirm-card")?.addEventListener("click",()=>{game=resolveCard(game,selected);selected=null;render();});
   document.querySelectorAll("#cancel-action").forEach(el=>el.addEventListener("click",()=>{selected=null;render();}));
   document.getElementById("flee-btn")?.addEventListener("click",()=>{game=fleeRoom(game);render();});
