@@ -42,15 +42,23 @@ export function playTierFight(cardEl, clips) {
   frames[frames.length - 1].ms = LAST_HOLD_MS;
   const entry = { ghost, timer: null, done: false };
   const hit = TIER_HIT[rank];
+  if (hit) ghost.dataset.tier = hit.tier;
+  // Restart a CSS effect even if the same class was added earlier in this clip.
+  const kick = (cls) => {
+    ghost.classList.remove("tier-hit-soldier", "tier-hit-commander", "tier-hit-tyrant", "tier-thud");
+    void ghost.offsetWidth;
+    ghost.classList.add(cls);
+  };
   const show = ({ clip, i, n }) => {
     sprite.style.backgroundImage = `url("${SHEETS[rank][clip]}")`;
     sprite.style.backgroundSize = `calc(48px * var(--a) * ${n}) 100%`;
     sprite.style.backgroundPositionX = `calc(-48px * var(--a) * ${i})`;
     // The blow lands: the art pops toward the player and shakes, harder for higher tiers.
-    if (clip === "attack" && hit && i === hit.frame) ghost.classList.add(`tier-hit-${hit.tier}`);
-    // The killing blow: on the full death's hit frame the copy flashes and shakes; a small thud when the skull lands.
-    if (clip === "death" && hit && i === 1) ghost.classList.add("tier-death-hit", `tier-hit-${hit.tier}`);
-    if (clip === "death" && i === 8) { ghost.classList.remove(`tier-hit-${hit?.tier}`); ghost.classList.add("tier-thud"); }
+    if (clip === "attack" && hit && i === hit.frame) kick(`tier-hit-${hit.tier}`);
+    // The killing blow shakes the card again (the sheet's first frame is a drawn white flash).
+    if (clip === "death" && hit && i === 1) kick(`tier-hit-${hit.tier}`);
+    // A small thud when the skull lands: frame 8 of the full death, frame 5 of the short one.
+    if ((clip === "death" && i === 8) || (clip === "death_short" && i === 5)) kick("tier-thud");
   };
   const leave = (delay) => {
     entry.done = true;

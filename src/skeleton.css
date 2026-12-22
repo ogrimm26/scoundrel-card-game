@@ -18,14 +18,14 @@
 .mini-card .gothic-index{height:calc(21px*1);--gothic-shadow:#0002}
 @media(max-width:946px){.corner{--gs:1}}
 
-/* Ranks 6 to A: on the attack frame where the blow lands, the art pops toward the player and shakes
-   (1px soldiers, 2px commanders, 3px tyrant), in whole art pixels. */
-.grunt-ghost.tier-hit-soldier .grunt-art{--s:1;animation:tier-hit .24s steps(6) both}
-.grunt-ghost.tier-hit-commander .grunt-art{--s:2;animation:tier-hit .26s steps(6) both}
-.grunt-ghost.tier-hit-tyrant .grunt-art{--s:3;animation:tier-hit .3s steps(7) both}
-@keyframes tier-hit{0%{transform:none}15%{transform:translateY(calc(2px*var(--a))) scale(1.06)}35%{transform:translateX(calc(-1px*var(--s)*var(--a)))}55%{transform:translateX(calc(1px*var(--s)*var(--a)))}75%{transform:translateX(calc(-1px*var(--a)))}100%{transform:none}}
-.grunt-ghost.tier-death-hit .grunt-sprite{animation:tier-flash .12s steps(2) both}
-.grunt-ghost.tier-thud .grunt-art{animation:tier-thud .16s steps(4) both}
-@keyframes tier-flash{0%{filter:brightness(3) saturate(0)}100%{filter:none}}
-@keyframes tier-thud{0%,100%{transform:none}40%{transform:translateY(calc(1px*var(--a)))}}
+/* Ranks 6 to A: on the frame where a blow lands, the art drops toward the player and shakes (1px soldiers,
+   2px commanders, 3px tyrant). Every step is held and moves in whole art pixels, so nothing blurs. */
+.grunt-ghost.tier-hit-soldier .grunt-art{--s:1;animation:tier-hit .24s step-end both}
+.grunt-ghost.tier-hit-commander .grunt-art{--s:2;--dir:-1;animation:tier-hit .26s step-end both}
+.grunt-ghost.tier-hit-tyrant .grunt-art{--s:3;animation:tier-hit .3s step-end both}
+@keyframes tier-hit{0%{transform:translateY(calc(2px*var(--a)))}25%{transform:translateX(calc(-1px*var(--s)*var(--dir,1)*var(--a)))}50%{transform:translateX(calc(1px*var(--s)*var(--dir,1)*var(--a)))}75%{transform:translateX(calc(-1px*var(--dir,1)*var(--a)))}100%{transform:none}}
+/* The skull lands: a 1px thud (2px for the tyrant). */
+.grunt-ghost.tier-thud .grunt-art{animation:tier-thud .16s step-end both}
+.grunt-ghost[data-tier="tyrant"].tier-thud .grunt-art{--t:2}
+@keyframes tier-thud{0%{transform:translateY(calc(1px*var(--t,1)*var(--a)))}50%{transform:none}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.grunt-ghost .grunt-art,.grunt-ghost .grunt-sprite{animation:none!important}}
