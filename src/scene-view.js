@@ -88,14 +88,14 @@ function descend(index) {
   title.classList.remove("show");
   void title.offsetWidth;
   title.classList.add("show");
-  titleTimer = setTimeout(() => title.classList.remove("show"), 2200);
+  titleTimer = setTimeout(() => title.classList.remove("show"), 1200);
   if (reducedMotion()) { paint(index); return; }
   endDescent();
   void root.offsetWidth;
   root.classList.add("descending");
   descentTimers = [
-    setTimeout(() => paint(index), 360),   // swap while the veil covers the scene
-    setTimeout(endDescent, 900)
+    setTimeout(() => paint(index), 160),   // swap while the veil covers the scene
+    setTimeout(endDescent, 400)
   ];
 }
 

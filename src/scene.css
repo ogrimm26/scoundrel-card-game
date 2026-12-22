@@ -12,7 +12,7 @@
 
 /* The descent: a dark veil wipes down over the scene in pixel steps and away again. */
 .scene-veil{position:absolute;inset:0;background:#0a0610;transform:translateY(-100%)}
-#scene.descending .scene-veil{animation:scene-veil .9s steps(9) both}
+#scene.descending .scene-veil{animation:scene-veil .4s steps(6) both}
 @keyframes scene-veil{0%{transform:translateY(-100%)}40%,55%{transform:translateY(0)}100%{transform:translateY(100%)}}
 
 /* Arrival title for a new scene, in the game's own frame. It never takes input, and any tap clears it. */

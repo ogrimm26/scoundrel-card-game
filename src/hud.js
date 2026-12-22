@@ -2,10 +2,10 @@
 // Pure markup builders over a game state, so main.js only decides when to show each piece.
 // Sprites are in src/assets/ui (made by tools/ui/ui_kit.py), drawn at whole-pixel scales set by --u in
 // ui.css (imported last in main.js, so it overrides style.css). Numbers use the gothic pixel numerals.
-import { cardName, rankLabel, remainingCards } from "./game.js";
+import { cardName, rankLabel, remainingCards, isMonster, isPotion } from "./game.js";
 import { SUITS, bitmapSvg, gothicIndex, gothicText } from "./gothic.js";
 import { gruntArt } from "./grunt-view.js";
-import { lastKill, strikeLimit, canStrike } from "./arms.js";
+import { lastKill, strikeLimit, canStrike, tapMode, damageFrom, healingFrom } from "./arms.js";
 import { skeletonArt } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
 
@@ -49,43 +49,69 @@ const faceMarkup = (card) => {
 
 const orLower = (limit) => limit < 2 ? "nothing more" : limit === 2 ? "only 2s" : `${rankLabel(limit)} or lower`;
 
-function reachMarkup(game) {
+// What a tap on a card does to your health, shown on the card, so one tap is all it takes.
+export function costMarkup(game, card, sheathed) {
+  if (isMonster(card)) {
+    const damage = damageFrom(game, card, tapMode(game, card, sheathed));
+    const deadly = damage >= game.health;
+    return `<span class="cost${deadly ? " deadly" : damage ? " hurts" : ""}" aria-hidden="true">${deadly ? icon("skull") : '<i class="hp-heart"></i>'}${gothicText(String(damage))}</span>`;
+  }
+  if (!isPotion(card)) return "";
+  const healed = healingFrom(game, card);
+  return `<span class="cost${healed ? " heals" : ""}" aria-hidden="true"><i class="hp-heart"></i>${gothicText(String(healed))}</span>`;
+}
+
+export function tapLabel(game, card, sheathed) {
+  if (isMonster(card)) {
+    const mode = tapMode(game, card, sheathed);
+    return `${cardName(card)}, monster. ${mode === "weapon" ? "Strike" : "Fight barehanded"}: ${damageFrom(game, card, mode)} damage`;
+  }
+  return isPotion(card) ? `${cardName(card)}, potion. Heals ${healingFrom(game, card)}` : `${cardName(card)}, weapon. Equip it`;
+}
+
+function reachMarkup(game, sheathed) {
   const limit = strikeLimit(game);
-  if (limit === null) return "<b>Barehanded</b>";
+  if (limit === null || sheathed) return "<b>Barehanded</b>";
   if (limit === Infinity) return "<b>Any monster</b>";
   if (limit < 2) return "<b>Nothing more</b>";
   return `<b>${gothicText(rankLabel(limit))}<span>${limit === 2 ? "only" : "or lower"}</span></b>`;
 }
 
 // The weapon and its last kill share one frame, and beside it stands what that leaves it able to strike.
-export function armsMarkup(game) {
+// Tapping the weapon puts it away or draws it again, to fight barehanded and spare it.
+export function armsMarkup(game, sheathed) {
   const w = game.weapon;
   const kill = lastKill(game);
-  const spoken = !w ? "No weapon. You fight with bare hands."
+  const spoken = !w ? "No weapon. You fight barehanded."
     : !kill ? `Weapon ${cardName(w)}. No kills yet, so it can strike any monster.`
     : `Weapon ${cardName(w)}. Its last kill was ${cardName(kill)}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
-  return `<div class="arms" role="img" aria-label="${spoken}">
-    <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w ? "Can strike" : "You fight"}</span>
-    <span class="socket weapon-slot${w ? "" : " empty"}" data-fx-weapon>${w ? `${weaponPicture(w)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span>` : icon("sword", "ghost")}</span>
+  const socket = w
+    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-pressed="${!sheathed}" aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${sheathed ? icon("sword", "ghost") : weaponPicture(w)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
+    : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
+  return `<div class="arms" role="group" aria-label="${spoken}">
+    <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span>
+    ${socket}
     <span class="socket slain${kill ? "" : " empty"}">${kill ? faceMarkup(kill) : icon("skull", "ghost")}</span>
-    <span class="reach">${reachMarkup(game)}</span>
+    <span class="reach">${reachMarkup(game, sheathed)}</span>
   </div>`;
 }
 
 // One line under the weapon: what to do in the first room, a warning when there is one, or the latest event.
-export function narration(game) {
+export function narration(game, sheathed) {
   if (game.status !== "playing") return game.log[0];
-  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return "Clear three of the four cards. Tap one, or swipe it.";
+  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return "Clear three of the four cards. Each shows what a tap costs you.";
   if (game.fledLastRoom && game.actionsThisRoom === 0) return "You fled the last room. You must face this one.";
   if (game.deck.length === 0 && game.actionsThisRoom === 0) return "The last cards. Clear them all to get out.";
+  if (sheathed) return "Weapon put away. Tap it to draw it again.";
+  if (game.lastAction?.cardId === game.weapon?.id && game.weapon) return `You hold the ${cardName(game.weapon)}. Tap it to put it away and fight barehanded.`;
   return game.log[0];
 }
 
-export function hudMarkup(game, canFlee) {
+export function hudMarkup(game, canFlee, sheathed) {
   return `<section class="hud panel" aria-label="Your adventurer">
     ${healthMarkup(game)}
-    ${armsMarkup(game)}
-    <p class="narration" role="status">${rich(narration(game))}</p>
+    ${armsMarkup(game, sheathed)}
+    <p class="narration" role="status">${rich(narration(game, sheathed))}</p>
     <button id="flee-btn" class="px-btn" ${canFlee ? "" : "disabled"}>${icon("flee")}<span>Flee</span></button>
   </section>`;
 }
@@ -110,6 +136,7 @@ const choice = (attrs, iconName, title, sub, { damage = null, primary = false, g
 
 const healthLine = (game) => `<p class="modal-copy you-have"><i class="hp-heart" aria-hidden="true"></i>You have ${game.health} health.</p>`;
 
+// Only a tap that would kill you stops to ask.
 export function fightModalMarkup(game, card) {
   const limit = strikeLimit(game);
   const kill = lastKill(game);
@@ -119,23 +146,11 @@ export function fightModalMarkup(game, card) {
     : hurt === null ? choice("disabled", "sword", rich(`Strike with ${cardName(game.weapon)}`), rich(`Its last kill was ${cardName(kill)}, so it can strike ${orLower(limit)}`), { ghost: true })
     : choice('data-mode="weapon"', "sword", rich(`Strike with ${cardName(game.weapon)}`), cost(hurt, `Then it can strike ${orLower(card.rank - 1)}`), { damage: hurt, primary: true });
   return modal("action-overlay", `Fight ${cardName(card)}`, `<div class="modal-head"><span class="socket slain">${faceMarkup(card)}</span>
-      <div><h2>Fight it?</h2>${healthLine(game)}</div></div>
+      <div><h2>A deadly foe</h2>${healthLine(game)}</div></div>
     <div class="choice-list">
       ${strike}
       ${choice('data-mode="bare"', "shield", "Brace barehanded", cost(card.rank, limit === null ? "You have no weapon" : hurt === null ? "The only way to fight it now" : "Spares your weapon"), { damage: card.rank })}
     </div>`, { close: "cancel-action" });
-}
-
-export function cardModalMarkup(game, card, potion) {
-  const healed = Math.min(game.maxHealth, game.health + card.rank);
-  const [title, copy, button, sub] = potion
-    ? ["Drink it?", healthLine(game), "Drink potion", game.potionsUsed ? "No effect: only the first potion in a room heals"
-      : healed === game.health ? "You are already at full health" : `Health goes from ${game.health} to ${healed}`]
-    : ["Take it?", `<p class="modal-copy">Blocks ${card.rank} damage. Strikes any monster until its first kill.</p>`, "Equip weapon",
-      game.weapon ? rich(`Replaces your ${cardName(game.weapon)}`) : "You have no weapon now"];
-  return modal("action-overlay", button, `<div class="modal-head"><span class="socket">${icon(potion ? "potion" : "sword")}<span class="index red">${gothicIndex(rankLabel(card.rank), card.suit)}</span></span>
-      <div><h2>${title}</h2>${copy}</div></div>
-    <div class="choice-list">${choice('id="confirm-card"', potion ? "potion" : "sword", button, sub, { primary: true })}</div>`, { close: "cancel-action" });
 }
 
 export function rulesModalMarkup(game) {
@@ -146,7 +161,7 @@ export function rulesModalMarkup(game) {
     ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last kill: after a 7, that is 6 or lower. A new weapon can strike anything.")}
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
-    ${rule("Swipes", "", "Swipe a monster right to strike or left to brace. Swipe a potion or weapon up to use it.")}
+    ${rule("Taps", "", "One tap plays a card. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
     ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
     ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
 }

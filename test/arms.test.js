@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, resolveCard } from "../src/game.js";
-import { lastKill, strikeLimit, canStrike } from "../src/arms.js";
+import { lastKill, strikeLimit, canStrike, tapMode, damageFrom, healingFrom } from "../src/arms.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const game = (...room) => ({ ...createGame(() => 0.5), room, deck: Array.from({ length: 8 }, (_, i) => card("♥", i + 2)) });
@@ -51,4 +51,26 @@ test("what the HUD says always matches what the game allows", () => {
       g = after;
     }
   }
+});
+
+test("a tap strikes with the weapon only when it can and is not put away", () => {
+  let g = resolveCard(game(card("♦", 5), card("♠", 9), card("♣", 9), card("♣", 4)), "♦-5");
+  assert.equal(tapMode(g, card("♣", 9)), "weapon");
+  assert.equal(tapMode(g, card("♣", 9), true), "bare");
+  g = resolveCard(g, "♠-9", "weapon");
+  assert.equal(tapMode(g, card("♣", 9)), "bare");
+  assert.equal(tapMode(g, card("♣", 4)), "weapon");
+});
+
+test("the number on a card is the health that the tap really changes", () => {
+  const start = resolveCard(game(card("♦", 5), card("♠", 9), card("♣", 4), card("♥", 6)), "♦-5");
+  for (const monster of [card("♠", 9), card("♣", 4)]) for (const sheathed of [false, true]) {
+    const mode = tapMode(start, monster, sheathed);
+    assert.equal(start.health - resolveCard(start, monster.id, mode).health, damageFrom(start, monster, mode));
+  }
+  assert.equal(healingFrom(start, card("♥", 6)), 0);                 // already at full health
+  const hurt = resolveCard(start, "♠-9", "weapon");
+  assert.equal(healingFrom(hurt, card("♥", 6)), 4);
+  assert.equal(resolveCard(hurt, "♥-6").health - hurt.health, 4);
+  assert.equal(healingFrom({ ...hurt, potionsUsed: 1 }, card("♥", 6)), 0);
 });
