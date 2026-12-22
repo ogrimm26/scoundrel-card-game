@@ -1,0 +1,135 @@
+# Visual and Presentation Decisions
+
+This document records the agreed visual direction for Scoundrel. Treat these as product decisions, not implementation details that cannot be revisited. New work should preserve the intent below unless the direction is explicitly changed.
+
+## Core art direction
+
+- **Cute dark aesthetic** is the guiding identity: cosy-spooky, whimsical gothic fantasy rather than grimdark horror or conventional high-fantasy seriousness.
+- Aim for charming, expressive creatures and atmospheric environments. Monsters can be dangerous while still being cute, quirky, and full of personality.
+- Use a cohesive pixel-art style. The exact pixel resolution and level of detail should be established through a representative environment and animated card prototype before producing the full asset set.
+- Palette direction: midnight plum, charcoal, dark mauve, dusty violet, muted lavender, rose, and antique parchment/gold accents. Keep enough contrast for gameplay readability.
+
+## Dungeon environments and stages
+
+- The game should have a **strong gothic background**, with the gameplay UI layered over it rather than presented as a flat abstract interface.
+- The background changes as the player progresses through stages. Each stage should have its own atmosphere and visual identity while remaining part of the same world.
+- Environments should feel alive through restrained ambient animation: for example, flickering candles, drifting particles, moving shadows, and subtle distant activity.
+- Stage changes should use dedicated transition screens or sequences, not just an abrupt background swap. The transition should communicate arrival in a new part of the dungeon.
+
+## Cards and their presentation
+
+- Cards are central animated objects in the scene, not static tiles.
+- Card presentation should feel polished, tactile, and characterful. The card frame, card interior/background, rank and suit markings, artwork, and effects should be treated as distinct presentation elements.
+- Cards should have subtle idle animation and responsive interaction animation. Examples include breathing, blinking, bobbing, slight tilts, glints, fluttering fabric, and restrained magical effects.
+- Interactions should have clear, satisfying motion: cards entering a room, being selected, attacked, blocked, consumed, defeated, or returned to the deck.
+- Animation must not compromise readability, responsiveness, or the pace of play. Keep routine feedback snappy; reserve more elaborate animation for meaningful events and bosses.
+- Monsters, weapons, and potions should each have appropriate animation language. Monsters can idle and emote; weapons can glint or subtly shift; potions can bubble and shimmer.
+
+## Modular asset approach
+
+- Avoid generating a complete card sheet as the production asset. Whole-sheet generations are useful as moodboards or visual references, but are restrictive for iteration and runtime composition.
+- Artwork and presentation must be modular so assets can be added, removed, replaced, or reused independently.
+- Keep card data, game rules, artwork, card framing, backgrounds, and animation/effects separate.
+- Prefer individual, consistently aligned assets or independently addressable layers with transparent backgrounds where appropriate. Define and document shared dimensions, anchor points, and naming conventions before producing assets at scale.
+- Do not assume every rank must be assembled from many overlays. Use a complete individual sprite when that is the better artistic result; modularity means independent replaceability and composition, not forced fragmentation.
+- The runtime should select presentation assets from data (such as family and rank) rather than hardcoding artwork into UI logic.
+- Establish the asset pipeline with a small, representative prototype before generating the full deck.
+
+## Monster rank progression
+
+Each monster suit/family contains 13 ranks, with the same tier mapping:
+
+| Tier | Ranks | Count |
+|---|---|---:|
+| Grunts | 2, 3, 4, 5 | 4 |
+| Warriors | 6, 7, 8, 9 | 4 |
+| Elites | 10, J, Q, K | 4 |
+| Boss | A | 1 |
+
+- Rank 2 is the weakest; rank A is the unique boss.
+- Progression within a family should preserve its recognisable base identity while making the creature increasingly formidable.
+- Grunts should have relatively small visual differences; warriors gain more substantial equipment or armour; elites become more distinctive and powerful; the ace is a unique boss design.
+- Avoid making every rank an unrelated creature. The progression should be legible at a glance.
+- The tier mapping is fixed unless explicitly revised. Do not use the earlier incorrect grouping of 2–3 as grunts, 4–6 as warriors, or 7–9 as elites.
+
+## Health and game UI
+
+- The UI should sit naturally on top of the gothic environments and share their visual language. It should not obscure the background or compete with the cards.
+- Health should be represented in a distinctive, thematic way rather than a generic rectangular bar. Candidate directions include an ornate heart vessel or a gothic blood reservoir. The final design is not yet decided.
+- Health changes should animate smoothly and give clear feedback when damage is taken or healing occurs.
+- Preserve strong contrast, clear hierarchy, and immediate readability for health, rank, suit, and available actions.
+
+## Design and implementation workflow
+
+1. Explore and settle one representative gothic environment.
+2. Design one complete card frame and one representative monster card.
+3. Prototype the card's idle animation and the key interaction states in the actual game.
+4. Validate readability, visual cohesion, performance, and responsiveness.
+5. Only then expand the environment stages, monster families, weapons, potions, and animation library.
+
+Use generated concept art to explore direction, not as a substitute for production-ready, independently usable assets. Avoid producing the entire deck or a large asset catalogue before the visual and animation prototype has been approved.
+
+## First-person viewpoint and encounter structure
+
+- The game is presented from a **first-person viewpoint (FPS)**. There is no visible player character, avatar, or body in the scene.
+- The player experience is framed as being alone in the dungeon, facing the **four cards in the current room**. The cards are the focal point of the encounter.
+- Do not design a third-person character, character portrait, player sprite, or over-the-shoulder composition. The environment should imply the player's presence through the viewpoint and UI only.
+- A dungeon stage transition occurs **after every four fights**. Each transition signals that the player is delving deeper into the dungeon. This is a deliberate progression beat, not a transition after every room/card.
+- Stage transitions should communicate depth and atmosphere while preserving the first-person viewpoint.
+
+## Equipped weapon and weapon wear
+
+- The UI includes a visible representation of the player's **currently equipped weapon**.
+- The displayed weapon changes when the equipped weapon changes, and its visual design should communicate the weapon's strength/tier.
+- Weapon presentation is part of the persistent player UI, distinct from weapon cards in the room.
+- The equipped weapon accumulates **mild visual wear** as enemies are defeated. Wear is cosmetic feedback that builds gradually; it should remain subtle and must not imply mechanical degradation unless game rules explicitly add such a mechanic.
+- Wear may be represented through small scratches, edge nicks, dulled highlights, or restrained marks. Keep the weapon recognisable and attractive at every wear level.
+- Weapon strength and wear are separate visual dimensions: changing weapon strength selects the appropriate weapon design, while wear communicates use over time. Do not let wear obscure the weapon's tier or identity.
+
+## Skeleton prototype: breathing idle animation
+
+The first animation prototype is one cute-gothic skeleton grunt. The previous highly ornamented hooded-skeleton concept is not the production target: reduce decorative detail so the silhouette and motion read clearly at card size. Keep the sprite modular enough to revise, but do not add layers that do not serve the design or animation.
+
+### Animation principles
+
+- Build the breathing idle as a **coordinated whole-body action**, not a static sprite with only the chest bobbing.
+- Motion should travel through linked body parts with overlap and slight delay. The rib cage/torso initiates the breath; shoulders and arms follow; the skull/head follows slightly later; loose cloth and held equipment have their own delayed follow-through.
+- The legs participate through knee/ankle flex, a subtle weight shift, and tiny foot pivots. Keep the feet's ground-contact points anchored so the skeleton does not slide or float.
+- Move pixel-art parts sparingly. One-pixel shifts and small silhouette changes can be enough; large uniform translation reads as bouncing rather than breathing.
+- Preserve a clean, readable silhouette and repair joints/overlaps on every frame. Do not leave gaps where moved parts meet.
+- The loop must return cleanly to its neutral pose and run continuously without a visible reset.
+- Add personality sparingly: a blink, jaw movement, or tiny gear/weapon adjustment can occur occasionally across several breath cycles. Do not attach a conspicuous fidget to every breath.
+- When multiple cards show the same creature, offset their idle-cycle start times so they do not move in perfect synchrony.
+
+### First prototype target
+
+- Start with a simple front-facing skeleton grunt: clear skull, rib cage, articulated arms and legs, a small ragged cloak/hood accent, and one simple weapon. Avoid excessive buckles, pouches, stitches, armour plates, and tiny ornaments.
+- Use a compact, restricted palette and a consistent sprite canvas/anchor. Final dimensions and palette are to be selected by checking the sprite at its actual in-game card size.
+- Prototype an approximately 6–8-frame breathing loop, roughly 1.2–1.6 seconds per cycle. Use uneven timing if it improves the inhale/hold/exhale feel; frame count and timing should be refined by playback, not treated as fixed rules.
+- Every body/gear section should contribute movement, but not all parts should move in the same direction or by the same amount:
+  1. Neutral grounded pose.
+  2. Inhale begins: rib cage opens, torso rises slightly, shoulders lift.
+  3. Arms and elbows follow; hands and weapon counter-sway.
+  4. Skull/head follows the torso with a slight delay and tilt.
+  5. Brief top-of-breath settle; cloak/hood follows through.
+  6. Exhale: ribs close, torso and shoulders relax.
+  7. Arms, head, cloak and weapon settle in sequence.
+  8. Return to the exact neutral pose.
+- Keep the feet grounded throughout; show leg motion through joints and weight transfer rather than moving the whole sprite vertically.
+- Review the loop at actual card scale and at enlarged nearest-neighbour scale. Watch it continuously for at least 30 seconds, checking for a visible loop seam, jitter, unintended pixel drift, detached joints, foot sliding, and distracting motion.
+
+### Production workflow
+
+1. Draw/approve a simple neutral skeleton sprite before animating.
+2. Separate only the useful moving pieces (for example: pelvis/legs, rib cage/torso, arms, skull, cloak, weapon). The sprite should not become an over-engineered rig.
+3. Animate the base breath with onion-skinning and frame-by-frame cleanup.
+4. Export individually addressable frames plus a small manifest containing canvas size, anchor/pivot, frame order, frame duration, and loop flag.
+5. Test in the four-card room with staggered animation phases.
+6. Approve the breathing loop before producing warcry, attack, and death sequences.
+
+### Research references
+
+- [AdamCYounis — Pixel Art Class: Simple Character Idle Animation](https://www.youtube.com/watch?v=vs-ierVdE7I): sub-pixel adjustments, chest motion, and secondary arm/accessory movement.
+- [Kaiko-Roku — Pixel Art Tutorial 3](https://kaikoroku.wixsite.com/kaiko-roku/pixel-art-tutorial-3): a head/body/arms layered idle, progressive pixel offsets, and in-between cleanup.
+- [AnimSchool — Breathing Life into Idle Animations](https://blog.animschool.edu/2024/06/14/breathing-life-into-idle-animations/): base loop, body-driven overlap, secondary motion, and variation across several loops.
+- [Adafruit — Sprite Animation Fundamentals](https://learn.adafruit.com/makecode-arcade-pixel-animation/sprite-animation-fundamentals): idle as a reusable game animation cycle, from breathing/blinking to more expressive fidgets.
