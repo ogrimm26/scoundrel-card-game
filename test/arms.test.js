@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGame, resolveCard } from "../src/game.js";
+import { lastKill, strikeLimit, canStrike } from "../src/arms.js";
+
+const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
+const game = (...room) => ({ ...createGame(() => 0.5), room, deck: Array.from({ length: 8 }, (_, i) => card("♥", i + 2)) });
+
+test("with no weapon there is no last kill and nothing can be struck", () => {
+  const g = resolveCard(game(card("♠", 3), card("♣", 4)), "♠-3", "bare");
+  assert.equal(lastKill(g), null);
+  assert.equal(strikeLimit(g), null);
+  assert.equal(canStrike(g, card("♠", 2)), false);
+});
+
+test("a fresh weapon strikes anything, then only monsters below its last kill", () => {
+  let g = resolveCard(game(card("♦", 5), card("♠", 14), card("♣", 9), card("♣", 8)), "♦-5");
+  assert.equal(strikeLimit(g), Infinity);
+  assert.ok(canStrike(g, card("♠", 14)));
+  g = resolveCard(g, "♣-9", "weapon");
+  assert.deepEqual(lastKill(g), card("♣", 9));   // the very monster, suit included
+  assert.equal(strikeLimit(g), 8);
+  assert.ok(canStrike(g, card("♠", 8)));
+  assert.equal(canStrike(g, card("♠", 9)), false);
+});
+
+test("bare-handed kills never count as the weapon's, even at the same rank", () => {
+  let g = resolveCard(game(card("♦", 5), card("♠", 9), card("♣", 9), card("♣", 2)), "♦-5");
+  g = resolveCard(g, "♠-9", "weapon");
+  g = resolveCard(g, "♣-9", "weapon");           // too strong for it, so the game falls back to bare hands
+  assert.deepEqual(lastKill(g), card("♠", 9));
+});
+
+test("a new weapon starts with no kills", () => {
+  let g = resolveCard(game(card("♦", 5), card("♠", 6), card("♦", 7), card("♣", 2)), "♦-5");
+  g = resolveCard(g, "♠-6", "weapon");
+  g = resolveCard(g, "♦-7");
+  assert.equal(lastKill(g), null);
+  assert.equal(strikeLimit(g), Infinity);
+});
+
+test("what the HUD says always matches what the game allows", () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    let a = seed;
+    const random = () => (a = (a * 48271) % 2147483647) / 2147483647;
+    let g = createGame(random);
+    while (g.status === "playing") {
+      const next = g.room[Math.floor(random() * g.room.length)];
+      const after = resolveCard({ ...g, health: 99, maxHealth: 99 }, next.id, "weapon");
+      if (next.suit === "♠" || next.suit === "♣") assert.equal(lastKill(after)?.id === next.id, canStrike(g, next));
+      g = after;
+    }
+  }
+});

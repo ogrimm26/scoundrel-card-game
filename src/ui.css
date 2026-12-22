@@ -1,0 +1,233 @@
+/* Pixel-art UI kit and game layout, phone first.
+   Every frame is a 9-slice sprite from src/assets/ui drawn at a whole-pixel scale (--u), and every
+   colour is from the grunt card's palette, so nothing on screen blends into an off-palette tone
+   (no opacity, blur or gradients between colours). Loaded after style.css and overrides its theme.
+
+   The screen is one page that never scrolls: the top bar, the cards over the open scene, and the dock
+   with health, weapon and last kill at the bottom, where a thumb reaches it. */
+
+/* Text is Jersey 10 and titles Jacquard 12, both drawn on a pixel grid. At --text a Jersey stroke is 2px
+   wide, the same as the art's pixels, and at --title a Jacquard pixel is 1.5px. */
+@font-face{font-family:"Jersey 10";font-style:normal;font-weight:400;font-display:swap;src:url("./assets/fonts/jersey-10-latin-400-normal.woff2") format("woff2")}
+@font-face{font-family:"Jacquard 12";font-style:normal;font-weight:400;font-display:swap;src:url("./assets/fonts/jacquard-12-latin-400-normal.woff2") format("woff2")}
+
+html:root{
+  --u:2;--text:18.67px;--title:31.5px;
+  --void:#0a0610;--deep:#120a18;
+  --ink:#1b0f22;--plum-dark:#241530;--dusk:#3a2347;--crimson-dark:#4a1a2c;--violet-dark:#59406a;--violet:#5b4a72;
+  --crimson:#74283b;--dusty:#8a78a0;--crimson-light:#9c3d4c;--bone-shadow:#a08f8c;--lavender:#b9a9cc;
+  --bone:#dccfb6;--bone-light:#f6eedb;--ember:#f2907f;--scarlet:#c8424f;
+  --gold:var(--crimson-light);
+  font-family:"Jersey 10",ui-sans-serif,sans-serif;font-weight:400;color:var(--bone);background:var(--void);overscroll-behavior:none
+}
+html body{background:none;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html body:before,html body:after{display:none}
+
+/* ---- sprites ---- */
+#app .gothic{display:block;width:auto;overflow:visible}
+#app .px-icon{display:inline-block;flex:none;width:calc(16px*var(--u));height:calc(16px*var(--u));
+  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(176px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
+#app .px-icon.inline{vertical-align:middle;margin-left:6px}
+#app .panel{border:solid transparent;border-width:calc(5px*var(--u));border-image:url("./assets/ui/panel.png") 5 fill/calc(5px*var(--u)) stretch;image-rendering:pixelated;background:none}
+
+#app .pip-svg{display:inline-block;height:calc(8px*1.5);vertical-align:-1px;margin-left:1px;--gothic-shadow:transparent}
+#app .card-name{white-space:nowrap;color:var(--bone-light)}
+#app .card-name.red{color:var(--ember)}
+
+/* ---- buttons: idle, hover, pressed, disabled; primary is crimson ---- */
+#app .px-btn{--sprite:url("./assets/ui/button_idle.png");display:inline-flex;align-items:center;justify-content:center;gap:calc(4px*var(--u));
+  min-height:48px;padding:calc(1px*var(--u)) calc(4px*var(--u)) 0;border:solid transparent;border-width:calc(4px*var(--u)) calc(4px*var(--u)) calc(5px*var(--u));
+  border-image:var(--sprite) 4 4 5 fill/calc(4px*var(--u)) calc(4px*var(--u)) calc(5px*var(--u)) stretch;image-rendering:pixelated;
+  background:none;color:var(--bone-light);font:400 var(--text)/1 "Jersey 10",sans-serif;cursor:pointer;opacity:1;
+  white-space:nowrap;touch-action:manipulation;user-select:none}
+@media(hover:hover){
+  #app .px-btn:hover:not(:disabled){--sprite:url("./assets/ui/button_hover.png")}
+  #app .px-btn.primary:hover:not(:disabled){--sprite:url("./assets/ui/button_primary_hover.png")}
+  #app .px-btn.ghost:hover{color:var(--bone-light)}
+}
+#app .px-btn.primary{--sprite:url("./assets/ui/button_primary.png")}
+#app .px-btn:active:not(:disabled){--sprite:url("./assets/ui/button_pressed.png");padding-top:calc(2px*var(--u))}
+#app .px-btn.primary:active:not(:disabled){--sprite:url("./assets/ui/button_primary_pressed.png")}
+#app .px-btn:focus-visible{outline:calc(1px*var(--u)) solid var(--bone-light);outline-offset:calc(1px*var(--u))}
+#app .px-btn:disabled,#app button.px-btn:disabled{--sprite:url("./assets/ui/button_disabled.png");color:var(--violet);cursor:not-allowed;opacity:1}
+#app .px-btn:disabled .px-icon,#app .px-icon.ghost{background-position-y:calc(-16px*var(--u))}
+#app .px-btn.ghost{--sprite:none;border-image:none;border-color:transparent;color:var(--lavender)}
+#app .px-btn.icon-only{width:48px;padding-left:0;padding-right:0}
+#app .px-btn.wide{width:100%}
+
+/* ---- the screen ---- */
+#app{height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app .game-shell{position:static;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);max-width:none;width:100%;margin:0;padding:0 8px 8px;min-height:0}
+
+/* ---- top bar: straight on the scene ---- */
+#app .px-topbar{height:auto;padding:6px 8px 0 12px;border:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#app .wordmark{display:grid;gap:4px}
+#app .wordmark-art{display:block;width:calc(78px*var(--u));height:calc(14px*var(--u));background:url("./assets/ui/wordmark.png") 0 0/100% 100%;image-rendering:pixelated}
+#app .place{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender);text-shadow:0 2px 0 var(--ink)}
+#app .place i{font-style:normal;color:var(--ember)}
+#app .px-topbar .top-actions{display:flex;gap:8px}
+
+/* ---- the room: cards straight on the scene, two by two on a phone, four in a row when wide ----
+   --card-h is the largest height that fits the space left, kept even so 2x pixels stay whole.
+   --flame is the room the card's flame needs above it. */
+#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:23vh;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+#app .room-table:before,#app .room-table:after{display:none}
+#app .room-cards{--fit:min(calc((100cqh - 10px)/var(--rows) - var(--flame)),calc((100cqw - 16px - var(--gap)*(var(--cols) - 1))/var(--cols)*1.4),var(--card-max));
+  --card-h:var(--fit);height:100%;min-height:0;display:grid;justify-content:center;align-content:end;gap:var(--flame) var(--gap);padding:var(--flame) 0 10px;
+  grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),calc(var(--card-h)/1.4))}
+@supports(width:round(down,1px,2px)){#app .room-cards{--card-h:round(down,var(--fit),2px);grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),round(down,calc(var(--card-h)/1.4),2px))}}
+#app .room-cards>*{align-self:stretch;justify-self:stretch}
+#app .playing-card{width:auto;max-width:none;height:auto;aspect-ratio:auto;min-width:0;min-height:0;touch-action:none;animation:none}
+#app .playing-card.selected{transform:none;outline:2px solid var(--bone);outline-offset:2px}
+#app .seat{border:2px dashed var(--violet-dark)}
+
+/* Cards are drawn at the same 2x pixels as the dock at every size (these reach the fight copies on body too). */
+html body .playing-card.skeleton-card,html body .playing-card.potion.red{--b:2;--a:2;box-shadow:4px 4px 0 var(--void)}
+html body .playing-card .corner{--gs:2}
+html body .playing-card{max-width:none}
+html body .playing-card:disabled{opacity:1}
+html body .playing-card .card-center>*{flex:none}
+/* No upside-down rank in the bottom corner: nobody turns a phone's cards over, a turned 6 reads as a 9, and the
+   weapons and capes run into it. */
+html body .playing-card .corner.bottom{display:none}
+html body .playing-card.skeleton-card .card-center,html body .playing-card.potion.red .card-center{padding:0;flex-direction:row;justify-content:center;align-items:center}
+
+/* Weapon cards without their own art yet: the same frame and face as every other card. */
+html body .playing-card.weapon:not(.weapon-card){background:var(--dusk);background-clip:padding-box;border-radius:0;border:14px solid transparent;border-image:url("./assets/grunt/card_border.png") 7/14px stretch;padding:6px;
+  image-rendering:pixelated;overflow:visible;box-shadow:4px 4px 0 var(--void);color:var(--ember)}
+html body .playing-card.weapon:not(.weapon-card):before{display:none}
+html body .playing-card.weapon:not(.weapon-card) .corner{--gothic-shadow:#1d1024}
+html body .playing-card.weapon:not(.weapon-card) :is(.card-title,.card-value){display:none}
+#app .plain-weapon{width:64px;height:64px;left:calc(50% - 32px);top:calc(50% - 32px);filter:none}
+#app .plain-weapon .px-icon{--u:4}
+
+/* ---- dock ---- */
+#app .hud{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;width:100%;max-width:560px;margin:0 auto;padding:2px}
+#app .hp,#app .arms{grid-column:1/-1}
+#app .hp{display:flex;align-items:center;gap:8px}
+#app .hp-heart{display:inline-block;flex:none;width:calc(9px*var(--u));height:calc(9px*var(--u));background:url("./assets/ui/heart.png") 0 0/calc(27px*var(--u)) 100% no-repeat;image-rendering:pixelated}
+#app .hp-pips{display:flex;flex:1;gap:2px}
+#app .pip{display:block;flex:1;height:16px;background:var(--ink);box-shadow:inset 0 0 0 2px var(--violet-dark)}
+#app .pip.full{background:linear-gradient(var(--ember) 0 4px,var(--scarlet) 0 12px,var(--crimson-light) 0);box-shadow:none}
+#app .hp-num{color:var(--bone-light);--gothic-shadow:var(--ink);margin-left:2px}
+#app .hp-num .gothic{height:calc(12px*var(--u))}
+#app .hp.low .hp-num{color:var(--ember)}
+#app .hp.low .hp-heart{animation:heart-pulse 600ms steps(1,end) infinite}
+#app .hp.low .pip.full{animation:pip-pulse 600ms steps(1,end) infinite}
+@keyframes heart-pulse{50%{background-position-x:calc(-9px*var(--u))}}
+@keyframes pip-pulse{50%{background:linear-gradient(var(--bone-light) 0 4px,var(--ember) 0 12px,var(--scarlet) 0)}}
+#app .hp.dead .hp-heart{background-position-x:calc(-18px*var(--u));animation:none}
+#app .hp.dead .hp-num{color:var(--dusty)}
+
+/* weapon | last kill | what it can strike now */
+#app .arms{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:2px 0;align-items:center}
+#app .hud-label{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
+#app .socket{display:flex;align-items:center;justify-content:center;gap:4px;width:74px;height:60px;padding:0;border-radius:0;
+  border:solid transparent;border-width:calc(3px*var(--u));border-image:url("./assets/ui/socket.png") 3 fill/calc(3px*var(--u)) stretch;image-rendering:pixelated;background:none}
+#app .socket .index{color:var(--bone-light);--gothic-shadow:var(--ink)}
+#app .socket .index.red{color:var(--ember)}
+#app .socket .gothic-index{height:calc(21px*2)}
+/* the last kill hangs from the weapon: one frame, two halves */
+#app .socket.slain{width:84px}
+#app .arms .socket.slain{margin-left:-6px}
+#app .arms .hud-label:nth-child(3),#app .reach{margin-left:14px}
+/* The slain monster's face: the top of its own sprite, still, at the cards' 2x pixels. */
+#app .portrait{--a:2;position:relative;display:block;overflow:hidden;width:48px;height:48px;background:var(--dusk)}
+#app .portrait .grunt-art{position:absolute;left:-24px;top:-4px;background:none}
+#app .portrait .grunt-sprite{animation:none}
+#app .reach b{line-height:1;display:flex;align-items:center;gap:8px;font:400 28px/1 "Jersey 10",sans-serif;color:var(--bone-light)}
+#app .reach .gothic{height:calc(12px*3);--gothic-shadow:var(--ink)}
+
+#app .narration{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* ---- modals ---- */
+#app .px-overlay{background:#0a0610c7;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;padding:12px}
+#app .px-modal{border:solid transparent;border-width:calc(6px*var(--u));border-image:url("./assets/ui/panel_modal.png") 6 fill/calc(6px*var(--u)) stretch;image-rendering:pixelated;
+  background:none;box-shadow:none;padding:6px;width:min(100%,460px);animation:px-rise .16s steps(3,end)}
+@keyframes px-rise{from{transform:translateY(calc(4px*var(--u)))}to{transform:none}}
+#app .px-modal h2{font:400 var(--title)/1 "Jacquard 12",serif;color:var(--bone-light);margin:0 52px 8px 0}
+#app .modal-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#app .modal-head h2{margin-bottom:4px}
+#app .modal-head>div{flex:1;padding-right:48px}
+#app .modal-head h2{margin-right:0}
+#app .px-modal .modal-copy{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);margin:0}
+#app .you-have .hp-heart{margin-right:6px;vertical-align:-3px}
+#app .px-modal .modal-close{position:absolute;top:0;right:0;font-size:0}
+#app .px-modal .choice-list{display:grid;gap:8px;margin-top:14px}
+#app .modal-head+.choice-list{margin-top:0}
+#app .px-modal .choice-list.two{grid-template-columns:1fr 1fr}
+#app .px-btn.choice{justify-content:flex-start;text-align:left;gap:8px;min-height:68px;width:100%;white-space:normal;box-shadow:none}
+#app .px-btn.choice .choice-text{display:grid;gap:4px;flex:1}
+#app .px-btn.choice b{font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light)}
+#app .px-btn.choice small{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
+#app .px-btn.primary.choice small{color:var(--bone)}
+#app .px-btn.choice:disabled b{color:var(--dusty)}
+#app .px-btn.choice .deadly{color:var(--ember)}
+#app .px-btn.choice .dmg{display:grid;justify-items:center;gap:2px;color:var(--bone-light);--gothic-shadow:var(--ink)}
+#app .px-btn.choice .dmg .gothic{height:calc(12px*3)}
+#app .rules-content{list-style:none;margin:0;padding:0 4px 0 0;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
+#app .rules-content li{display:grid;grid-template-columns:32px 1fr;gap:10px;padding:8px 0;border-top:2px solid var(--violet-dark)}
+#app .rules-content p{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);border:0;padding:0;margin:0}
+#app .rules-content b{display:block;font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light);margin-bottom:2px}
+#app .rules-content p>span:not(.card-name){display:block;margin-top:4px}
+
+/* Choices about a card open from the bottom, in reach of the thumb and below the cards. */
+/* The cards behind stay readable: whether to spend the weapon depends on what else is in the room. */
+#app #action-overlay{background:#0a061099}
+@media(orientation:portrait){#app #action-overlay{place-items:end center;padding:8px}}
+
+/* ---- game over ---- */
+#app .end-modal{text-align:center;display:grid;justify-items:center}
+#app .end-modal h2{margin-right:0}
+#app .end-emblem{display:block;margin:4px 0}
+#app .end-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(3px*var(--u));width:100%;margin:16px 0}
+#app .end-stat{display:grid;justify-items:center;gap:8px;padding:calc(3px*var(--u)) 0;border:solid transparent;border-width:calc(3px*var(--u));
+  border-image:url("./assets/ui/socket.png") 3 fill/calc(3px*var(--u)) stretch;image-rendering:pixelated}
+#app .end-stat b{color:var(--bone-light);--gothic-shadow:var(--ink)}
+#app .end-stat b .gothic{height:calc(12px*var(--u))}
+#app .end-stat span{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
+
+/* Short upright phones: tighter gaps so the cards keep their size. */
+@media(max-height:700px) and (orientation:portrait){
+  #app .hud{gap:2px 8px}
+  #app .room-table{--card-max:26vh;--flame:32px}
+  html body .playing-card .card-center>*{margin-left:12px}
+}
+
+/* Wide screens: four cards in a row, and the dock is one strip under them. */
+@media(orientation:landscape){
+  #app .room-table{--cols:4;--rows:1;--gap:20px;--card-max:min(46vh,240px)}
+  #app .room-cards{align-content:center}
+  #app .game-shell{padding:0 12px 12px}
+  #app .hud{max-width:760px;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;column-gap:16px}
+  #app .hp,#app .arms{grid-column:1}
+  #app .arms{grid-row:2}
+  #app .narration{grid-row:1/3;grid-column:2;-webkit-line-clamp:4}
+  #app #flee-btn{grid-row:1/3;grid-column:3}
+}
+/* Phones on their side: the top bar floats beside the cards, which take its height. */
+@media(orientation:landscape) and (max-height:520px){
+  #app{grid-template-rows:minmax(0,1fr)}
+  #app .px-topbar{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left)}
+  #app .px-topbar .top-actions{flex-direction:column}
+  #app .wordmark{width:96px}
+  #app .wordmark-art{display:none}
+  #app .place i{display:block;height:0;overflow:hidden}
+  #app .game-shell{padding:0 8px 6px}
+  #app .room-table{margin:0 104px;--gap:12px;--card-max:220px}
+  #app .hud{row-gap:0}
+}
+
+/* The narrowest cards: the figure steps aside so it doesn't stand on the rank. */
+@media(max-width:340px),(orientation:landscape) and (max-height:380px){
+  html body .playing-card .card-center>*{margin-left:18px}
+}
+
+/* The old strike/brace flash, in the palette, until the effects layer replaces it. */
+#app .impact b{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--bone-light);text-shadow:2px 2px 0 var(--ink)}
+#app .impact span{color:var(--lavender);text-shadow:2px 2px 0 var(--ink)}
+
+@media(prefers-reduced-motion:reduce){
+  #app .hp.low .hp-heart,#app .hp.low .pip.full,#app .px-modal{animation:none!important}
+}
