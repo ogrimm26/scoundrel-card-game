@@ -6,6 +6,7 @@ import { skeletonArt, tierClips } from "./skeleton.js";
 import { tierArt, playTierFight } from "./skeleton-view.js";
 import { gothicIndex, gothicText } from "./gothic.js";
 import "./skeleton.css";
+import { captureFx, playFx } from "./fx.js";
 
 let game = createGame();
 let selected = null;
@@ -69,6 +70,7 @@ function cardMarkup(card, index) {
 }
 
 function render() {
+  const fxBefore = captureFx();
   const hpPct = game.health / game.maxHealth * 100;
   const roomFull = game.room.length === 4;
   app.innerHTML = `
@@ -110,6 +112,7 @@ function render() {
     ${game.status !== "playing" ? endModal() : ""}
   `;
   bind();
+  playFx(game, fxBefore);
 }
 
 function actionModal() {
@@ -147,7 +150,6 @@ function fightMonster(cardId, mode) {
   if (art?.kind === "grunt") playGruntFight(cardEl, art.weapon, fightClips(before, game, card));
   else if (art?.kind === "tier") playTierFight(cardEl, tierClips(before, game, card));
   render();
-  showImpact(used === "weapon" ? "slash" : "block", used === "weapon" ? "STRIKE!" : "BRACE!");
 }
 
 function resolveGesture(cardId, direction) {
@@ -157,15 +159,6 @@ function resolveGesture(cardId, direction) {
   game = resolveCard(game, cardId);
   selected = null;
   render();
-  showImpact(isPotion(card) ? "heal" : "equip", isPotion(card) ? "RESTORED" : "EQUIPPED");
-}
-
-function showImpact(kind, label) {
-  const layer = document.createElement("div");
-  layer.className = `impact impact-${kind}`;
-  layer.innerHTML = `<span>${kind === "slash" ? "⚔" : kind === "block" ? "⬡" : kind === "heal" ? "✦" : "✧"}</span><b>${label}</b>`;
-  document.querySelector(".room-table")?.append(layer);
-  setTimeout(() => layer.remove(), 850);
 }
 
 function bind() {
@@ -191,9 +184,7 @@ function bind() {
   });
   document.querySelectorAll("[data-mode]").forEach(el => el.addEventListener("click", () => fightMonster(selected, el.dataset.mode)));
   document.getElementById("confirm-card")?.addEventListener("click", () => {
-    const card = game.room.find(c => c.id === selected);
     game = resolveCard(game, selected); selected = null; render();
-    showImpact(card && isPotion(card) ? "heal" : "equip", card && isPotion(card) ? "RESTORED" : "EQUIPPED");
   });
   document.querySelectorAll("#cancel-action").forEach(el => el.addEventListener("click", () => { selected = null; render(); }));
   document.getElementById("flee-btn")?.addEventListener("click", () => { game = fleeRoom(game); render(); });
