@@ -33,7 +33,7 @@ export function healthMarkup(game) {
     return `<i class="pip ${cls}"${delay ? ` style="--d:${delay}ms"` : ""}></i>`;
   }).join("");
   const state = game.status === "lost" || hp === 0 ? " dead" : hp <= LOW_HEALTH ? " low" : "";
-  return `<div class="hp${state}${hp < before ? " hurt" : ""}" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="${game.maxHealth}" aria-valuenow="${hp}" aria-valuetext="${hp} of ${game.maxHealth}">
+  return `<div class="hp${state}${hp < before ? " hurt" : ""}" data-fx-health role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="${game.maxHealth}" aria-valuenow="${hp}" aria-valuetext="${hp} of ${game.maxHealth}">
     <i class="hp-heart" aria-hidden="true"></i><span class="hp-pips" aria-hidden="true">${pips}</span><span class="hp-num" aria-hidden="true">${gothicText(`${hp}/${game.maxHealth}`)}</span>
   </div>`;
 }
@@ -41,11 +41,11 @@ export function healthMarkup(game) {
 export function weaponMarkup(game) {
   const w = game.weapon;
   if (!w) {
-    return `<div class="hud-cell hud-weapon"><span class="socket empty" aria-hidden="true">${icon("sword", "ghost")}</span>
+    return `<div class="hud-cell hud-weapon"><span class="socket empty" data-fx-weapon aria-hidden="true">${icon("sword", "ghost")}</span>
       <span class="hud-text"><span class="hud-label">WEAPON</span><b>Bare hands</b></span></div>`;
   }
   const bound = game.weaponLastKill !== null;
-  return `<div class="hud-cell hud-weapon"><span class="socket" role="img" aria-label="Equipped weapon ${cardName(w)}"><span class="mini-card">${gothicIndex(rankLabel(w.rank), w.suit)}</span></span>
+  return `<div class="hud-cell hud-weapon"><span class="socket" data-fx-weapon role="img" aria-label="Equipped weapon ${cardName(w)}"><span class="mini-card">${gothicIndex(rankLabel(w.rank), w.suit)}</span></span>
     <span class="hud-text"><span class="hud-label">WEAPON</span><b>Power ${gothicText(String(w.rank))}</b>
     <span class="binding${bound ? "" : " fresh"}">${bound ? `${icon("chain")}<span>only below</span>${gothicText(String(game.weaponLastKill))}` : "<span>fresh blade · fights anything</span>"}</span></span></div>`;
 }
