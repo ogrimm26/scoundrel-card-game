@@ -1,7 +1,11 @@
 import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon, remainingCards } from "./game.js";
 import "./style.css";
-import { gruntWeapon, fightClips } from "./grunt.js";
+import { fightClips } from "./grunt.js";
 import { gruntFrame, gruntArt, playGruntFight } from "./grunt-view.js";
+import { skeletonArt, tierClips } from "./skeleton.js";
+import { tierArt, playTierFight } from "./skeleton-view.js";
+import { gothicIndex, gothicText } from "./gothic.js";
+import "./skeleton.css";
 
 let game = createGame();
 let selected = null;
@@ -42,15 +46,16 @@ function cardMarkup(card, index) {
   const tone = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
   const disabled = game.status !== "playing" || selected !== null;
   const gesture = monster ? "Swipe right: strike · left: brace" : isPotion(card) ? "Swipe up: drink" : "Swipe up: equip";
-  const grunt = gruntWeapon(card);
-  const cornerTop = `<span class="corner"><b>${rankLabel(card.rank)}</b><i>${card.suit}</i></span>`;
-  const cornerBottom = `<span class="corner bottom"><b>${rankLabel(card.rank)}</b><i>${card.suit}</i></span>`;
-  const open = `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${grunt ? " grunt" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}. ${gesture}">`;
-  if (grunt) {
-    // Skeleton grunt (ranks 2 to 5): the pixel card frame and the animated grunt.
+  const skeleton = skeletonArt(card);
+  const cornerTop = `<span class="corner">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
+  const cornerBottom = `<span class="corner bottom">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
+  const open = `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton ? " skeleton-card" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}. ${gesture}">`;
+  if (skeleton) {
+    // Skeleton monsters: the pixel card frame, the animated skeleton centred, gothic indexes.
+    const art = skeleton.kind === "grunt" ? gruntArt(skeleton.weapon) : tierArt(skeleton.rank);
     return `${open}${gruntFrame()}
     ${cornerTop}
-    <span class="card-center">${gruntArt(grunt)}</span>
+    <span class="card-center">${art}</span>
     ${cornerBottom}
   </button>`;
   }
@@ -75,7 +80,7 @@ function render() {
     <main class="game-shell">
       <section class="intro"><div class="eyebrow"><span></span> THE DESCENT BEGINS</div><h1>Fortune favours<br><em>the reckless.</em></h1><p>One deck. Forty-four cards. One way out.</p></section>
       <section class="status-row">
-        <div class="stat health-stat"><div class="stat-head"><span>VITALITY</span><b>${game.health}<small> / 20</small></b></div><div class="health-track"><i style="width:${hpPct}%"></i></div></div>
+        <div class="stat health-stat"><div class="stat-head"><span>VITALITY</span><b class="gothic-health" role="img" aria-label="${game.health} of 20 health">${gothicText(`${game.health}/20`)}</b></div><div class="health-track"><i style="width:${hpPct}%"></i></div></div>
         <div class="stat"><span>YOUR BLADE</span><b>${game.weapon ? `${cardName(game.weapon)} <small>· ${game.weapon.rank} power${game.weaponLastKill === null ? "" : ` · bound below ${game.weaponLastKill}`}</small>` : '<small class="muted">Unarmed</small>'}</b></div>
         <div class="stat"><span>DUNGEON</span><b>${remainingCards(game)} <small>cards left</small></b></div>
       </section>
@@ -91,7 +96,7 @@ function render() {
         <div class="action-panel">
           <div class="panel-heading"><span class="eyebrow">YOUR ADVENTURER</span><span class="live-dot">IN THE DUNGEON</span></div>
           <div class="adventurer-row">
-            <div class="weapon-slot">${game.weapon ? `<div class="mini-card ${game.weapon.suit === "♦" ? "red" : ""}"><b>${rankLabel(game.weapon.rank)}</b><span>${game.weapon.suit}</span></div>` : '<div class="weapon-empty">—</div>'}</div>
+            <div class="weapon-slot">${game.weapon ? `<div class="mini-card ${game.weapon.suit === "♦" ? "red" : ""}" role="img" aria-label="${cardName(game.weapon)}">${gothicIndex(rankLabel(game.weapon.rank), game.weapon.suit)}</div>` : '<div class="weapon-empty">—</div>'}</div>
             <div><strong>${game.weapon ? "Armed and dangerous" : "No weapon equipped"}</strong><p>${game.weapon ? game.weaponLastKill === null ? "Your blade is fresh. It can take on any monster." : `Last kill: ${game.weaponLastKill}. Only weaker monsters can be fought with it.` : "A weapon might be hiding in the next room."}</p></div>
           </div>
           <div class="rule-note"><span>✦</span> A weapon can only fight monsters weaker than its last kill.</div>
@@ -138,7 +143,9 @@ function fightMonster(cardId, mode) {
   const before = game;
   game = resolveCard(game, cardId, used);
   selected = null;
-  playGruntFight(cardEl, gruntWeapon(card), fightClips(before, game, card));
+  const art = skeletonArt(card);
+  if (art?.kind === "grunt") playGruntFight(cardEl, art.weapon, fightClips(before, game, card));
+  else if (art?.kind === "tier") playTierFight(cardEl, tierClips(before, game, card));
   render();
   showImpact(used === "weapon" ? "slash" : "block", used === "weapon" ? "STRIKE!" : "BRACE!");
 }

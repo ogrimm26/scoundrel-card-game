@@ -30,7 +30,10 @@ npm run build
 - `src/game.js`: pure game rules and state transitions.
 - `src/main.js`: browser UI and interaction flow.
 - `src/style.css`: responsive visual system.
-- `test/game.test.js`: deterministic rules-engine tests.
+- `src/grunt*.js`, `src/grunt.css`: the animated skeleton grunt on monster cards of rank 2 to 5.
+- `src/skeleton*.js`, `src/skeleton.css`: the skeleton soldiers, commanders and tyrant on ranks 6 to A, and the card frame they share.
+- `src/gothic.js`: gothic pixel numerals and suits for card indexes and the health counter.
+- `test/`: deterministic tests for the rules engine, the skeleton art choices and the gothic numerals.
 
 ## Credits
 
