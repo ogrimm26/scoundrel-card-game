@@ -1,0 +1,25 @@
+/* The dungeon scene behind the game. 480x270 pixel art at a whole-number scale --s that covers the
+   window, centred and cropped. Light frames are stacked in each sheet; flames come from one sheet. */
+#scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0a0610;--s:4}
+.scene-stage{position:absolute;left:50%;top:50%;width:calc(480px*var(--s));height:calc(270px*var(--s));transform:translate(-50%,-50%)}
+.scene-back{position:absolute;inset:0;background-repeat:no-repeat;background-size:100% calc(100%*var(--frames,3));image-rendering:pixelated;animation:scene-light 3.1s step-end infinite}
+.scene-flame{position:absolute;left:calc(var(--x)*var(--s)*1px);top:calc(var(--y)*var(--s)*1px);width:calc(var(--w)*var(--s)*1px);height:calc(var(--h)*var(--s)*1px);background-image:var(--flames);background-repeat:no-repeat;background-size:calc(var(--fw)*var(--s)*1px) calc(var(--fh)*var(--s)*1px);background-position:0 calc(var(--row)*var(--s)*-1px);image-rendering:pixelated;animation:scene-flame .42s steps(4) infinite}
+@keyframes scene-flame{to{background-position-x:calc(var(--w)*var(--n)*var(--s)*-1px)}}
+/* Torchlight: three light frames in an uneven loop, so the walls breathe rather than blink. */
+@keyframes scene-light{0%,100%{background-position-y:0}17%{background-position-y:50%}26%{background-position-y:0}44%{background-position-y:100%}52%{background-position-y:0}69%{background-position-y:50%}81%{background-position-y:0}90%{background-position-y:100%}}
+
+/* The descent: a dark veil wipes down over the scene in pixel steps and away again. */
+.scene-veil{position:absolute;inset:0;background:#0a0610;transform:translateY(-100%)}
+#scene.descending .scene-veil{animation:scene-veil .9s steps(9) both}
+@keyframes scene-veil{0%{transform:translateY(-100%)}40%,55%{transform:translateY(0)}100%{transform:translateY(100%)}}
+
+/* The noise texture over the old green page would smear the pixel art, so it is off over the scene. */
+#scene ~ #app .ambient{display:none}
+
+/* Arrival title for a new scene. It never takes input, and any tap clears it. */
+#scene-title{position:fixed;left:50%;top:22vh;transform:translate(-50%,-8px);z-index:60;pointer-events:none;text-align:center;color:#dccfb6;opacity:0;transition:opacity .25s ease,transform .25s ease;text-shadow:0 2px 0 #0a0610,0 0 18px #0a0610}
+#scene-title.show{opacity:1;transform:translate(-50%,0)}
+#scene-title small{display:block;font-size:10px;letter-spacing:3px;color:#8a78a0;font-weight:800;margin-bottom:8px}
+#scene-title b{display:block;font-family:Georgia,serif;font-weight:400;font-size:clamp(26px,4vw,40px);letter-spacing:1px}
+
+@media(prefers-reduced-motion:reduce){.scene-back,.scene-flame{animation:none}#scene.descending .scene-veil{animation:none}}

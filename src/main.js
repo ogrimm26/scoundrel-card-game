@@ -6,6 +6,7 @@ import { skeletonArt, tierClips } from "./skeleton.js";
 import { tierArt, playTierFight } from "./skeleton-view.js";
 import { gothicIndex, gothicText } from "./gothic.js";
 import "./skeleton.css";
+import { updateScene } from "./scene-view.js";
 
 let game = createGame();
 let selected = null;
@@ -110,6 +111,7 @@ function render() {
     ${game.status !== "playing" ? endModal() : ""}
   `;
   bind();
+  updateScene(game);
 }
 
 function actionModal() {
