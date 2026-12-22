@@ -1,10 +1,10 @@
 import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { fightClips } from "./grunt.js";
-import { gruntFrame, gruntArt, playGruntFight } from "./grunt-view.js";
+import { gruntFrame, gruntArt, playGruntFight, dropGruntFights } from "./grunt-view.js";
 import { potionCardArt } from "./potion-view.js";
 import { skeletonArt, tierClips } from "./skeleton.js";
-import { tierArt, playTierFight } from "./skeleton-view.js";
+import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
 import { icon, topbarMarkup, hudMarkup, costMarkup, tapLabel, fightModalMarkup, rulesModalMarkup, confirmRestartMarkup, endModalMarkup } from "./hud.js";
@@ -19,7 +19,9 @@ let showRules = false;
 let confirmRestart = false;
 let seats = [];
 let sheathed = false;   // the weapon is put away: taps fight barehanded
-let dealtAt = 0;        // when the cards now on the table were last added to
+let toggled = false;    // ... and that was the last thing done
+let dealtAt = 0;        // when cards were last dealt, and which
+let dealt = [];
 const app = document.querySelector("#app");
 
 function cardArt(card) {
@@ -86,34 +88,58 @@ function show(el, html) {
 function render() {
   const canFlee = game.room.length === 4 && !game.fledLastRoom && game.status === "playing";
   const before = seats;
+  rememberFocus();
   seats = seatCards(before, game.room);
-  if (seats.some((card, i) => card && card.id !== before[i]?.id)) dealtAt = performance.now();
+  const fresh = seats.filter((card, i) => card && card.id !== before[i]?.id).map(card => card.id);
+  if (fresh.length) { dealt = fresh; dealtAt = performance.now(); }
   show(part("top"), topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
-  show(part("hud"), hudMarkup(game, canFlee, sheathed));
+  show(part("hud"), hudMarkup(game, canFlee, sheathed, toggled));
   show(part("dialog"), selected ? actionModal() : showRules ? rulesModalMarkup(game) : confirmRestart ? confirmRestartMarkup()
     : game.status !== "playing" ? endModalMarkup(game) : "");
   openDialog();
   updateScene(game);
 }
 
-// While a dialog is open, the game behind it can't be reached and the first choice has the focus. A second tap
-// of a double tap must not land on the dialog that the first one opened, so it ignores taps at first.
-let dialogOpen = false;
+// Rewriting a part takes the focus from the button in it. For keyboards and screen readers, put it back on the
+// same button, or on the next card when that one is gone.
+let focused = null;
+function rememberFocus() {
+  const el = document.activeElement;
+  if (el?.matches(".topbar button, .game-shell button")) focused = { id: el.id, seat: places.findIndex(place => place.contains(el)) };
+  else if (!dialogId) focused = null;
+}
+function restoreFocus() {
+  if (!focused || app.contains(document.activeElement)) return;
+  const cards = [...places.slice(focused.seat), ...places].map(place => place.querySelector("button"));
+  const el = focused.id ? document.getElementById(focused.id) : cards.find(Boolean);
+  (el && !el.disabled ? el : cards.find(Boolean))?.focus({ preventScroll: true });
+}
+
+// While a dialog is open, the game behind it can't be reached and its safe choice has the focus. A second tap of
+// a double tap must not land on a dialog that the first one opened, nor on the card behind one that it closed.
+const SETTLE_MS = 300, DEADLY_SETTLE_MS = 500;
+let dialogId = null;
 let dialogOpenedAt = 0;
+let dialogClosedAt = 0;
 function openDialog() {
-  const dialog = app.querySelector("[role=dialog]");
-  if (dialog && !dialogOpen) dialogOpenedAt = performance.now();
-  const opened = dialog && !dialogOpen;
-  dialogOpen = Boolean(dialog);
-  app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = dialogOpen; });
-  if (opened) dialog.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
+  const overlay = part("dialog").firstElementChild;
+  const id = overlay?.id ?? null;
+  if (id === dialogId) return restoreFocus();
+  if (id) dialogOpenedAt = performance.now(); else dialogClosedAt = performance.now();
+  dialogId = id;
+  app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = Boolean(id); });
+  if (id) (overlay.querySelector("#cancel-action, #keep-playing") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
+  else restoreFocus();
 }
 app.addEventListener("click", e => {
-  if (e.detail > 0 && e.target.closest(".overlay") && performance.now() - dialogOpenedAt < 300) e.stopPropagation();
+  if (e.detail === 0 || !e.target.closest(".overlay")) return;
+  const settle = e.target.closest("[data-mode]") ? DEADLY_SETTLE_MS : SETTLE_MS;
+  if (performance.now() - dialogOpenedAt < settle) e.stopPropagation();
 }, true);
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") document.querySelector("#cancel-action, #close-rules, #keep-playing")?.click();
+  if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
 });
 
 function actionModal() {
@@ -122,7 +148,7 @@ function actionModal() {
 }
 
 // Fight copies still playing from the last room would cover the new cards.
-const clearCopies = () => document.querySelectorAll(".grunt-ghost").forEach(copy => copy.remove());
+const clearCopies = () => { dropGruntFights(); dropTierFights(); };
 
 // Play a card at once. A monster is struck with the weapon or fought barehanded; only a fight that would
 // kill the player stops to ask first. The game state moves on immediately, and the skeleton's attack and
@@ -130,6 +156,7 @@ const clearCopies = () => document.querySelectorAll(".grunt-ghost").forEach(copy
 function play(cardId, { mode = null, asked = false } = {}) {
   const card = game.room.find(c => c.id === cardId);
   if (!card || game.status !== "playing") return;
+  toggled = false;
   if (!isMonster(card)) {
     if (isWeapon(card)) sheathed = false;
     const rooms = game.roomsCleared;
@@ -156,7 +183,7 @@ function newRun() {
   clearCopies();
   game = createGame();
   selected = null;
-  sheathed = false;
+  sheathed = toggled = false;
   confirmRestart = false;
   seats = [];
   render();
@@ -164,7 +191,7 @@ function newRun() {
 
 const SWIPE_PX = 48;
 const UNSEEN_MS = 200;   // the second tap of a double tap must not play a card that was dealt under the finger
-let start = null;        // the press on a card that is under way
+const presses = new Map();   // the presses on cards that are under way, one for each finger
 
 // A fight copy may still cover the card dealt beneath it. A tap there only clears the copy away. This runs on
 // window, before the copies' own listeners on document remove them.
@@ -177,15 +204,17 @@ window.addEventListener("pointerdown", e => {
 }, true);
 app.addEventListener("pointerdown", e => {
   const id = e.target.closest("[data-card]")?.dataset.card;
-  const unseen = covered || performance.now() - dealtAt < UNSEEN_MS;
-  start = id && !unseen && e.button === 0 ? { id, x: e.clientX, y: e.clientY } : null;
+  const unseen = covered || performance.now() - dialogClosedAt < UNSEEN_MS
+    || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
+  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
 });
-app.addEventListener("pointercancel", () => { start = null; });
+window.addEventListener("pointercancel", e => { presses.delete(e.pointerId); });
 // Cards act when the finger lifts, with no wait for the browser's click. Up to SWIPE_PX of slip is still a tap.
-app.addEventListener("pointerup", e => {
-  if (!start) return;
-  const { id, x, y } = start;
-  start = null;
+window.addEventListener("pointerup", e => {
+  const press = presses.get(e.pointerId);
+  presses.delete(e.pointerId);
+  if (!press || dialogId) return;
+  const { id, x, y } = press;
   const dx = e.clientX - x, dy = e.clientY - y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id);
   const monster = "♠♣".includes(id[0]);
@@ -196,8 +225,8 @@ app.addEventListener("pointerup", e => {
 const closeDialog = () => { selected = null; showRules = false; confirmRestart = false; render(); };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
 const ACTIONS = {
-  "weapon-btn": () => { sheathed = !sheathed; render(); },
-  "flee-btn": () => { clearCopies(); game = fleeRoom(game); render(); },
+  "weapon-btn": () => { sheathed = !sheathed; toggled = true; render(); },
+  "flee-btn": () => { clearCopies(); toggled = false; game = fleeRoom(game); render(); },
   "rules-btn": () => { showRules = true; render(); },
   "restart-btn": () => { if (untouched()) return newRun(); confirmRestart = true; render(); },
   "confirm-restart": newRun, "play-again": newRun,

@@ -64,7 +64,7 @@ export function costMarkup(game, card, sheathed) {
 export function tapLabel(game, card, sheathed) {
   if (isMonster(card)) {
     const mode = tapMode(game, card, sheathed);
-    return `${cardName(card)}, monster. ${mode === "weapon" ? "Strike" : "Fight barehanded"}: ${damageFrom(game, card, mode)} damage`;
+    return `${cardName(card)}, monster. ${mode === "weapon" ? "Strike" : "Fight barehanded"}: ${damageFrom(game, card, mode)} damage${damageFrom(game, card, mode) >= game.health ? ", deadly" : ""}`;
   }
   return isPotion(card) ? `${cardName(card)}, potion. Heals ${healingFrom(game, card)}` : `${cardName(card)}, weapon. Equip it`;
 }
@@ -86,7 +86,7 @@ export function armsMarkup(game, sheathed) {
     : !kill ? `Weapon ${cardName(w)}. No kills yet, so it can strike any monster.`
     : `Weapon ${cardName(w)}. Its last kill was ${cardName(kill)}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
   const socket = w
-    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-pressed="${!sheathed}" aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${sheathed ? icon("sword", "ghost") : weaponPicture(w)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
+    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${sheathed ? icon("sword", "ghost") : weaponPicture(w)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
     : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
   return `<div class="arms" role="group" aria-label="${spoken}">
     <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span>
@@ -97,21 +97,21 @@ export function armsMarkup(game, sheathed) {
 }
 
 // One line under the weapon: what to do in the first room, a warning when there is one, or the latest event.
-export function narration(game, sheathed) {
+export function narration(game, sheathed, toggled = false) {
   if (game.status !== "playing") return game.log[0];
   if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return "Clear three of the four cards. Each shows what a tap costs you.";
   if (game.fledLastRoom && game.actionsThisRoom === 0) return "You fled the last room. You must face this one.";
   if (game.deck.length === 0 && game.actionsThisRoom === 0) return "The last cards. Clear them all to get out.";
-  if (sheathed) return "Weapon put away. Tap it to draw it again.";
+  if (sheathed && toggled) return "Weapon put away. Tap it to draw it again.";
   if (game.lastAction?.cardId === game.weapon?.id && game.weapon) return `You hold the ${cardName(game.weapon)}. Tap it to put it away and fight barehanded.`;
   return game.log[0];
 }
 
-export function hudMarkup(game, canFlee, sheathed) {
+export function hudMarkup(game, canFlee, sheathed, toggled) {
   return `<section class="hud panel" aria-label="Your adventurer">
     ${healthMarkup(game)}
     ${armsMarkup(game, sheathed)}
-    <p class="narration" role="status">${rich(narration(game, sheathed))}</p>
+    <p class="narration" role="status">${rich(narration(game, sheathed, toggled))}</p>
     <button id="flee-btn" class="px-btn" ${canFlee ? "" : "disabled"}>${icon("flee")}<span>Flee</span></button>
   </section>`;
 }

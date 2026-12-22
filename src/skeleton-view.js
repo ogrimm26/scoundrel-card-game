@@ -1,5 +1,5 @@
 import { GRUNT_CLIPS } from "./grunt-data.js";
-import { QUICK_RATE } from "./grunt-view.js";
+import { quicken } from "./grunt-view.js";
 import { TIER_CLIPS, TIER_HIT } from "./skeleton-data.js";
 
 // Sheets for ranks 6 to A: 48x48 frames in one row. Idle: four frames, played like the grunt's idle.
@@ -42,9 +42,9 @@ export function playTierFight(cardEl, clips, quick = false) {
   const frames = clips.flatMap((clip) => timing[clip].map((ms, i) => ({ clip, i, ms, n: timing[clip].length })));
   frames[frames.length - 1].ms = LAST_HOLD_MS;
   // Quick: a new card already lies underneath, so the same frames play faster and the copy goes at once.
-  if (quick) frames.forEach((f) => { f.ms = f.ms / QUICK_RATE; });
+  if (quick) quicken(frames);
   const drop = () => { clearTimeout(entry.timer); ghost.remove(); live.delete(entry); };
-  const entry = { ghost, timer: null, done: false };
+  const entry = { ghost, timer: null, done: false, drop };
   const hit = TIER_HIT[rank];
   if (hit) ghost.dataset.tier = hit.tier;
   // Restart a CSS effect even if the same class was added earlier in this clip.
@@ -70,7 +70,7 @@ export function playTierFight(cardEl, clips, quick = false) {
     clearTimeout(entry.timer);
     entry.timer = setTimeout(() => {
       ghost.classList.add("leaving");
-      setTimeout(() => { ghost.remove(); live.delete(entry); }, 260);
+      entry.timer = setTimeout(drop, 260);
     }, delay);
   };
   const step = (k) => {
@@ -87,6 +87,7 @@ export function playTierFight(cardEl, clips, quick = false) {
 }
 
 const skipAll = () => live.forEach((entry) => entry.skip());
+export const dropTierFights = () => live.forEach((entry) => entry.drop());
 if (typeof document !== "undefined") {
   document.addEventListener("pointerdown", skipAll, true);
   document.addEventListener("keydown", skipAll, true);
