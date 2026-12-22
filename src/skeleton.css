@@ -17,12 +17,3 @@
 .health-stat .gothic-text{display:inline-block;height:calc(12px*var(--gs));vertical-align:-3px;color:#f0d9b0}
 .mini-card .gothic-index{height:calc(21px*1);--gothic-shadow:#0002}
 @media(max-width:946px){.corner{--gs:1}}
-
-/* Placeholder fight for ranks 6 to A until their own attack and death sheets exist. */
-.tier-ghost .grunt-art{animation:none}
-.tier-ghost.tier-lunge .grunt-art{animation:tier-lunge .26s steps(4) both}
-.tier-ghost.tier-fall .grunt-art{animation:tier-fall .52s steps(8) both}
-.tier-ghost.tier-lunge.tier-fall .grunt-art{animation:tier-lunge .26s steps(4) both,tier-fall .52s steps(8) .26s both}
-@keyframes tier-lunge{0%,100%{transform:none}40%{transform:translateY(calc(-3px*var(--a))) scale(1.06)}70%{transform:translateY(calc(2px*var(--a)))}}
-@keyframes tier-fall{0%{opacity:1;filter:none;transform:none}25%{filter:brightness(2.2) saturate(0)}50%{opacity:.8;filter:none}100%{opacity:0;transform:translateY(calc(6px*var(--a))) scaleY(.7)}}
-@media(prefers-reduced-motion:reduce){.tier-ghost .grunt-art{animation:none!important}}
