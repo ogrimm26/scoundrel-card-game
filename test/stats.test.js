@@ -199,14 +199,16 @@ test("the end screen hears of the run that ended, and which records it beat", ()
 
 test("the end screen names the killer and shows three figures", () => {
   const run = { ms: 281_000, slain: 8, blocked: 14, records: {} };
-  const lost = resolveCard({ ...createGame(), room: [{ suit: "♠", rank: 13, id: "♠-13" }], health: 5 }, "♠-13", "bare");
+  const deck = createGame().deck.filter((c) => !isMonster(c));
+  const lost = resolveCard({ ...createGame(), deck, room: [{ suit: "♠", rank: 13, id: "♠-13" }, { suit: "♣", rank: 9, id: "♣-9" }], health: 5 }, "♠-13", "bare");
   const loss = endSummary(lost, run);
   assert.equal(loss.killer.rank, 13);
   assert.equal(loss.line, "Slain by the K♠.");
-  assert.deepEqual(loss.figures.map((f) => `${f.label} ${f.value}`), ["Cards left 41", "Slain 8", "Time 4:41"]);
+  assert.deepEqual(loss.figures.map((f) => `${f.label} ${f.value}`), ["Score −17", `Cards left ${deck.length + 2}`, "Time 4:41"]);
   const win = (records) => endSummary({ ...createGame(), status: "won", health: 7 }, { ...run, records });
   assert.equal(win({}).line, "All 44 cards cleared.");
   assert.equal(win({ health: true }).line, "Your healthiest win yet.");
+  assert.deepEqual(win({}).figures.map((f) => `${f.label} ${f.value}`), ["Score 7", "Blocked 14", "Time 4:41"]);
   assert.deepEqual(win({ health: true }).figures.map((f) => Boolean(f.best)), [true, false, false]);
   assert.equal(win({ health: true, quick: true }).line, "Your best win yet.");
   assert.deepEqual([clockFace(281_999), clockFace(59_000), clockFace(6_600_000)], [
