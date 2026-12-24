@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { FELT, PATTERNS, STRIKES, EQUIPS, blow, moveBeats, compose, hurried, lengthOf } from "../src/feel.js";
 import { fightShots, fightTimes, blowKind } from "../src/fight.js";
 import { weaponKind } from "../src/weapon.js";
+import { SONG_BEATS } from "../src/sounds/world.js";
 
 const RANKS = Array.from({ length: 13 }, (_, i) => i + 2);
 const starts = (p) => { const out = []; let at = 0; p.forEach((ms, i) => { if (i % 2 === 0 && ms) out.push([at, ms]); at += ms; }); return out; };
@@ -75,9 +76,9 @@ test("a blow that leaves you nearly dead ends on a heartbeat", () => {
 
 test("the end of a run keeps time with its song", () => {
   const lost = compose(moveBeats([{ type: "hit", amount: 5, rank: 5 }, { type: "lose" }], { impact: 130, endAt: 550, foe: "sword", low: true }));
-  for (const at of [130, 550, 790, 1030, 1330]) assert.ok(near(lost, at).length, `lose ${at}: ${lost}`);
+  for (const at of [130, ...SONG_BEATS.lose.map((ms) => 550 + ms)]) assert.ok(near(lost, at).length, `lose ${at}: ${lost}`);
   const won = compose(moveBeats([{ type: "heal", amount: 3 }, { type: "win" }], { hearts: 120, endAt: 640 }));
-  for (const at of [640, 750, 860, 1000, 1160]) assert.ok(near(won, at).length, `win ${at}: ${won}`);
+  for (const at of SONG_BEATS.win.map((ms) => 640 + ms)) assert.ok(near(won, at).length, `win ${at}: ${won}`);
 });
 
 test("a beat that runs into the next is cut short for it", () => {

@@ -167,3 +167,13 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 ## The Stats page
 
 - Names and figures only. Nothing on it is explained, and it says nothing about where the numbers are kept.
+
+## Sound
+
+- All of it is made in code: no files, nothing to download or license. Bone is hollow knocks, steel rings, stone thuds and answers, and everything with a pitch is in D minor. Only getting out alive is in D major.
+- What hits you is dark and dull; what you do is bright. Bigger is lower, longer and has more debris, not only louder.
+- A blow or a strike lands on the picture's own frame. A tap never waits for a sound: it drops what only leads up to something and brings the rest forward.
+- The rules can be heard. A blade's ring drops a step with every kill, down to a clunk when it can strike nothing more, and each stair down has a lower bell.
+- What is heard most is the quietest and has several takes, never the same one twice in a row. The background has no moment an ear could recognise when it comes round, and what stirs in it waits for a lull.
+- It has to work on a phone's small speaker, so nothing that matters is only in the deep.
+- Loudness, on the loudest 50 ms: taps and cards about -30 dB, swings -20, blows and strikes -15 to -9, the tyrant -4, the background under -38.

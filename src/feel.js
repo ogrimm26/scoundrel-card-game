@@ -31,9 +31,9 @@ export const PATTERNS = {
 // Your own strikes, and a new weapon landing in your hand: by weapon.
 export const STRIKES = { fist: [48], dagger: [30], sword: [30, 24, 38], spear: [42, 22, 28], greatsword: [85] };
 export const EQUIPS = { dagger: [30], sword: [42], spear: [30, 28, 34], greatsword: [80] };
-// The notes of the two songs that end a run, on their own times (sound-synth.js).
-const WIN = [[0, [30]], [110, [34]], [220, [42]], [360, [80]], [520, [22, 22, 28, 18, 34, 14, 40, 12, 34, 16, 28, 22, 20, 28, 14]]];
-const LOSE = [[0, [60]], [240, [50]], [480, [42]], [780, [36, 14, 34, 16, 30, 20, 26, 24, 22, 28, 18, 32, 14]]];
+// The notes of the two songs that end a run, on their own times (SONG_BEATS in sounds/world.js).
+const WIN = [[0, [30]], [286, [44]], [572, [48]], [858, [36, 40, 60]], [1430, [40]], [1716, [40]], [2002, [90, 14, 26, 16, 30, 14, 36, 14, 30, 18, 24, 22, 20, 28, 14]]];
+const LOSE = [[0, [64]], [340, [56]], [740, [48]], [1220, [44]], [2100, [90, 16, 34, 18, 28, 22, 24, 26, 20, 32, 14]]];
 
 // A blow against you is as long as the damage is high, and its weapon is in what follows: a dagger or a sword is one
 // clean knock, a soldier's sword jars, a spear shudders, the tyrant's sword shakes the ground.

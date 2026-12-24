@@ -1,25 +1,32 @@
-import { renderSound, SOUND_NAMES } from "./sound-synth.js";
+import { renderSound, soundInfo, SOUND_NAMES } from "./sound-synth.js";
+import { hall } from "./sounds/track.js";
 import { read, write } from "./store.js";
 
-// Plays Scoundrel's sounds (sound-synth.js makes them). fx.js says when; this module owns the audio, the switch and
+// Plays Scoundrel's sounds (src/sounds makes them, and says which go with a move; fx.js starts those). This module owns the audio, the switch and
 // the browser's rules: no sound before the first touch, none from a page out of sight, and on an iPhone the silent
 // switch and the player's own music are respected. Nothing here touches the page at import time.
 
 const STORAGE_KEY = "scoundrel.sound";
 const RATE = 32000;
+const LOOP_RATE = 24000;              // the backgrounds are dark, and long: this keeps them small
 const LEVEL = 0.7;
-const MAX_VOICES = 14;
-const VARIANTS = { bones: 3, cut_sword: 3, cut_dagger: 3 };   // the rest vary by pitch alone
+const MAX_VOICES = 18;                // beyond that, the oldest makes way
+const WET = 0.12;                     // how much of the hall a sound gets that does not say
 const REPEAT_MS = 25;                 // the same sound twice within this would only get louder
 const MAX_LEAD_MS = 80;
+const FIRST = ["press", "press_gold", "tap", "gate", "deal"];
 
-let ctx = null, master = null;
+let ctx = null, master = null, room = null, air = null;   // room: into the halls' echo. air: the background, which steps back for a blow
+let halls = [];                       // the near hall and the deep one, each behind its own gain
+let echo = [1, 0];                    // and how much of each is heard
 let wanted = false;                   // whether the browser's audio should be running: its own state lags behind
 let wokenAt = -Infinity;
 const samples = new Map();            // "name:variant" -> samples, made once
 const buffers = new Map();            // the same as the browser's own buffers
-const voices = new Set();
-const lastAt = new Map();
+const voices = new Set();             // { source, level }, oldest first
+const lastAt = new Map(), lastTake = new Map();
+let background = null;                // what should be heard behind it all: { name, gain, fade, out, wait, next }
+let playing = null;                   // and what is: { name, level, parts }
 
 const now = () => globalThis.performance?.now?.() ?? Date.now();
 const Context = () => globalThis.AudioContext ?? globalThis.webkitAudioContext ?? null;
@@ -31,40 +38,71 @@ export function soundEnabled() {
 export function setSoundEnabled(on) {
   if (!on) stopSounds();
   write(STORAGE_KEY, on ? "on" : "off");
-  if (on) wakeSound(); else rest();
+  if (on) { wakeSound(); prepareSounds(); makeLoops(); } else rest();
 }
 
-const variantsOf = (name) => VARIANTS[name] ?? 1;
+const variantsOf = (name) => soundInfo(name).variants ?? 1;
+// Another take than last time, if there are any.
+function takeOf(name) {
+  const n = variantsOf(name), was = lastTake.get(name);
+  const take = n === 1 ? 0 : was === undefined ? Math.floor(Math.random() * n) : (was + 1 + Math.floor(Math.random() * (n - 1))) % n;
+  lastTake.set(name, take);
+  return take;
+}
+const isMade = (name, variant = 0) => samples.has(`${name}:${variant}`) || buffers.has(`${name}:${variant}`);
+const rateOf = (name) => soundInfo(name).loop ? LOOP_RATE : RATE;
 function sampleOf(name, variant) {
   const key = `${name}:${variant}`;
-  if (!samples.has(key)) samples.set(key, renderSound(name, RATE, variant + 1));
+  if (!samples.has(key)) samples.set(key, renderSound(name, rateOf(name), variant + 1));
   return samples.get(key);
 }
 function bufferOf(name, variant) {
   const key = `${name}:${variant}`;
   if (!buffers.has(key)) {
     const data = sampleOf(name, variant);
-    const buffer = ctx.createBuffer(1, data.length, RATE);
+    const buffer = ctx.createBuffer(1, data.length, rateOf(name));
     buffer.getChannelData(0).set(data);
     buffers.set(key, buffer);
+    samples.delete(key);   // the browser has its own copy now
   }
   return buffers.get(key);
 }
 
-// Makes the sounds one at a time while the browser is idle, so no tap ever waits for one. The long ones that end a run
-// come last: nobody can need them yet.
-export function prepareSounds() {
-  if (!soundSupported()) return;
-  const late = ["win", "lose"];
-  const todo = [...SOUND_NAMES.filter((name) => !late.includes(name)), ...late].flatMap((name) => Array.from({ length: variantsOf(name) }, (_, v) => [name, v]));
-  const idle = globalThis.requestIdleCallback ? (fn) => requestIdleCallback(fn, { timeout: 2000 }) : (fn) => setTimeout(fn, 60);
-  const next = () => {
-    const job = todo.shift();
-    if (!job) return;
-    try { sampleOf(...job); } catch (err) { console.error("sound", err); return; }
-    idle(next);
+// The sounds are made one at a time, ahead of need: by a helper beside the page (sound-worker.js), or, where there is none, on the
+// page itself while it is idle. One that is needed before its turn is simply made on the spot.
+const todo = [];                      // { name, variant, rate } or { hall, rate }, and done(what was made)
+let helper = null, busy = false;      // helper: the worker, or false where it does not work
+const idle = (fn) => { if (globalThis.requestIdleCallback) requestIdleCallback(fn, { timeout: 2000 }); else setTimeout(fn, 60); };
+const makeHere = (job) => job.hall ? hall(job.rate, job.hall[0], 11, job.hall[1]) : [renderSound(job.name, job.rate, job.variant + 1)];
+function work() {
+  if (busy) return;
+  let job;
+  do job = todo.shift(); while (job && !job.hall && isMade(job.name, job.variant));
+  if (!job) return;
+  busy = true;
+  const finish = (made) => {
+    busy = false;
+    try { job.done(made ?? makeHere(job)); } catch (err) { console.error("sound", err); }
+    work();
   };
-  idle(next);
+  const { done, ...order } = job;
+  if (helper === null) {
+    try { helper = typeof Worker === "function" ? new Worker(new URL("./sound-worker.js", import.meta.url), { type: "module" }) : false; } catch { helper = false; }
+  }
+  if (!helper) { idle(() => finish()); return; }
+  helper.onmessage = ({ data }) => finish(data);
+  helper.onerror = (e) => { e.preventDefault?.(); helper.terminate(); helper = false; idle(() => finish()); };   // an old browser, or no connection
+  helper.postMessage(order);
+}
+const orderOf = (name, variant = 0) => ({ name, variant, rate: rateOf(name), done: ([data]) => { if (!isMade(name, variant)) samples.set(`${name}:${variant}`, data); } });
+
+// In the order they can be needed: the opening screen's, then a fight's, and last the long ones that nobody can need yet.
+export function prepareSounds() {
+  if (!soundSupported() || !soundEnabled()) return;
+  const turn = (name) => FIRST.includes(name) ? 0 : soundInfo(name).late ? 2 : 1;
+  const names = SOUND_NAMES.filter((name) => !soundInfo(name).loop).sort((a, b) => turn(a) - turn(b));   // loops are made as they are needed (makeLoops)
+  todo.push(...names.flatMap((name) => Array.from({ length: variantsOf(name) }, (_, v) => orderOf(name, v))));
+  work();
 }
 
 // Browsers allow sound only from inside a touch, a click or a key press, so this is called from those.
@@ -83,7 +121,14 @@ export function wakeSound() {
       limiter.threshold.value = -6; limiter.knee.value = 6; limiter.ratio.value = 12;
       limiter.attack.value = 0.002; limiter.release.value = 0.12;
       master.connect(limiter).connect(ctx.destination);
+      room = ctx.createGain();
+      halls = [];
+      addHall(makeHere({ hall: [0.9, 2600], rate: hallRate() }));
+      air = ctx.createGain();
+      air.connect(master);
+      playing = null;
     }
+    breathe();   // where the player is may have changed while it was off
     if (ctx.state === "running" && wanted) return;
     // Only the first call counts as waking up. If the phone keeps the sound for itself (a call), later taps ask again
     // but nothing is saved up meanwhile.
@@ -94,6 +139,33 @@ export function wakeSound() {
 }
 const rest = () => { wanted = false; if (ctx && ctx.state !== "closed") ctx.suspend?.()?.catch?.(() => {}); };
 
+// The echo of a room, behind a gain of its own.
+const hallRate = () => ctx.sampleRate ?? 48000;   // the echo, alone of all the sounds, must have the browser's own rate
+function addHall(sides) {
+  try {
+    const rate = hallRate(), stone = ctx.createBuffer(2, sides[0].length, rate);
+    sides.forEach((side, i) => stone.getChannelData(i).set(side));
+    const conv = ctx.createConvolver(), level = ctx.createGain();
+    conv.normalize = false;
+    conv.buffer = stone;
+    level.gain.value = echo[halls.length];
+    room.connect(level).connect(conv).connect(master);
+    halls.push(level);
+  } catch (err) { console.error("sound", err); }
+}
+// The deep hall is only heard further down, so it is asked for in a quiet moment (sounds/air.js).
+export function buildDeepHall() {
+  if (halls.length !== 1 || !ctx || todo.some((job) => job.hall)) return;
+  const mine = ctx;
+  todo.unshift({ hall: [2, 1500], rate: hallRate(), done: (sides) => { if (ctx === mine && halls.length === 1) addHall(sides); } });
+  work();
+}
+// Where the player stands: how much comes back from the near hall and from the deep one.
+export function setHall(near, deep, fade = 0.6) {
+  echo = [near, deep];
+  if (ctx) halls.forEach((level, i) => level.gain.setTargetAtTime(echo[i], ctx.currentTime, fade / 3));
+}
+
 // How long the phone takes to get a sound out, so a blow's sound can start that much before its picture.
 export function soundLead() {
   if (!ctx || ctx.state !== "running") return 0;
@@ -101,17 +173,18 @@ export function soundLead() {
 }
 
 // opts: gain (1), rate (pitch and speed, 1), vary (how far the pitch strays each time, 0.05), x (where on the screen,
-// 0 left to 1 right), skip (leave out this many seconds of its start). Returns whether it was played.
-export function playSound(name, { gain = 1, rate = 1, vary = 0.05, x = 0.5, skip = 0 } = {}) {
+// 0 left to 1 right), skip (leave out this many seconds of its start), wet (how much of the hall comes back; the sound's own if not given).
+// Returns whether it was played.
+export function playSound(name, { gain = 1, rate = 1, vary = 0.05, x = 0.5, skip = 0, wet = soundInfo(name).wet ?? WET } = {}) {
   if (!ctx || !soundEnabled() || globalThis.document?.visibilityState === "hidden") return false;
   // Still waking up: what is asked for now is heard a moment later. A context that stays asleep must not save it all up.
   if (ctx.state !== "running" && now() - wokenAt > 400) return false;
   const t = now();
   if (t - (lastAt.get(name) ?? -Infinity) < REPEAT_MS) return false;
-  if (voices.size >= MAX_VOICES) return false;
+  if (voices.size >= MAX_VOICES) hush([...voices][0]);
   try {
     const source = ctx.createBufferSource(), level = ctx.createGain();
-    source.buffer = bufferOf(name, Math.floor(Math.random() * variantsOf(name)));
+    source.buffer = bufferOf(name, takeOf(name));
     source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary);
     level.gain.value = gain;
     let end = source.connect(level);
@@ -121,17 +194,107 @@ export function playSound(name, { gain = 1, rate = 1, vary = 0.05, x = 0.5, skip
       end = end.connect(pan);
     }
     end.connect(master);
-    voices.add(source);
-    source.onended = () => voices.delete(source);
+    if (wet > 0) {
+      const send = ctx.createGain();
+      send.gain.value = wet;
+      end.connect(send).connect(room);
+    }
+    const voice = { source, level }, { duck = 0 } = soundInfo(name);
+    voices.add(voice);
+    source.onended = () => voices.delete(voice);
     source.start(0, skip);
+    if (duck) {   // the background steps back at once, and returns when the blow has rung
+      const at = ctx.currentTime;
+      air.gain.cancelScheduledValues(at);
+      air.gain.setTargetAtTime(1 - duck, at, 0.012);
+      air.gain.setTargetAtTime(1, at + 0.18, 0.35);
+    }
     lastAt.set(name, t);
     return true;
   } catch (err) { console.error("sound", err); return false; }
 }
 
-export function stopSounds() {
-  voices.forEach((source) => { try { source.stop(); } catch { /* already over */ } });
-  voices.clear();
+// Out without a click.
+function hush(voice, seconds = 0.015) {
+  voices.delete(voice);
+  try {
+    voice.level.gain.setTargetAtTime(0, ctx.currentTime, seconds / 3);
+    voice.source.stop(ctx.currentTime + seconds);
+  } catch { /* already over */ }
+}
+export function stopSounds() { [...voices].forEach((voice) => hush(voice)); }
+
+// How long nothing has been heard, in ms, so that a far-off detail can wait for a lull.
+export const stillFor = () => now() - Math.max(-Infinity, ...lastAt.values());
+
+// What is heard behind it all: one looping sound, or null for silence. It is remembered while the sound is off or the page
+// is out of sight, and comes back with it.
+// gain, fade: how loud, and the seconds it takes to come up. out: the seconds the last one takes to go. wait: the silence before it
+// next: what will probably follow, made ahead while nothing happens
+export function setBackground(name, { gain = 1, fade = 1.2, out = fade, wait = 0, next = null } = {}) {
+  background = name ? { name, gain, fade, out, wait, next } : null;
+  if (playing && playing.name !== name) leave(out);
+  makeLoops();
+  breathe();
+}
+// Loops are long, so only the one that is heard and the next are kept.
+function makeLoops() {
+  const want = [background?.name, background?.next].filter(Boolean);
+  for (const name of SOUND_NAMES) if (soundInfo(name).loop && !want.includes(name)) { samples.delete(`${name}:0`); buffers.delete(`${name}:0`); }
+  if (!soundSupported() || !soundEnabled()) return;
+  for (let i = todo.length; i-- > 0;) if (todo[i].name && soundInfo(todo[i].name).loop) todo.splice(i, 1);
+  const orders = want.filter((n) => !isMade(n)).map((name) => { const order = orderOf(name); return { ...order, done: (made) => { order.done(made); breathe(); } }; });
+  todo.splice(ctx ? 0 : Math.min(todo.length, FIRST.length), 0, ...orders);
+  work();
+}
+function breathe() {   // see to it that what should be heard is
+  if (!ctx || ctx.state === "closed" || !soundEnabled()) return;
+  if (playing?.name === background?.name) return;
+  try {
+    if (playing) leave(background?.out);
+    if (!background) return;
+    if (isMade(background.name)) playing = startLoop();   // or else when it is made
+  } catch (err) { console.error("sound", err); }
+}
+// The loop is played as the layers its recipe asks for: the same samples again at another speed, each rising and falling by slow
+// waves of its own (sway) and never quite keeping its pace (drift). So they never meet the same way twice, and no ear can find the
+// place where it starts over.
+function startLoop() {
+  const { name, gain, fade, wait } = background, level = ctx.createGain(), parts = [], buffer = bufferOf(name, 0);
+  level.gain.value = 0;
+  level.gain.setTargetAtTime(gain, ctx.currentTime + wait, fade / 3);
+  level.connect(air);
+  const wave = (hz, depth, param) => {
+    const slow = ctx.createOscillator(), much = ctx.createGain();
+    slow.frequency.value = hz;
+    much.gain.value = depth;
+    slow.connect(much).connect(param);
+    slow.start(0);
+    parts.push(slow);
+  };
+  for (const { rate = 1, gain: loud = 1, x = 0, sway = [], drift } of soundInfo(name).layers ?? [{}]) {
+    const source = ctx.createBufferSource(), own = ctx.createGain(), pan = ctx.createStereoPanner?.();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.value = rate;
+    own.gain.value = loud;
+    if (pan) pan.pan.value = x;
+    (pan ? source.connect(own).connect(pan) : source.connect(own)).connect(level);
+    source.start(0);
+    parts.push(source);
+    for (const [hz, depth] of sway) wave(hz, loud * depth, own.gain);
+    if (drift) wave(drift[0], rate * drift[1], source.playbackRate);
+  }
+  return { name, level, parts };
+}
+function leave(seconds = 1.2) {
+  const { level, parts } = playing, at = ctx.currentTime;
+  playing = null;
+  try {
+    level.gain.cancelScheduledValues(at);
+    level.gain.setTargetAtTime(0, at, seconds / 4);
+    parts.forEach((part) => part.stop(at + seconds * 1.5));
+  } catch { /* already over */ }
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
