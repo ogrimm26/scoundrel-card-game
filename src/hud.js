@@ -105,7 +105,7 @@ export function armsMarkup(game, sheathed, canFlee) {
 // It has a single line on a phone, about 47 characters, so that the cards get the height.
 export function narration(game, sheathed, toggled = false, seasoned = false) {
   if (game.status !== "playing") return game.log[0];
-  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom && !seasoned) return "Clear three of four. Each shows its cost.";
+  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return seasoned ? "Four cards wait in the dark." : "Clear three of four. Each shows its cost.";
   if (game.fledLastRoom && game.actionsThisRoom === 0) return "You fled once. You must face this room.";
   if (game.deck.length === 0 && game.actionsThisRoom === 0) return "The last cards. Clear them all to get out.";
   if (sheathed && toggled) return "Weapon put away. Tap it to draw it again.";

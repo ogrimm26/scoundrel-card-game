@@ -1,7 +1,7 @@
 /* The opening screen (title.js). The picture is pixel art at a whole-number scale --s, like the dungeon scenes, in layers
    that main parts of it move between: sky, clouds, the room behind the gate, its bars, the castle, and the foreground.
-   Dialogs (z 7) open over it. */
-#title{position:fixed;inset:0;z-index:6;overflow:hidden;background:var(--void);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+   Dialogs (z 7) open over it. clip, not hidden: nothing may scroll the picture, not even the focus. */
+#title{position:fixed;inset:0;z-index:6;overflow:hidden;overflow:clip;background:var(--void);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .t-stage{position:absolute;width:calc(1px*var(--w)*var(--s));height:calc(1px*var(--h)*var(--s));image-rendering:pixelated}
 .t-stage i{display:block;background-repeat:no-repeat;image-rendering:pixelated}
 .t-layer{position:absolute;inset:0;width:100%;height:100%;background-size:100% 100%;pointer-events:none;image-rendering:pixelated}

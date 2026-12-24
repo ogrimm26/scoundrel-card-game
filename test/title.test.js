@@ -72,3 +72,10 @@ test("Back does the newest thing asked for, once, and leaves when there is nothi
   onBack("title", null);
   assert.equal(press(), false);
 });
+
+test("taking up a weapon says only what happened, on one line of a phone", async () => {
+  const { createGame, resolveCard } = await import("../src/game.js");
+  const fresh = createGame(), room = [{ suit: "♦", rank: 10, id: "♦-10" }, ...fresh.room.slice(1)];
+  assert.equal(resolveCard({ ...fresh, room }, "♦-10").log[0], "You equip the 10♦.");
+  assert.equal(resolveCard({ ...fresh, room, weapon: { suit: "♦", rank: 5, id: "♦-5" } }, "♦-10").log[0], "You equip the 10♦. The 5♦ is left behind.");
+});
