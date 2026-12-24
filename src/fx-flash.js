@@ -269,8 +269,8 @@ function silhouette(key) {
 
 // A one-frame tint over the whole screen, for big moments: a heavy hit (scarlet), losing (blood), a
 // win (lilac). Always counts against the limiter. opts: opacity (default 0.28, never above 0.35),
-// ms (default 60, kept to 50-70), delay (ms). Returns the tint element, or null when it is not drawn
-// or a delay is given (it is drawn later).
+// ms (default 60, kept to 50-70), delay (ms), into (another layer to draw it on). Returns the tint
+// element, or null when it is not drawn or a delay is given (it is drawn later).
 export function screenFlash(color = "lilac", opts = {}) {
   if (!hasDom() || reducedMotion()) return null;
   const hex = paletteColor(color, "lilac");
@@ -283,7 +283,7 @@ export function screenFlash(color = "lilac", opts = {}) {
     el = document.createElement("div");
     el.className = "fx-flash-tint";
     Object.assign(el.style, { position: "absolute", inset: "0", background: hex, opacity: "0", pointerEvents: "none" });
-    getLayer().appendChild(el);
+    (opts.into ?? getLayer()).appendChild(el);
     // steps(1, end) holds the tint for the whole frame, then cuts to nothing: one frame, no fade.
     const a = animate(el, [{ opacity }, { opacity: 0 }], { duration: ms, easing: "steps(1, end)", fill: "forwards" });
     const gone = () => el.remove();
