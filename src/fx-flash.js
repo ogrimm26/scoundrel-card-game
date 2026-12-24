@@ -228,14 +228,14 @@ export function skipFlashes() {
 
 // ---------- reading the page ----------
 
-// The newest monster fight copy on the page (grunt or tier), skipping one that is already fading out.
+// The newest monster fight copy on the page (fight-view.js), skipping one that is already fading out.
 export function findMonsterGhost() {
   if (!hasDom()) return null;
-  const all = [...document.body.querySelectorAll(".grunt-ghost, .tier-ghost")].filter((g) => !g.classList.contains("leaving"));
+  const all = [...document.body.querySelectorAll(".grunt-ghost")].filter((g) => !g.classList.contains("leaving"));
   return all.length ? all[all.length - 1] : null;
 }
 
-const isMonsterGhost = (el) => !!(el.classList?.contains("grunt-ghost") || el.classList?.contains("tier-ghost"));
+const isMonsterGhost = (el) => !!el.classList?.contains("grunt-ghost");
 
 // On a monster fight copy, flash the skeleton, not the whole card: a card-sized slab reads as a
 // glitch. Anything else (a sprite passed in directly, the weapon mini card) is flashed itself.
@@ -294,7 +294,7 @@ export function screenFlash(color = "lilac", opts = {}) {
 }
 
 // The classic hit flash: the struck thing turns into a solid palette-colour silhouette for one art
-// frame, then back. Given a monster fight copy (.grunt-ghost / .tier-ghost) it flashes the skeleton
+// frame, then back. Given a monster fight copy (.grunt-ghost) it flashes the skeleton
 // sprite inside, unless opts.whole; given anything else (a sprite element, the weapon mini card) it
 // flashes that element itself. opts: color (a palette key or hex, default white; e.g. ember,
 // lavender, lilac), blinks (1 or 2), frameMs (50), whole, delay (ms). Only a flash whose element

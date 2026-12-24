@@ -1,6 +1,9 @@
 import { planEffects } from "./fx-plan.js";
 import { textBitmap, bitmapSvg } from "./gothic.js";
-import { impactMs, attackMs, quickScale } from "./fx-timing.js";
+import { fightShots, fightTimes, blowKind } from "./fight.js";
+import { skipFights } from "./fight-view.js";
+import { weaponKind } from "./weapon.js";
+import { playSound, soundLead, stopSounds, prepareSounds } from "./sound.js";
 import { screenFlash, hitFlash, ringFlash, findMonsterGhost, skipFlashes } from "./fx-flash.js";
 import { hapticPattern, hitWithContact, withRoomCoda, vibrate, stopVibration } from "./haptics.js";
 import "./fx.css";
@@ -34,21 +37,6 @@ const KEY = { k: C.ink, n: C.night, d: C.dusk, p: C.plum, m: C.mauve, l: C.laven
 
 const grid = (n, fn) => Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => fn(x, y) || ".").join(""));
 
-// The player's weapon slash: a 17x17 diagonal, white core with a lilac edge, then a broken trail.
-const slashFrame = (core, edge, broken) => grid(17, (x, y) => {
-  const d = x + y - 16;
-  if (broken && x % 3 === 1) return null;
-  if (d === 0) return core;
-  if (d === 1 || (!broken && d === -1)) return edge;
-  return null;
-});
-// A bare-handed impact star, 13x13: a bone burst with white spokes, then scattered points.
-const starFrame = (k) => grid(13, (x, y) => {
-  const ax = Math.abs(x - 6), ay = Math.abs(y - 6);
-  if (k === 0) return (ax === 0 && ay <= 6) || (ay === 0 && ax <= 6) ? (ax + ay <= 2 ? "w" : "b") : ax === ay && ax <= 2 ? "b" : null;
-  if (k === 1) return (ax === ay && ax >= 2 && ax <= 5) || ((ax === 0 || ay === 0) && ax + ay >= 3 && ax + ay <= 6) ? "w" : null;
-  return (ax === ay && ax >= 5) || ((ax === 0 || ay === 0) && ax + ay === 6) ? "l" : null;
-});
 // Smoke, 11x11: a solid core that opens into a ring and breaks up.
 const puffFrame = (k) => grid(11, (x, y) => {
   const r = Math.hypot(x - 5, y - 5);
@@ -76,8 +64,6 @@ export const SPRITES = {
     ["kb.......", ".kb......", "..kbb....", "....kb...", ".....kbb.", "...kb....", "....kbb..", "......kb.", ".......kb"],
     ["u........", ".u.......", "..uu.....", "....u....", ".....uu..", "...u.....", "....uu...", "......u..", ".......u."]
   ],
-  slash: [slashFrame("w", "i", false), slashFrame("w", "w", false), slashFrame("l", "p", true)],
-  star: [starFrame(0), starFrame(1), starFrame(2)],
   puff: [puffFrame(0), puffFrame(1), puffFrame(2)],
   // A small soul with two ink eyes and a wavy tail rises from a beaten skeleton.
   soul: [
@@ -106,10 +92,18 @@ export function signedBitmap(sign, n) {
   return SIGNS[sign].map((row, y) => [...[...row].map((c) => c === "#"), false, ...digits[y]]);
 }
 
+// The big flashes: three frames of 96x96 art pixels, over a card's frame. Your own strike on a skeleton by what you
+// hold, a potion bursting, and a new weapon catching the light.
+const popSheet = (name) => new URL(`./assets/fx/${name}.png`, import.meta.url).href;
+const POPS = Object.fromEntries(["cut_fist", "cut_dagger", "cut_sword", "cut_spear", "cut_greatsword", "splash", "gleam"].map((name) => [name, popSheet(name)]));
+const CUT_MS = 40;
+
 // ---------- the layer, timers and skipping ----------
 let layer = null;
 const timers = new Set();                 // plain timers: they run even if the player taps
 const beats = new Map();                  // timer -> step waiting for a moment; a tap plays it at once
+const cues = new Set();                   // sounds that lead up to a moment; a tap drops them, since the moment comes at once
+const shakes = new Set();                 // the running screen shakes, stopped before anything is measured
 const stale = new Set();                  // animations that would show an old state; a tap finishes them
 const exits = new Map();                  // live monster copies -> their exit (a tap hurries it)
 const watches = new Set();                // the observers watching those copies, to stop on a new run
@@ -121,6 +115,12 @@ const wear = { weaponId: null, kills: 0 };
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const snap = (v) => Math.round(v / P) * P;
+
+// Before the first move: the strike sheets are fetched and unpacked, and the sounds are made while nothing else happens.
+export function warmFx() {
+  prepareSounds();
+  if (typeof Image !== "undefined") Object.values(POPS).forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); });
+}
 
 function getLayer() {
   if (layer?.isConnected) return layer;
@@ -157,6 +157,31 @@ function beat(ms, fn) {
   if (!ms) { safe(fn); return; }
   const t = setTimeout(() => { beats.delete(t); safe(fn); }, ms);
   beats.set(t, fn);
+}
+
+function cue(ms, name, opts) {
+  if (ms <= 0) { playSound(name, opts); return; }
+  const t = setTimeout(() => { cues.delete(t); playSound(name, opts); }, ms);
+  cues.add(t);
+}
+const dropCues = () => { cues.forEach(clearTimeout); cues.clear(); };
+// A sound for a moment: it starts a little before the picture, by as much as the phone needs to get it out.
+const heard = new Map();                  // sounds waiting for a moment: timer -> { at, name, opts }
+function soundAt(ms, name, opts) {
+  const at = Math.max(0, ms - soundLead());
+  if (!at) { playSound(name, opts); return; }
+  const t = setTimeout(() => { heard.delete(t); playSound(name, opts); }, at);
+  heard.set(t, { at, name, opts });
+}
+// A tap brings them all forward, but in their order and a breath apart, or a blow, your strike and the bones are one mush.
+const APART_MS = 60;
+function flushSounds() {
+  const waiting = [...heard].sort((a, b) => a[1].at - b[1].at);
+  heard.clear();
+  waiting.forEach(([t, { name, opts }], i) => {
+    clearTimeout(t);
+    later(i * APART_MS, () => playSound(name, name === "bones" ? { ...opts, gain: 0.45 } : opts));
+  });
 }
 
 // A flip-book of keyframes: each one is shown for frameMs, then cut to the next. The last one is held
@@ -204,12 +229,15 @@ function flipbook(list, x, y, frameMs, scale = P) {
 // state is finished, and the end screen shows. Short things already flying are left to finish.
 // Listening on window in the capture phase runs this before any listener on the page.
 function flushBeats() {
+  dropCues();
+  flushSounds();
   const waiting = [...beats];
   beats.clear();
   waiting.forEach(([t, fn]) => { clearTimeout(t); safe(fn); });
 }
 
-export function skipFx() {
+export function skipFx(e) {
+  skipFights(e);
   skipFlashes();
   flushBeats();
   if (pendingThud && performance.now() < pendingThud.at) vibrate([pendingThud.ms]);   // the blow's buzz, now
@@ -236,6 +264,10 @@ function clearAll() {
   pendingThud = null;
   beats.forEach((_, t) => clearTimeout(t));
   beats.clear();
+  dropCues();
+  heard.forEach((_, t) => clearTimeout(t));
+  heard.clear();
+  stopSounds();
   timers.forEach(clearTimeout);
   timers.clear();
   stale.forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
@@ -266,6 +298,9 @@ const weaponParts = () => {
 };
 const shellEl = () => document.querySelector(".game-shell") || document.querySelector("#app");
 const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+// Where a card is, or was before this move.
+let spots = new Map();
+const cardSpot = (id) => rectOf(cardEl(id)) ?? spots.get(id)?.rect;
 const cardEl = (id) => document.querySelector(`[data-card="${CSS.escape(id)}"]`);
 const overlap = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 const unionRect = (els) => {
@@ -278,6 +313,7 @@ const unionRect = (els) => {
 
 // Called just before the page is redrawn: where every card and the weapon socket are now.
 export function captureFx() {
+  steady();
   const cards = new Map();
   try {
     if (typeof document === "undefined") return { cards };
@@ -331,40 +367,55 @@ function healthPoint(value, max) {
 // The screen shake moves the page, the effect layers and every fight copy together, so nothing drawn on
 // top tears away. Strength grows with the damage (1-3 art px), and a big hit holds its first jolt for
 // an extra frame (a short hit-stop).
-function shake(strength = 1, stop = false) {
+// sweep: the tyrant's blade drags the whole screen along with it, dead level.
+function shake(strength = 1, stop = false, sweep = false) {
   if (reducedMotion()) return;
   const s = P * strength;
-  const path = [[s, 0], ...(stop ? [[s, 0]] : []), [-s, P], [P, -P], [0, 0]];
+  const path = sweep ? [[-s, 0], [-s, 0], [-s, 0], [s - P, 0], [-P * 2, 0], [P, 0], [0, 0]]
+    : [[s, 0], ...(stop ? [[s, 0]] : []), [-s, P], [P, -P], [0, 0]];
   const kf = path.map(([x, y]) => ({ transform: x || y ? `translate(${x}px,${y}px)` : "none" }));
-  const ghosts = [...document.querySelectorAll(".grunt-ghost, .tier-ghost")];
-  [shellEl(), layer, document.getElementById("fx-flash"), ...ghosts].forEach((el) => frames(el, kf, 30, { fill: "none" }));
+  const ghosts = [...document.querySelectorAll(".grunt-ghost")];
+  [shellEl(), layer, document.getElementById("fx-flash"), ...ghosts].forEach((el) => {
+    const a = frames(el, kf, 30, { fill: "none" });
+    if (!a) return;
+    shakes.add(a);
+    a.addEventListener?.("finish", () => shakes.delete(a));
+  });
+}
+// Everything back in its place, so a card measured in the middle of a shake is not put down beside its seat.
+export function steady() {
+  shakes.forEach((a) => a.cancel());
+  shakes.clear();
 }
 
-function vignette(heavy = false) {
+// It is gone before your own strike lands (ms), so red never lies over what you do. blade: the tyrant's sword goes
+// past the card to the screen's edge, so for its first moment the frame is only the rim, not the dither over the point.
+function vignette(heavy = false, ms = 240, blade = false) {
   if (reducedMotion()) return;
-  const el = add("", 0, 0, `fx-vignette${heavy ? " heavy" : ""}`);
-  removeAfter(el, heavy ? 240 : 120);
+  const last = Math.max(60, Math.min(heavy ? 240 : 120, ms));
+  const el = add("", 0, 0, `fx-vignette fx-stale${heavy ? " heavy" : ""}${blade ? " rim" : ""}`);
+  if (blade) later(Math.min(80, last / 2), () => el.classList.remove("rim"));
+  removeAfter(el, last);
 }
 
-// A gothic number over the health ("-5" crimson, "+4" ember, "+0" ash). It lands white for one frame,
-// takes its colour and rises two steps: 320 ms in all, so the next tap rarely has to cut it.
+// A gothic number over the health ("-5" crimson, "+4" ember, "+0" ash). It lands with
+// the blow, white, and bounces into its colour; from 8 damage up it is half as big again.
 function floatNumber(sign, amount) {
   const anchor = rectOf(healthTextEl()) || rectOf(healthEl());
   if (!anchor) return;
+  layer?.querySelectorAll(".fx-number").forEach((el) => el.remove());      // two at once can't be read
   const bitmap = signedBitmap(sign, amount);
-  const w = (bitmap[0].length + 1) * 2, h = 12 * 2;
+  const big = sign === "-" && amount >= 8 && !reducedMotion() ? 3 : 2;      // CSS px to an art pixel
+  const w = (bitmap[0].length + 1) * big, h = 12 * big;
   const panel = rectOf(healthTextEl()?.closest(".hud, .panel")) || anchor;
   const y = Math.max(P * 2, panel.top - h - P * 2);
-  const el = add(bitmapSvg(bitmap, "gothic fx-number-svg"), anchor.left + anchor.width / 2 - w / 2, y, "fx-number");
+  const el = add(bitmapSvg(bitmap, "gothic fx-number-svg"), anchor.left + anchor.width / 2 - w / 2, y, `fx-number${big > 2 ? " big" : ""}`);
   const color = sign === "-" ? C.scarlet : amount ? C.ember : C.ash;
   if (reducedMotion()) { el.style.color = color; removeAfter(el, 400); return; }
-  frames(el, [
-    { color: C.white, transform: "none" },
-    { color, transform: `translateY(${-P * 2}px)` },
-    { color, transform: `translateY(${-P * 4}px)` },
-    { color, transform: `translateY(${-P * 4}px)` }
-  ], 80);
-  removeAfter(el, 320);
+  // White as it lands, thrown up a step too far, then it settles and holds.
+  const up = (k) => `translateY(${-P * k}px)`;
+  frames(el, [{ color: C.white, transform: "none" }, { color: C.white, transform: up(5) }, ...Array(8).fill({ color, transform: up(3) })], 45);
+  removeAfter(el, 450);
 }
 
 // The boxes of the health that changed: one per pip, or one stretch of a plain bar.
@@ -377,9 +428,18 @@ function healthBoxes(lo, hi, max) {
   return [{ left: bar.left + per * lo, top: bar.top, width: per * (hi - lo), height: bar.height }];
 }
 
-// Lost health: each lost pip flashes white for a frame at the tap, turns wine red, then they go out
-// right to left, 20 ms apart.
+// Lost health: the pips you are about to lose turn scarlet at the tap. As the blow lands they flash white, then
+// go out right to left, 20 ms apart.
+function doomHealth(from, to, max, ms) {
+  if (!ms) return;
+  healthBoxes(to, from, max).forEach((r) => {
+    const el = add("", r.left, r.top, "fx-pip fx-doomed");
+    place(el, r);
+    el.style.background = C.scarlet;
+  });
+}
 function loseHealth(from, to, max) {
+  layer?.querySelectorAll(".fx-doomed").forEach((el) => el.remove());
   const motion = !reducedMotion();
   const boxes = healthBoxes(to, from, max);
   boxes.forEach((r, i) => {
@@ -393,14 +453,15 @@ function loseHealth(from, to, max) {
   });
 }
 
-// Gained health: once the hearts arrive, each gained pip pops white, left to right.
+// Gained health: the pips stay dark until the hearts arrive, then each pops white and is full, left to right.
 function gainHealth(from, to, max, arrive) {
-  healthBoxes(from, to, max).forEach((r, i) => later(arrive + (reducedMotion() ? 0 : i * 20), () => {
-    const el = add("", r.left, r.top, "fx-pip");
+  if (reducedMotion()) return;
+  healthBoxes(from, to, max).forEach((r, i) => {
+    const el = add("", r.left, r.top, "fx-pip fx-stale");
     place(el, r);
-    el.style.background = C.white;
-    removeAfter(el, 40);
-  }));
+    el.style.background = C.ink;
+    later(arrive + i * 10, () => { el.style.background = C.white; removeAfter(el, 40); });
+  });
 }
 
 // Six outlined heart motes fly from the potion to the end of the health in three frames.
@@ -412,8 +473,9 @@ function heartMotes(fromRect, to, max) {
   const half = 7 * P / 2;
   for (let k = 0; k < 6; k++) {
     const sx = start.x + (k - 2.5) * P * 5;
-    const el = add(spriteSvg(SPRITES.heart), sx - half, start.y - half);
-    const dx = end.x - sx, dy = end.y - start.y;
+    const sy = start.y + (k % 2 ? P * 3 : -P * 3);
+    const el = add(spriteSvg(SPRITES.heart), sx - half, sy - half);
+    const dx = end.x - sx, dy = end.y - sy;
     const bow = (k % 2 ? 1 : -1) * P * 6;
     const at = (f, b = 0) => ({ transform: `translate(${snap(dx * f + b)}px, ${snap(dy * f)}px)` });
     frames(el, [at(0), at(0.45, bow), at(0.85, bow / 2)], HEART_MS);
@@ -430,7 +492,7 @@ const DUST = {
   bone: [C.bone, C.ivory, C.lilac, C.dusk, C.plum, C.ink]
 };
 const hash = (a, b) => ((a * 73856093) ^ (b * 19349663)) >>> 0;
-function crumble(el, r, colors, { delay = 0, steps = 8, frameMs = 30, drift = -1, unit = P, specks = 8 } = {}) {
+function crumble(el, r, colors, { delay = 0, steps = 8, frameMs = 30, drift = -1, unit = P, specks = 5 } = {}) {
   const W = Math.round(r.width), H = Math.round(r.height);
   const tooth = unit * 3;
   const edge = (y, s) => {
@@ -448,7 +510,7 @@ function crumble(el, r, colors, { delay = 0, steps = 8, frameMs = 30, drift = -1
     later(delay + (s - 1) * frameMs, () => {
       const y = r.top + rows[s];
       for (let k = 0; k < specks; k++) {
-        const jitter = ((hash(k, s) % 5) - 2) * unit;
+        const jitter = ((hash(k, s) % 9) - 4) * unit * 2;
         const x = r.left + ((k + 0.5) / specks) * r.width + jitter;
         const big = hash(s, k) % 4 === 0;
         speck(x, y, colors[(s * 3 + k) % colors.length], big ? unit * 2 : unit, (k - (specks - 1) / 2) * unit * 2,
@@ -474,39 +536,59 @@ function dustOut(saved, kind = "potion") {
   if (reducedMotion()) { removeAfter(g, 120); return; }
   const sprite = g.querySelector(".potion-sprite") || g;
   hitFlash(sprite, { color: kind === "ash" ? "lavender" : "white", blinks: 1 });
+  if (kind === "potion") pop("splash", centre(rectOf(sprite)));
   crumble(g, saved.rect, DUST[kind] || DUST.potion, { delay: 40, steps: 6, drift: kind === "ash" ? 1 : -1, unit: artPx(g) });
   removeAfter(g, 40 + 7 * 30);
 }
 
 // A copy of a monster's fight copy for the effects layer, without the classes the game reads or
 // animates (so the game never takes it for its own copy, and no hit or thud replays on it).
-const GAME_GHOST_CLASS = /^(grunt-ghost|tier-ghost|leaving|tier-hit.*|tier-thud.*|pressed|selected)$/;
+const GAME_GHOST_CLASS = /^(grunt-ghost|leaving|fight-.*|quick|pressed|selected)$/;
 function cleanCopy(ghost) {
   const copy = ghost.cloneNode(true);
   [...copy.classList].filter((c) => GAME_GHOST_CLASS.test(c)).forEach((c) => copy.classList.remove(c));
   copy.classList.add("fx-ghost");
   copy.style.visibility = "";
   copy.style.transition = "none";
-  getLayer().appendChild(copy);
+  getLayer().prepend(copy);                          // under the strike and the chips already flying
   return copy;
 }
 
-// A beaten skeleton. On the killing blow the player's strike lands on it: a slash for a weapon, a star
-// for bare hands, and on the grunt a one-frame white silhouette (ranks 6 to A flash in their own art).
-// Then the card crumbles into bone and violet specks and a small soul rises. Normally that starts as
-// the skeleton's own death ends (its copy gets "leaving"); a tap starts it at once, twice as fast. If
-// the game removes the copy first (a new room), the card bursts into specks where it stood.
+// One of the big flashes, centred on a point.
+function pop(name, c) {
+  if (reducedMotion()) return;
+  const size = 96 * P;
+  const el = add("", c.x - size / 2, c.y - size / 2, "fx-pop");
+  Object.assign(el.style, { width: `${size}px`, height: `${size}px`, backgroundImage: `url("${POPS[name]}")`, backgroundSize: `${size * 3}px ${size}px` });
+  frames(el, [0, 1, 2].map((k) => ({ backgroundPosition: `${-size * k}px 0px` })), CUT_MS);
+  removeAfter(el, CUT_MS * 3);
+}
+
+// Bone chips thrown out from the wound on all sides, and a few sparks of the strike itself.
+function chips(c, count, unit) {
+  for (let k = 0; k < count; k++) {
+    const a = (k + 0.5 + (hash(k, 3) % 5) / 10) / count * Math.PI * 2, far = unit * (16 + hash(k, 5) % 14);
+    const x = Math.cos(a), y = Math.sin(a) * 0.8, near = unit * 10;
+    speck(c.x + x * near, c.y + y * near, k % 4 === 3 ? C.ember : DUST.bone[k % 2], unit * (k % 3 === 0 ? 3 : k % 3), x * far, y * far);
+  }
+}
+
+// A beaten skeleton. On the killing blow it goes white at full stretch (that frame is drawn in its sheet) while your
+// strike crosses it: a cut in the shape of your weapon, or a burst for bare hands. It falls, and then the card
+// crumbles into bone and violet specks and a small soul rises. Normally that starts as the skeleton's own fall
+// ends (its copy gets "leaving"); a tap starts it at once, twice as fast. If the game removes the copy first (a new
+// room), the card bursts into specks where it stood.
 function defeat(e, saved, weapon, blow, quick) {
   const ghost = findMonsterGhost();
   const rect = saved.cards.get(e.cardId)?.rect;
   if (!ghost || !rect || reducedMotion()) return;
   ghost.removeAttribute("disabled");                // a copy made while a dialog was open would be dimmed
-  const tier = ghost.classList.contains("tier-ghost") || ghost.dataset.tier !== undefined;
   beat(blow, () => {
-    if (!ghost.isConnected) return;
-    const c = centre(rect);
-    flipbook(weapon ? SPRITES.slash : SPRITES.star, c.x, c.y, 50);
-    if (!tier) hitFlash(ghost, { blinks: 1 });
+    const c = centre(rectOf(ghost.querySelector(".grunt-sprite")) ?? rect);
+    const mid = c.x ? c : centre(rect);
+    pop(`cut_${weapon ?? "fist"}`, mid);
+    chips(mid, e.rank >= 10 ? 14 : 9, artPx(ghost));
+    if (e.rank >= 10) later(1, () => shake(1));       // once everything dealt in this move has been measured
   });
   let done = false;
   const unit = artPx(ghost);
@@ -520,10 +602,19 @@ function defeat(e, saved, weapon, blow, quick) {
     // and the game's copy is hidden. If the game cleared it for another reason, the card bursts into specks.
     // A fast fight's copy the game has just dropped still shows its last frame, so it stands in.
     const copy = ghost.isConnected || quick ? cleanCopy(ghost) : null;
+    if (copy && quick) {
+      // A new card already lies here: the pile goes in one cut and a handful of dust, or its body would mix with the old one's.
+      copy.classList.add("fx-fell");
+      removeAfter(copy, hurried ? CUT_MS : 10);
+      later(hurried ? CUT_MS : 10, () => chips({ x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.55 }, 12, unit));
+      return;
+    }
     if (copy) {
+      if (hurried) copy.classList.add("fx-fell");
       if (ghost.isConnected) ghost.style.visibility = "hidden";
-      crumble(copy, rect, DUST.bone, hurried || quick ? { steps: 4, specks: 6, unit } : { unit });
-      removeAfter(copy, (hurried || quick ? 4 : 8) * 30 + 30);
+      // Hurried, it is still white from your strike: one more frame of that, or nobody would see it hit.
+      crumble(copy, rect, DUST.bone, hurried ? { delay: CUT_MS, steps: 4, unit } : { unit });
+      removeAfter(copy, (hurried ? 4 * 30 + CUT_MS : 8 * 30) + 30);
     } else {
       for (let k = 0; k < 12; k++) {
         speck(rect.left + rect.width * ((k + 0.5) / 12), rect.top + rect.height * (0.45 + (k % 3) * 0.12),
@@ -542,17 +633,12 @@ function defeat(e, saved, weapon, blow, quick) {
   setTimeout(stop, 8000);                            // not a fx timer: a tap must not keep it alive
 }
 
-// A hard pixel outline that steps out from a box: 1, 2, then 3 art px outside it, white, bone, lavender
-// (or another colour family). Used for the weapon socket and for newly dealt cards.
-function boxBurst(r, colors = [C.white, C.bone, C.lavender]) {
+// With motion off, a still outline round the weapon says that something happened to it.
+function outline(r) {
   if (!r) return;
   const el = add("", r.left, r.top, "fx-burst");
-  const at = (k, color) => ({ left: `${snap(r.left) - P * k}px`, top: `${snap(r.top) - P * k}px`,
-    width: `${snap(r.width) + P * 2 * k}px`, height: `${snap(r.height) + P * 2 * k}px`, borderColor: color });
-  if (reducedMotion()) { Object.assign(el.style, at(1, colors[0])); removeAfter(el, 160); return; }
-  Object.assign(el.style, at(1, colors[0]));
-  frames(el, colors.map((color, k) => at(k + 1, color)), 50);
-  removeAfter(el, colors.length * 50);
+  Object.assign(el.style, { left: `${snap(r.left) - P}px`, top: `${snap(r.top) - P}px`, width: `${snap(r.width) + P * 2}px`, height: `${snap(r.height) + P * 2}px`, borderColor: C.white });
+  removeAfter(el, 160);
 }
 
 // The new weapon: a flat card shape flies to the socket in two frames (no scaled art), the old weapon
@@ -582,9 +668,11 @@ function equip(saved, oldSocket) {
   }
   later(motion ? EQUIP_LAND_MS : 0, () => {
     const slot = rectOf(socketEl()) || sock;
-    boxBurst(slot);
+    if (!motion) outline(slot);
     weaponParts().forEach((p) => hitFlash(p, { color: "ember", blinks: 1 }));
     glint(unionRect(weaponParts()));
+    const blade = unionRect(weaponParts());
+    if (blade) pop("gleam", centre(blade));
   });
   return motion ? EQUIP_LAND_MS : 0;
 }
@@ -611,10 +699,10 @@ function glint(r) {
 function block() {
   const sock = rectOf(socketEl());
   if (!sock) return;
-  boxBurst(sock, [C.white, C.lilac, C.lavender]);
-  if (reducedMotion()) return;
+  if (reducedMotion()) { outline(sock); return; }
   const blade = unionRect(weaponParts()) || sock;
   const c = centre(blade);
+  ringFlash(c, "white", { from: 5, to: 14, steps: 4, frameMs: 40 });
   flipbook(SPRITES.arc, c.x, blade.top + P * 3, 60);
   flipbook(SPRITES.spark, c.x, c.y, 40);
   weaponParts().forEach((p) => hitFlash(p, { color: "ember", blinks: 1 }));
@@ -668,14 +756,21 @@ function applyWear(fresh = false) {
 // card keeps its full size the whole time (only invisible), so a tap on it is never lost. A crumbling
 // potion copy still in that seat is cleared first. (A room-ending fight's copy is left alone: the game
 // plays it quickly over the new card.)
-function deal(ids, clearRoom = false) {
+function deal(ids, under = null, after = 0) {
   if (reducedMotion()) return;
   ids.forEach((id, i) => {
     const el = cardEl(id);
     if (!el) return;
     const r = el.getBoundingClientRect();
-    getLayer().querySelectorAll(":scope > .fx-ghost:not(.fx-flee)").forEach((g) => { if (overlap(g.getBoundingClientRect(), r)) g.remove(); });
-    const delay = i * 20;
+    let wait = after;
+    getLayer().querySelectorAll(":scope > .fx-ghost:not(.fx-flee)").forEach((g) => {
+      if (!overlap(g.getBoundingClientRect(), r)) return;
+      // One your tap has just struck down is seen white for a moment first, and this card waits for it.
+      if (g.classList.contains("fx-fell")) { wait = CUT_MS; removeAfter(g, CUT_MS); } else g.remove();
+    });
+    // A fight at speed is still playing over this seat: the new card just lies there under it, or its back would hide the blow.
+    if (under && overlap(under, r)) return;
+    const delay = wait + i * 20;
     const back = add("", r.left, r.top, "fx-back fx-stale");
     place(back, { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) });
     back.style.visibility = "hidden";
@@ -687,7 +782,6 @@ function deal(ids, clearRoom = false) {
     ], 30, { delay, stale: true });
     removeAfter(back, delay + 90);
     frames(el, [{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], 30, { delay, fill: "backwards", stale: true });
-    if (clearRoom) later(delay + 60, () => boxBurst(r, [C.lilac, C.lavender, C.plum]));
   });
 }
 
@@ -741,8 +835,8 @@ function particles(kind) {
 
 // The end screen waits for the last blow, and the lesson's for its last fight, then takes the focus; a tap
 // shows it at once. main.js asks when it came into view, so a tap or key meant for the game never answers it.
-const LAST_BLOW_MS = 150;
-const QUICK_FIGHT_MS = 320 + 150;   // a fight over a new card (fx-timing.js), and its card's crumble
+const AFTER_LOSS_MS = 420, AFTER_WIN_MS = 640;   // the blow that fells you is seen out; so is the last skeleton's fall
+const QUICK_FIGHT_MS = 320 + 150;   // a fight over a new card (fight.js), and its card's crumble
 export const endScreenShownAt = () => endShownAt;
 function holdEndScreen(ms) {
   endShownAt = performance.now() + ms;
@@ -774,6 +868,7 @@ export function playFx(game, saved = { cards: new Map() }, lessonOver = false) {
 
 function run(effects, prev, game, saved, lessonOver) {
   if (!effects.length) return;
+  spots = saved.cards;
   if (effects[0].fresh) { stopVibration(); clearAll(); }   // a new run: the old one's effects stop
   else flushBeats();                // a move made with no tap or key (a screen reader's click) ends the last one's wait
   pendingThud = null;
@@ -781,15 +876,17 @@ function run(effects, prev, game, saved, lessonOver) {
   const motion = !reducedMotion();
   const has = (t) => effects.find((e) => e.type === t);
   const hit = has("hit"), defeated = has("defeat");
-  // A fight that ends the room and leaves a new card in its place plays at speed (see quickScale).
+  // A fight that ends the room and leaves a new card in its place plays at speed (fight.js).
   const quick = motion && defeated && prev && game.status === "playing" && game.roomsCleared > prev.roomsCleared && game.room.length > 0;
-  const scale = quick ? quickScale(defeated.rank, defeated.attacked) : 1;
-  const impact = hit && motion ? Math.round(impactMs(hit.rank) * scale) : 0;
-  const blow = defeated && motion ? Math.round((defeated.attacked ? attackMs(defeated.rank) : 40) * scale) : 0;
+  // The same shots as the skeleton's own (fight-view.js), so every effect and sound lands on its frame.
+  const foe = defeated ?? (hit && has("lose") ? hit : null);
+  const times = foe ? fightTimes(fightShots(foe.rank, [...(hit ? ["attack"] : []), ...(defeated ? [quick || game.status === "won" ? "death" : "death_short"] : [])], quick)) : null;
+  const impact = hit && motion ? times.hit : 0;
+  const blow = defeated && motion ? times.struck : 0;
   // Set before anything below reads the page, so the end screen is never drawn first.
   document.documentElement.classList.remove("fx-skipped");
   document.documentElement.style.removeProperty("--fx-end-delay");
-  const endAt = !motion ? 0 : has("win") ? blow + LAST_BLOW_MS : has("lose") ? impact + LAST_BLOW_MS : quick ? QUICK_FIGHT_MS : 0;
+  const endAt = !motion ? 0 : has("win") ? blow + AFTER_WIN_MS : has("lose") ? impact + AFTER_LOSS_MS : quick ? QUICK_FIGHT_MS : 0;
   if (has("win") || has("lose") || lessonOver) holdEndScreen(endAt);
 
   // One vibration for the move, started at the tap: a hit is a contact tick now and its thud on the
@@ -799,18 +896,21 @@ function run(effects, prev, game, saved, lessonOver) {
     pendingThud = { at: performance.now() + pattern[0] + pattern[1], ms: pattern[2] };
   }
 
+  sounds(effects, { impact, blow, times, quick, motion, endAt, held: prev?.weapon, taken: game.weapon });
   if (!has("flee")) slideSurvivors(prev, game, saved);
   for (const e of effects) {
     switch (e.type) {
       case "hit": {
         const lost = game.status === "lost";
-        floatNumber("-", e.amount);
-        loseHealth(e.from, e.to, max);
+        const tyrant = e.rank === 14;
+        doomHealth(e.from, e.to, max, impact);
         beat(impact, () => {
-          vignette(lost);
-          shake(lost || e.amount >= 8 ? 3 : e.amount >= 4 ? 2 : 1, e.amount >= 6);
+          floatNumber("-", e.amount);
+          loseHealth(e.from, e.to, max);
+          vignette(lost || tyrant || e.amount >= 8, blow ? blow - impact - 20 : 240, tyrant);
+          shake(lost || tyrant || e.amount >= 8 ? 3 : e.amount >= 4 ? 2 : 1, e.amount >= 6, tyrant);
           if (lost) screenFlash("blood", { opacity: 0.3 });
-          else if (e.amount >= 6) screenFlash("scarlet", { opacity: 0.22 });
+          else if (tyrant || e.amount >= 6) screenFlash("scarlet", { opacity: 0.22 });
         });
         break;
       }
@@ -835,17 +935,59 @@ function run(effects, prev, game, saved, lessonOver) {
       case "equip": equip(saved.cards.get(e.cardId), e.replaced ? saved.socket : null); break;
       case "block": beat(blow, block); break;
       case "weaponKill": countKill(e.weaponId); beat(impact || blow, weaponKillFlash); break;
-      case "defeat": defeat(e, saved, !!has("weaponKill"), blow, quick); break;
+      case "defeat": defeat(e, saved, has("weaponKill") ? weaponKind(prev.weapon.rank) : null, blow, quick); break;
       case "flee": flee(e.ids, saved); break;
-      case "deal": deal(e.ids, !!has("roomClear")); break;
+      case "deal": deal(e.ids, quick ? saved.cards.get(defeated.cardId)?.rect : null, has("flee") ? 100 : 0); break;
       case "win": {
-        beat(endAt, () => { screenFlash("lilac", { opacity: 0.3, into: getFront() }); particles("win"); });
+        beat(motion ? times.land : 0, () => { screenFlash("lilac", { opacity: 0.3, into: getFront() }); particles("win"); });
         break;
       }
       case "lose": {
         beat(endAt, () => particles("lose"));
         break;
       }
+    }
+  }
+}
+
+// ---------- the sounds of a move ----------
+// One place for all of them: which sound, how loud, and on which frame. Beats follow the picture (a tap plays them at
+// once); cues only lead up to one, so a tap drops them.
+const SWINGS = { dagger: 100, sword: 130, soldier: 150, spear: 130, greatsword: 240 };   // how long each lasts, in ms
+const across = (rect) => (rect && window.innerWidth ? (rect.left + rect.width / 2) / window.innerWidth : 0.5);
+function sounds(effects, { impact, blow, times, quick, motion, endAt, held, taken }) {
+  for (const e of effects) {
+    const x = e.cardId ? across(cardSpot(e.cardId)) : 0.5;
+    switch (e.type) {
+      case "hit": {
+        const kind = blowKind(e.rank), boss = e.rank === 14;
+        if (motion) {
+          // It ends as the blow lands, for the ear too; if there is no time left for all of it, its start is left out.
+          const rate = quick ? 1.5 : 1, start = impact - SWINGS[kind] / rate - soundLead();
+          cue(start, `swing_${kind}`, { x, rate, skip: Math.max(0, -start) * rate / 1000 });
+        }
+        soundAt(impact, boss ? "hit_boss" : e.amount >= 8 ? "hit_heavy" : e.amount >= 4 ? "hit_mid" : "hit_light", { gain: boss ? 1 : 0.75 + Math.min(10, e.amount) * 0.025 });
+        break;
+      }
+      case "defeat": {
+        const mine = effects.some((f) => f.type === "weaponKill") ? weaponKind(held.rank) : "fist";
+        const at = motion ? blow : e.attacked ? 140 : 0;                     // with motion off, only the ear tells the two apart
+        soundAt(at, `cut_${mine}`, { x });
+        soundAt(motion ? times.land : at + 170, "bones", { x, gain: quick ? 0.7 : e.rank >= 10 ? 1.1 : 0.9, rate: e.rank >= 10 ? 0.86 : 1.02 });
+        break;
+      }
+      case "block": soundAt(blow, "block", { gain: 0.45, vary: 0.03 }); break;
+      case "heal": playSound("potion", { x, vary: 0 }); break;
+      case "fizzle": playSound("fizzle", { x }); break;
+      case "equip":
+        if (e.replaced) playSound("drop", { vary: 0.08 });
+        cue(motion ? EQUIP_LAND_MS - 50 : 0, "equip", { rate: { dagger: 1.189, sword: 1, spear: 1.122, greatsword: 0.749 }[weaponKind(taken?.rank)] ?? 1, vary: 0.02 });
+        break;
+      case "flee": playSound("flee"); break;
+      case "deal": e.ids.forEach((id, i) => cue(45 * i + (effects.some((f) => f.type === "flee") ? 100 : effects.length > 1 ? 30 : 0), "deal", { gain: e.ids.length > 1 ? 0.9 : 0.6, vary: 0.12, x: across(cardSpot(id)) })); break;
+      case "roomClear": cue(blow + 90, "room", { vary: 0 }); break;
+      case "win": soundAt(endAt, "win", { vary: 0 }); break;
+      case "lose": soundAt(endAt, "lose", { vary: 0 }); break;
     }
   }
 }

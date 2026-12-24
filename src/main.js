@@ -1,20 +1,22 @@
 import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { fightClips } from "./grunt.js";
-import { gruntFrame, gruntArt, playGruntFight, dropGruntFights } from "./grunt-view.js";
+import { gruntFrame, gruntArt } from "./grunt-view.js";
+import { playFight, dropFights, warmFights, tapWasCovered } from "./fight-view.js";
 import { potionCardArt } from "./potion-view.js";
 import { skeletonArt, tierClips } from "./skeleton.js";
-import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
+import { tierArt } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
 import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
-  statsModalMarkup, menuMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText } from "./hud.js";
+  statsModalMarkup, menuMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText, soundText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
 import { vibrate, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
-import { captureFx, playFx, endScreenShownAt } from "./fx.js";
+import { captureFx, playFx, endScreenShownAt, steady, warmFx } from "./fx.js";
+import { playSound, soundSupported, soundEnabled, setSoundEnabled } from "./sound.js";
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
@@ -117,7 +119,7 @@ function render() {
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
   show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL)));
-  show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, buzz: hapticsUsable() ? hapticsEnabled() : null })
+  show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, sound: soundSupported() ? soundEnabled() : null, buzz: hapticsUsable() ? hapticsEnabled() : null })
     : showStats ? statsModalMarkup(statsMarkup())
     : showRules ? rulesModalMarkup(game)
     : lesson !== null && !step ? lessonDoneMarkup() : confirmRestart ? confirmRestartMarkup()
@@ -188,6 +190,7 @@ function arm(card, mode) {
   el?.classList.add("armed");
   part("heard").textContent = "Deadly. Again to fight.";
   vibrate([ARMED_BUZZ_MS]);
+  playSound("arm", { vary: 0 });
 }
 function disarm() {
   if (!armed) return;
@@ -200,7 +203,7 @@ function disarm() {
 }
 
 // Fight copies still playing from the last room would cover the new cards.
-const clearCopies = () => { dropGruntFights(); dropTierFights(); };
+const clearCopies = dropFights;
 
 // ---- the lesson (tutorial.js): one tap at a time, and only the one it asks for ----
 const SKIP_GUARD_MS = 400;   // the end of a double tap must not skip the lesson
@@ -255,6 +258,7 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
   if (answer !== "play") return;
   disarm();
   toggled = false;
+  steady();
   const cardEl = document.querySelector(`[data-card="${cardId}"]`);
   const before = game;
   game = resolveCard(game, cardId, used);
@@ -262,9 +266,7 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
   nextStep();
   const refilled = game.roomsCleared > before.roomsCleared && game.room.length > 0;   // a new card lies in its place
   if (refilled) clearCopies();
-  const art = skeletonArt(card);
-  if (art?.kind === "grunt") playGruntFight(cardEl, art.weapon, fightClips(before, game, card), refilled);
-  else if (art?.kind === "tier") playTierFight(cardEl, tierClips(before, game, card), refilled);
+  playFight(cardEl, card.rank, skeletonArt(card)?.kind === "grunt" ? fightClips(before, game, card) : tierClips(before, game, card), refilled);
   render();
 }
 
@@ -285,19 +287,10 @@ const SWIPE_PX = 48;
 const UNSEEN_MS = 200;   // the second tap of a double tap must not play a card that was dealt under the finger
 const presses = new Map();   // the presses on cards that are under way, one for each finger
 
-// A fight copy may still cover the card dealt beneath it. A tap there only clears the copy away. This runs on
-// window, before the copies' own listeners on document remove them.
-let covered = false;
-window.addEventListener("pointerdown", e => {
-  covered = [...document.querySelectorAll(".grunt-ghost")].some(copy => {
-    const r = copy.getBoundingClientRect();
-    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  });
-}, true);
 app.addEventListener("pointerdown", e => {
   const id = e.target.closest("[data-card]")?.dataset.card;
   if (armed && id !== armed.id) disarm();
-  const unseen = covered || performance.now() - dialogClosedAt < UNSEEN_MS
+  const unseen = tapWasCovered() || performance.now() - dialogClosedAt < UNSEEN_MS
     || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
   if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY, at: performance.now() });
 });
@@ -345,6 +338,12 @@ const ACTIONS = {
     lessonAsked = on;
     setSwitch(document.getElementById("tutorial-switch"), on, tutorialText(on, untouched()));
   },
+  "sound-switch": () => {
+    const on = !soundEnabled();
+    setSoundEnabled(on);
+    setSwitch(document.getElementById("sound-switch"), on, soundText(on));
+    if (on) playSound("switch");
+  },
   "buzz-switch": () => {
     const on = !hapticsEnabled();
     setHapticsEnabled(on);
@@ -363,7 +362,12 @@ app.addEventListener("click", e => {
 });
 
 // Every button goes down the moment it is touched, before the finger lifts.
-const press = e => e.target.closest?.("button:not(:disabled)")?.classList.add("pressed");
+const press = e => {
+  const button = e.target.closest?.("button:not(:disabled)");
+  if (!button) return;
+  button.classList.add("pressed");
+  playSound("tap");
+};
 const release = () => document.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
 document.addEventListener("pointerdown", press, true);
 document.addEventListener("pointerup", release, true);
@@ -380,3 +384,5 @@ window.addEventListener("pagehide", rest);
 window.addEventListener("pageshow", () => { if (!document.hidden && !dialogId) record.resume(); });
 
 render();
+warmFights();
+warmFx();

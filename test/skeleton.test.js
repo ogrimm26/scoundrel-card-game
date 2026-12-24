@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { skeletonArt, tierClips, keyFrames, TIER_NAMES } from "../src/skeleton.js";
+import { skeletonArt, tierClips, TIER_NAMES } from "../src/skeleton.js";
 import { GLYPHS, SUITS, textBitmap, indexBitmap, gothicIndex, gothicText } from "../src/gothic.js";
 import { rankLabel, resolveCard } from "../src/game.js";
-import { TIER_CLIPS, TIER_HIT, TIER_QUICK } from "../src/skeleton-data.js";
+import { SHEET_FRAMES, attackFrames } from "../src/fight.js";
 import { readFileSync } from "node:fs";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
@@ -54,17 +54,15 @@ test("if the hero falls a tier skeleton only attacks, and grunts get no tier cli
   assert.deepEqual(tierClips(before, resolveCard(stateWith([g]), g.id, "bare"), g), []);
 });
 
-test("every tier sheet has one 48px frame per timing, and both deaths end on the same pile", () => {
-  for (let rank = 6; rank <= 14; rank++) {
-    const n = String(rank).padStart(2, "0");
-    for (const clip of ["idle", "attack", "death", "death_short"]) {
-      const png = readFileSync(new URL(`../src/assets/skeleton/rank_${n}_${clip}.png`, import.meta.url));
-      const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
-      assert.equal(h, 48, `${rank} ${clip}`);
-      const frames = clip === "idle" ? 4 : TIER_CLIPS[rank][clip].length;
-      assert.equal(w, 48 * frames, `${rank} ${clip}`);
+test("every skeleton's sheets have one 48px frame for each the fight counts on", () => {
+  const png = (path) => { const b = readFileSync(new URL(`../src/assets/${path}.png`, import.meta.url)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  const frames = (rank, clip) => clip === "idle" ? 4 : clip === "attack" ? attackFrames(rank) : SHEET_FRAMES[clip];
+  for (const clip of ["idle", "attack", "death", "death_short"]) {
+    assert.deepEqual(png(`grunt/dagger_${clip}`), [48 * frames(2, clip), 48], `dagger ${clip}`);
+    assert.deepEqual(png(`grunt/sword_${clip}`), [48 * frames(4, clip), 48], `sword ${clip}`);
+    for (let rank = 6; rank <= 14; rank++) {
+      assert.deepEqual(png(`skeleton/rank_${String(rank).padStart(2, "0")}_${clip}`), [48 * frames(rank, clip), 48], `${rank} ${clip}`);
     }
-    assert.ok(TIER_CLIPS[rank].death.at(-1) >= 400 && TIER_CLIPS[rank].death_short.at(-1) >= 400, `${rank} holds its pile`);
   }
 });
 
@@ -104,16 +102,4 @@ test("gothic SVG draws the ink in currentColor over a 1px shadow, and covers eve
   }
   assert.match(gothicText("20/20"), /viewBox="0 0 \d+ 12"/);
   assert.throws(() => gothicText("X"));
-});
-
-test("the tyrant's fight at speed shows only key frames, and its blow lands when the effects expect it", () => {
-  const clip = (name, scale) => TIER_CLIPS[14][name].map((ms, i) => ({ clip: name, i, ms: ms * scale }));
-  const all = [...clip("attack", 0.1), ...clip("death", 0.1)];
-  const quick = keyFrames(all, TIER_QUICK[14], TIER_HIT[14].frame);
-  const total = (frames) => frames.reduce((ms, f) => ms + f.ms, 0);
-  const upTo = (frames, clipName, i) => total(frames.slice(0, frames.findIndex((f) => f.clip === clipName && f.i === i)));
-  assert.ok(Math.abs(total(quick) - total(all)) < 1e-6);
-  assert.ok(Math.abs(upTo(quick, "attack", TIER_HIT[14].frame) - upTo(all, "attack", TIER_HIT[14].frame)) < 1e-6);
-  assert.ok(Math.abs(upTo(quick, "death", 0) - upTo(all, "death", 0)) < 1e-6);
-  assert.equal(quick.at(-1).i, TIER_CLIPS[14].death.length - 1);
 });

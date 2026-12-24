@@ -12,8 +12,6 @@
 .grunt-sprite.sword{background-image:url("./assets/grunt/sword_idle.png")}
 .grunt-sprite.dagger{background-image:url("./assets/grunt/dagger_idle.png")}
 .grunt-sprite.clip{animation:none}
-.grunt-ghost{z-index:4;pointer-events:none;animation:none!important;transition:opacity .25s ease}
-.grunt-ghost.leaving{opacity:0}
 @keyframes grunt-idle{to{background-position-x:calc(-48px*var(--a)*4)}}
 @keyframes grunt-flame{0%{background-position-x:0}27.5%{background-position-x:calc(-15px*var(--b))}50%{background-position-x:calc(-30px*var(--b))}80%{background-position-x:calc(-45px*var(--b))}}
 @media(max-width:946px){.playing-card.skeleton-card{--b:1}}
