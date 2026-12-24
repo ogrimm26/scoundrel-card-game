@@ -1,13 +1,17 @@
 """Scoundrel UI kit generator.
 
-Every sprite is written as a grid or built from rings in the grunt card's palette, so no pixel can
+Every sprite is written as a grid or built from rings in the grunt card's palette plus the cards' aged gold and
+ebony (tools/cards/make_cards.py), so no pixel can
 carry a colour outside it, and icons get a uniform 1px ink outline added by code.
 Run: python3 -I tools/ui/ui_kit.py src/assets/ui PREVIEW_DIR
 """
 import sys, os, math
 from PIL import Image
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cards"))
+from make_cards import GOLD, EBONY, GEMS, goldwork, rgba  # noqa: E402
 
-# The grunt card's palette (src/assets/grunt/*), nothing else.
+# The grunt card's palette (src/assets/grunt/*), then the reliquary's gold (0 to 4) and ebony (5 to 7).
 P = {
     ".": (0, 0, 0, 0),
     "a": (27, 15, 34, 255),    # ink
@@ -28,6 +32,8 @@ P = {
     "w": (255, 250, 240, 255), # highlight
     "R": (200, 66, 79, 255),   # scarlet, for the health heart and bar
     "E": (242, 144, 127, 255), # ember
+    **{str(i): rgba(h) for i, h in enumerate(GOLD)},
+    **{str(i + 4): rgba(h) for i, h in enumerate(EBONY) if i},
 }
 INV = {v: k for k, v in P.items()}
 
@@ -95,27 +101,74 @@ def frame(w, h, rings, fill, chamfer=2, studs=None, shadow=None, shift=0):
         rows = ["." * w] * shift + rows
     return rows
 
-STUDS = ["db", "be"]
 INK = "a"
+
+# The panels' brass corner: a small cousin of the cards' (upper right half; mirrored across the diagonal).
+CORNER_HALF = [
+    "..........",
+    "..####.##.",
+    "  oo#####.",
+    "   o#..#..",
+    "    #.....",
+    "     .....",
+    "      ....",
+    "       ...",
+    "        ..",
+    "         .",
+]
+CORNER = ["".join(CORNER_HALF[min(x, y)][max(x, y)] for x in range(10)) for y in range(10)]
+
+def reliquary(fill):
+    """A 21x21 panel in the cards' material: brass rim, ebony moulding, brass corners set with a ruby."""
+    n = 10
+    rows = frame(2 * n + 1, 2 * n + 1, [("a",) * 4, ("2", "2", "1", "1"), ("7", "7", "5", "5"), ("a",) * 4], fill)
+    g = [list(r) for r in rows]
+    for fx in (0, 1):
+        for fy in (0, 1):
+            part = [r[::-1] if fx else r for r in (CORNER[::-1] if fy else CORNER)]
+            for (x, y), c in goldwork(part, GEMS["heart"]).items():
+                if 0 <= x < n and 0 <= y < n:
+                    g[y + (n + 1) * fy][x + (n + 1) * fx] = INV[rgba(c)]
+            for x, y in ((0, 0), (1, 0), (0, 1)):
+                g[2 * n - y if fy else y][2 * n - x if fx else x] = "."
+            g[2 * n - 1 if fy else 1][2 * n - 1 if fx else 1] = "a"
+    for x, y in ((2, 1), (1, 2)):
+        g[y][x] = "4"
+    return ["".join(r) for r in g]
+
+def tipped(rows, lit, shade):
+    """Brass tips on a button's or socket's corners: three pixels each way along its rim."""
+    g = [list(r) for r in rows]
+    w, h = len(g[0]), next(y for y in range(len(g) - 1, 0, -1) if g[y].count("a") >= len(g[0]) - 4) + 1
+    top = next(y for y in range(len(g)) if g[y].count("a") >= w - 4)
+    if h - top > 16:
+        h -= 1                      # the drop shadow is not part of the body
+    for fx in (0, 1):
+        for fy in (0, 1):
+            for x, y in ((1, 2), (2, 1), (1, 3), (3, 1), (2, 2)):
+                if g[h - 1 - y if fy else top + y][w - 1 - x if fx else x] not in ".":
+                    g[h - 1 - y if fy else top + y][w - 1 - x if fx else x] = shade if fx + fy == 2 else lit if fx + fy == 0 else "2"
+    return ["".join(r) for r in g]
+
 FRAMES = {
-    # Panels: violet rim lit from the top left, plum-dark body, crimson studs like the card's corners.
-    "panel": frame(16, 16, [("a",) * 4, ("i", "i", "f", "f"), ("c", "c", "h", "h")], "h", studs=STUDS),
-    # The modal panel is the same, with a second crimson band like the card border's top.
-    "panel_modal": frame(18, 18, [("a",) * 4, ("b", "c", "e", "c"), ("i", "i", "f", "f"), ("c", "c", "h", "h")], "h", studs=STUDS),
-    # Buttons: 16x16 plus a 1px ink drop shadow; pressed drops into the shadow row.
-    "button_idle": frame(16, 16, [("a",) * 4, ("l", "i", "f", "f")], "g", shadow="a"),
-    "button_hover": frame(16, 16, [("a",) * 4, ("O", "l", "c", "c")], "c", shadow="a"),
-    "button_pressed": frame(16, 16, [("a",) * 4, ("h", "h", "c", "c")], "h", shift=1),
+    # Panels: the cards' brass rim and corners round a plum-dark body.
+    "panel": reliquary("h"),
+    "panel_modal": reliquary("h"),
+    # Buttons: 16x16 plus a 1px ink drop shadow; pressed drops into the shadow row. Brass rim and tips;
+    # the primary button is crimson with a brighter rim.
+    "button_idle": tipped(frame(16, 16, [("a",) * 4, ("2", "2", "1", "1")], "g", shadow="a"), "3", "1"),
+    "button_hover": tipped(frame(16, 16, [("a",) * 4, ("3", "3", "2", "2")], "c", shadow="a"), "4", "2"),
+    "button_pressed": tipped(frame(16, 16, [("a",) * 4, ("1", "1", "2", "2")], "h", shift=1), "1", "3"),
     "button_disabled": frame(16, 16, [("a",) * 4, ("h", "h", "h", "h")], "h", shadow="a"),
-    "button_primary": frame(16, 16, [("a",) * 4, ("o", "d", "e", "e")], "b", shadow="a"),
-    "button_primary_hover": frame(16, 16, [("a",) * 4, ("O", "o", "b", "b")], "d", shadow="a"),
-    "button_primary_pressed": frame(16, 16, [("a",) * 4, ("e", "e", "b", "b")], "e", shift=1),
-    # The weapon socket and health trough: carved in, lit from below right.
-    "socket": frame(12, 12, [("a",) * 4, ("a", "a", "c", "c")], "h", chamfer=1),
-    # The health bar frame matches the card border: crimson top band, violet sides.
-    "hp_frame": frame(12, 12, [("a",) * 4, ("b", "c", "e", "c"), ("a",) * 4], "h", chamfer=2),
+    "button_primary": tipped(frame(16, 16, [("a",) * 4, ("3", "2", "1", "1")], "b", shadow="a"), "4", "2"),
+    "button_primary_hover": tipped(frame(16, 16, [("a",) * 4, ("4", "3", "2", "2")], "d", shadow="a"), "4", "3"),
+    "button_primary_pressed": tipped(frame(16, 16, [("a",) * 4, ("1", "1", "2", "2")], "e", shift=1), "1", "3"),
+    # The weapon socket: carved in, its brass lip lit from below right.
+    "socket": frame(12, 12, [("a",) * 4, ("1", "1", "2", "2")], "h", chamfer=1),
+    # The health bar frame matches the card border: brass top band, violet sides.
+    "hp_frame": frame(12, 12, [("a",) * 4, ("2", "2", "1", "1"), ("a",) * 4], "h", chamfer=2),
 }
-SLICES = {"panel": 5, "panel_modal": 6, "button_idle": 4, "socket": 3, "hp_frame": 4}
+SLICES = {"panel": 10, "panel_modal": 10, "button_idle": 4, "socket": 3, "hp_frame": 4}
 
 # ---------------------------------------------------------------- icons (16x16 bodies, outlined in code)
 def blank(w=16, h=16):
@@ -129,11 +182,11 @@ def sword():
         g[16 - x][x] = "s"
     g[1][14] = "w"                  # tip glint
     for x, y in ((2, 8), (3, 9), (5, 11), (6, 12)):          # crossguard
-        g[y][x] = "d"
-    g[10][4] = "b"
+        g[y][x] = "3"
+    g[10][4] = "2"
     for x, y in ((4, 11), (3, 12), (2, 13)):                 # grip
-        g[y][x] = "o"
-    g[14][1] = "d"                                           # pommel
+        g[y][x] = "d"
+    g[14][1] = "3"                                           # pommel
     return ["".join(r) for r in g]
 
 def restart():
@@ -399,7 +452,7 @@ def main(out, prev):
     sheet = Image.new("RGBA", (16 * len(order), 32))
     for i, name in enumerate(order):
         body = icons[name]
-        ghost = ["".join("." if ch == "." else ("c" if ch in "OwSlod" else "f") for ch in r) for r in body]
+        ghost = ["".join("." if ch == "." else ("c" if ch in "OwSlod3" else "f") for ch in r) for r in body]
         sheet.paste(grid_img(outline(body)), (16 * i, 0))
         sheet.paste(grid_img(outline(ghost)), (16 * i, 16))
     sprites["icons_16"] = sheet

@@ -8,6 +8,7 @@ import { gruntArt } from "./grunt-view.js";
 import { lastKill, strikeLimit, canStrike, tapMode, damageFrom, healingFrom } from "./arms.js";
 import { skeletonArt } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
+import { weaponIcon } from "./weapon-view.js";
 
 // Text with its suits drawn as the cards' own pixel pips: the text font has none, and a phone would
 // fall back to its emoji.
@@ -37,13 +38,14 @@ export function healthMarkup(game) {
   </div>`;
 }
 
-// The picture of the equipped weapon in its socket. The weapon art's own icon goes here.
-const weaponPicture = () => icon("sword");
+// Each suit has its own card face and colours (cards.css).
+const SUIT_CLASS = { "♠": "suit-spade", "♣": "suit-club", "♥": "suit-heart", "♦": "suit-diamond" };
+export const suitClass = (card) => SUIT_CLASS[card.suit];
 
 // A monster's face (the top of its own sprite) with its rank and suit.
 const faceMarkup = (card) => {
   const art = skeletonArt(card);
-  return `<span class="portrait">${art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank)}</span>
+  return `<span class="portrait ${suitClass(card)}">${art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank)}</span>
     <span class="index">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
 };
 
@@ -86,7 +88,7 @@ export function armsMarkup(game, sheathed) {
     : !kill ? `Weapon ${cardName(w)}. No kills yet, so it can strike any monster.`
     : `Weapon ${cardName(w)}. Its last kill was ${cardName(kill)}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
   const socket = w
-    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${sheathed ? icon("sword", "ghost") : weaponPicture(w)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
+    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${weaponIcon(w, sheathed)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
     : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
   return `<div class="arms" role="group" aria-label="${spoken}">
     <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span>
@@ -131,8 +133,8 @@ export function topbarMarkup(game) {
 const modal = (id, label, body, { close = null, cls = "" } = {}) =>
   `<div class="overlay px-overlay" id="${id}"><div class="modal px-modal ${cls}" role="dialog" aria-modal="true" aria-label="${label}">${body}${close ? `<button class="px-btn icon-only modal-close" id="${close}" aria-label="Close">${icon("close")}</button>` : ""}</div></div>`;
 
-const choice = (attrs, iconName, title, sub, { damage = null, primary = false, ghost = false } = {}) =>
-  `<button class="px-btn choice${primary ? " primary" : ""}" ${attrs}>${icon(iconName, ghost ? "ghost" : "")}<span class="choice-text"><b>${title}</b><small>${sub}</small></span>${damage === null ? "" : `<span class="dmg">${gothicText(String(damage))}<small>damage</small></span>`}</button>`;
+const choice = (attrs, picture, title, sub, { damage = null, primary = false } = {}) =>
+  `<button class="px-btn choice${primary ? " primary" : ""}" ${attrs}>${picture}<span class="choice-text"><b>${title}</b><small>${sub}</small></span>${damage === null ? "" : `<span class="dmg">${gothicText(String(damage))}<small>damage</small></span>`}</button>`;
 
 const healthLine = (game) => `<p class="modal-copy you-have"><i class="hp-heart" aria-hidden="true"></i>You have ${game.health} health.</p>`;
 
@@ -143,13 +145,13 @@ export function fightModalMarkup(game, card) {
   const hurt = canStrike(game, card) ? Math.max(0, card.rank - game.weapon.rank) : null;
   const cost = (damage, rest) => damage >= game.health ? '<span class="deadly">This would kill you</span>' : rest;
   const strike = limit === null ? ""
-    : hurt === null ? choice("disabled", "sword", rich(`Strike with ${cardName(game.weapon)}`), rich(`Its last kill was ${cardName(kill)}, so it can strike ${orLower(limit)}`), { ghost: true })
-    : choice('data-mode="weapon"', "sword", rich(`Strike with ${cardName(game.weapon)}`), cost(hurt, `Then it can strike ${orLower(card.rank - 1)}`), { damage: hurt, primary: true });
+    : hurt === null ? choice("disabled", weaponIcon(game.weapon, true), rich(`Strike with ${cardName(game.weapon)}`), rich(`Its last kill was ${cardName(kill)}, so it can strike ${orLower(limit)}`))
+    : choice('data-mode="weapon"', weaponIcon(game.weapon), rich(`Strike with ${cardName(game.weapon)}`), cost(hurt, `Then it can strike ${orLower(card.rank - 1)}`), { damage: hurt, primary: true });
   return modal("action-overlay", `Fight ${cardName(card)}`, `<div class="modal-head"><span class="socket slain">${faceMarkup(card)}</span>
       <div><h2>A deadly foe</h2>${healthLine(game)}</div></div>
     <div class="choice-list">
       ${strike}
-      ${choice('data-mode="bare"', "shield", "Brace barehanded", cost(card.rank, limit === null ? "You have no weapon" : hurt === null ? "The only way to fight it now" : "Spares your weapon"), { damage: card.rank })}
+      ${choice('data-mode="bare"', icon("shield"), "Brace barehanded", cost(card.rank, limit === null ? "You have no weapon" : hurt === null ? "The only way to fight it now" : "Spares your weapon"), { damage: card.rank })}
     </div>`, { close: "cancel-action" });
 }
 

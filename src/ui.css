@@ -112,15 +112,6 @@ html body .playing-card .card-center{bottom:22px}
 html body .playing-card .corner.bottom{display:none}
 html body .playing-card.skeleton-card .card-center,html body .playing-card.potion.red .card-center{padding:0;flex-direction:row;justify-content:center;align-items:center}
 
-/* Weapon cards without their own art yet: the same frame and face as every other card. */
-html body .playing-card.weapon:not(.weapon-card){background:var(--dusk);background-clip:padding-box;border-radius:0;border:14px solid transparent;border-image:url("./assets/grunt/card_border.png") 7/14px stretch;padding:6px;
-  image-rendering:pixelated;overflow:visible;box-shadow:4px 4px 0 var(--void);color:var(--ember)}
-html body .playing-card.weapon:not(.weapon-card):before{display:none}
-html body .playing-card.weapon:not(.weapon-card) .corner{--gothic-shadow:#1d1024}
-html body .playing-card.weapon:not(.weapon-card) :is(.card-title,.card-value){display:none}
-#app .plain-weapon{width:64px;height:64px;left:calc(50% - 32px);top:calc(50% - 32px);filter:none}
-#app .plain-weapon .px-icon{--u:4}
-
 /* ---- dock ---- */
 #app .hud{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;width:100%;max-width:560px;margin:0 auto;padding:2px}
 #app .hp,#app .arms{grid-column:1/-1}
