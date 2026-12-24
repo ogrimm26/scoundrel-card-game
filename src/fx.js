@@ -119,7 +119,7 @@ const snap = (v) => Math.round(v / P) * P;
 // Before the first move: the strike sheets are fetched and unpacked, and the sounds are made while nothing else happens.
 export function warmFx() {
   prepareSounds();
-  if (typeof Image !== "undefined") Object.values(POPS).forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); });
+  if (typeof Image !== "undefined") [...Object.values(POPS), new URL("./assets/ui/end_scene.png", import.meta.url).href].forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); });
 }
 
 function getLayer() {

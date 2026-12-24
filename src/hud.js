@@ -15,8 +15,9 @@ import { endSummary } from "./end.js";
 // fall back to its emoji.
 const SUIT_PIPS = Object.fromEntries(Object.entries(SUITS).map(([suit, rows]) =>
   [suit, bitmapSvg(rows.map((row) => [...row].map((c) => c === "#")), "gothic pip-svg")]));
+const SUIT_WORDS = { "♠": "spades", "♣": "clubs", "♥": "hearts", "♦": "diamonds" };
 export const rich = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, rank, suit) =>
-  `<span class="card-name${suit === "♥" || suit === "♦" ? " red" : ""}">${rank}${SUIT_PIPS[suit]}</span>`);
+  `<span class="card-name${suit === "♥" || suit === "♦" ? " red" : ""}">${rank}<span class="sr"> of ${SUIT_WORDS[suit]}</span>${SUIT_PIPS[suit]}</span>`);
 
 // Icons in src/assets/ui/icons_16.png, left to right.
 export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound"];
@@ -99,24 +100,25 @@ export function armsMarkup(game, sheathed, canFlee) {
   </div>`;
 }
 
-// One line under the weapon: what to do in the first room, a warning when there is one, or the latest event.
+// One line under the weapon: what to do in the first room, a warning when there is one, or the latest event. A seasoned
+// player, who has ended a run before, gets no hints.
 // It has a single line on a phone, about 47 characters, so that the cards get the height.
-export function narration(game, sheathed, toggled = false) {
+export function narration(game, sheathed, toggled = false, seasoned = false) {
   if (game.status !== "playing") return game.log[0];
-  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return "Clear three of four. Each shows its cost.";
+  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom && !seasoned) return "Clear three of four. Each shows its cost.";
   if (game.fledLastRoom && game.actionsThisRoom === 0) return "You fled once. You must face this room.";
   if (game.deck.length === 0 && game.actionsThisRoom === 0) return "The last cards. Clear them all to get out.";
   if (sheathed && toggled) return "Weapon put away. Tap it to draw it again.";
-  if (game.lastAction?.cardId === game.weapon?.id && game.weapon) return `You hold the ${cardName(game.weapon)}. Tap it to fight barehanded.`;
+  if (!seasoned && game.lastAction?.cardId === game.weapon?.id && game.weapon) return `You hold the ${cardName(game.weapon)}. Tap it to fight barehanded.`;
   return game.log[0];
 }
 
 // say replaces the line under the weapon (the lesson's).
-export function hudMarkup(game, canFlee, sheathed, toggled, say = null) {
+export function hudMarkup(game, canFlee, sheathed, toggled, say = null, seasoned = false) {
   return `<section class="hud panel" aria-label="Your adventurer">
     ${healthMarkup(game)}
     ${armsMarkup(game, sheathed, canFlee)}
-    <p class="narration" role="status">${say ?? rich(narration(game, sheathed, toggled))}</p>
+    <p class="narration">${say ?? rich(narration(game, sheathed, toggled, seasoned))}</p>
   </section>`;
 }
 
@@ -164,6 +166,7 @@ export function menuMarkup({ tutorial, sound = null, buzz = null }) {
       ${go("stats-btn", "stats", "Stats")}
       ${go("rules-btn", "book", "How to play")}
       ${go("restart-btn", "restart", "New run")}
+      ${go("title-btn", "flee", "Opening screen")}
       ${switchRow("tutorial-switch", "sword", "Tutorial start", tutorial.on, tutorialText(tutorial.on, tutorial.now))}
       ${sound === null ? "" : switchRow("sound-switch", "sound", "Sound", sound, soundText(sound))}
       ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
@@ -174,11 +177,11 @@ export function rulesModalMarkup(game) {
   const rule = (name, picture, text) => `<li>${picture ? icon(picture) : "<i></i>"}<p><b>${name}</b> ${text}</p></li>`;
   return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content">
     ${rule("The room", "cards", "Four cards are dealt. Clear any three, in any order. The fourth stays for the next room.")}
-    ${rule("Monsters", "skull", "Spades and clubs. Brace barehanded and take their full rank as damage, or strike with a weapon. J is 11, Q 12, K 13 and A 14.")}
+    ${rule("Monsters", "skull", "Spades and clubs. Fight barehanded and take their full rank as damage, or strike with a weapon. J is 11, Q 12, K 13 and A 14.")}
     ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last kill: after a 7, that is 6 or lower. A new weapon can strike anything.")}
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
-    ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
+    ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to fight just that one barehanded.")}
     ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
     ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
 }

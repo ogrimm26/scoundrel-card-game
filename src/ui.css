@@ -242,3 +242,5 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 @media(prefers-reduced-motion:reduce){
   #app .hp.low .hp-heart,#app .hp.low .pip.full{animation:none!important}
 }
+/* A long press must not pick out words. */
+#app{user-select:none;-webkit-user-select:none}

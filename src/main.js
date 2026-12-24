@@ -20,11 +20,13 @@ import { playSound, soundSupported, soundEnabled, setSoundEnabled } from "./soun
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
-import { createRecord } from "./stats.js";
+import { createRecord, loadStats, runsOf } from "./stats.js";
 import { statsMarkup } from "./stats-view.js";
 import { LESSON, GOAL, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
 import "./tutorial.css";
 import "./end.css";
+import { titleUp, raiseTitle, lowerTitle, goIn, goingIn, petted, showTitleSound } from "./title.js";
+import { onBack, backSupported } from "./back.js";
 import "./atmosphere.css";   // last, over ui.css and cards.css
 
 const record = createRecord();   // what the Stats page counts
@@ -36,6 +38,7 @@ let lessonAsked = false;   // the tutorial was switched on in this menu, so clos
 let showRules = false;
 let showStats = false;
 let confirmRestart = false;
+let seasoned = runsOf(loadStats()) > 0;   // a run has ended before, so the dock stops giving hints
 let seats = [];
 let sheathed = false;   // the weapon is put away: taps fight barehanded
 let toggled = false;    // ... and that was the last thing done
@@ -119,16 +122,19 @@ function render() {
   const step = LESSON[lesson];
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
-  show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL)));
-  show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, sound: soundSupported() ? soundEnabled() : null, buzz: hapticsUsable() ? hapticsEnabled() : null })
+  show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL), seasoned));
+  show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, sound: soundNow(), buzz: hapticsUsable() ? hapticsEnabled() : null })
     : showStats ? statsModalMarkup(statsMarkup())
     : showRules ? rulesModalMarkup(game)
-    : lesson !== null && !step ? lessonDoneMarkup() : confirmRestart ? confirmRestartMarkup()
+    : confirmRestart ? confirmRestartMarkup() : titleUp() ? ""
+    : lesson !== null && !step ? lessonDoneMarkup()
     : game.status !== "playing" ? endModalMarkup(game, record.ended()) : "");
   wakeWeapons(app);
   point(step);
   openDialog();
   updateScene(game);
+  if (titleUp()) return;   // the first cards are dealt when the player walks in
+  if (lesson === null && !untouched()) part("heard").textContent = game.log[0];
   playFx(game, fxBefore, lesson !== null && !step);
 }
 
@@ -150,17 +156,24 @@ function restoreFocus() {
 // While a dialog is open, the game behind it can't be reached and its safe choice has the focus. A second tap of
 // a double tap must not land on a dialog that the first one opened, nor on the card behind one that it closed.
 const SETTLE_MS = 300;
+const CLOSERS = "#close-menu, #close-rules, #close-stats, #keep-playing";
+const away = () => Boolean(dialogId) || titleUp();   // the game is out of reach and its clock stands still
 let dialogId = null;
 let dialogOpenedAt = 0;
 let dialogClosedAt = 0;
 function openDialog() {
   const overlay = part("dialog").firstElementChild;
   const id = overlay?.id ?? null;
-  if (id === dialogId) return restoreFocus();
-  if (id) dialogOpenedAt = performance.now(); else dialogClosedAt = performance.now();
+  const same = id === dialogId;
+  if (!same) { if (id) dialogOpenedAt = performance.now(); else dialogClosedAt = performance.now(); }
   dialogId = id;
-  if (id) record.pause(); else if (!document.hidden) record.resume();
-  app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = Boolean(id); });
+  if (away()) record.pause(); else if (!document.hidden) record.resume();
+  app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = away(); });
+  document.getElementById("title")?.toggleAttribute("inert", Boolean(id));
+  // Back closes what is open. In a run it steps out to the opening screen, where the run waits. There, it leaves.
+  const close = overlay?.querySelector(CLOSERS);
+  onBack(id ?? (titleUp() ? "title" : "game"), close ? () => close.click() : titleUp() ? null : stepOut);
+  if (same) return restoreFocus();
   if (id) (overlay.querySelector("#keep-playing, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
   else restoreFocus();
 }
@@ -174,7 +187,8 @@ app.addEventListener("click", e => {
 }, true);
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" || e.key === "Tab") disarm();
-  if (e.key === "Escape") document.querySelector("#close-menu, #close-rules, #close-stats, #keep-playing")?.click();
+  if (e.key === "Escape" && !backSupported()) document.querySelector(CLOSERS)?.click();
+  if (titleUp() && !dialogId && !e.repeat && (e.key === "Enter" || e.key === " ") && !e.target.closest?.("button")) { e.preventDefault(); enter(); }
   if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
 });
 
@@ -271,9 +285,28 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
   render();
 }
 
-function newRun() {
+// ---- the opening screen (title.js) ----
+const underWay = () => game.status === "playing" && !untouched();
+const soundNow = () => soundSupported() ? soundEnabled() : null;
+function openTitle(first = false) {
+  raiseTitle(app, { running: underWay(), wins: loadStats().won, sound: soundNow(), first });
+}
+function stepOut() {
   clearCopies();
-  lesson = tutorialOn() ? 0 : null;
+  part("heard").textContent = "";
+  openTitle();
+  render();
+}
+// Through the gate, to the run that waits there or to a new one. A second tap doesn't wait for the picture.
+function enter(teach = false) {
+  goIn(underWay() ? () => { render(); warmFights(); } : () => newRun(teach));
+}
+
+function newRun(teach = false) {
+  clearCopies();
+  lowerTitle();
+  seasoned = runsOf(loadStats()) > 0;
+  lesson = teach === true || tutorialOn() ? 0 : null;
   stepAt = performance.now();
   part("heard").textContent = "";
   game = lesson === null ? createGame() : tutorialGame();
@@ -289,6 +322,7 @@ const UNSEEN_MS = 200;   // the second tap of a double tap must not play a card 
 const presses = new Map();   // the presses on cards that are under way, one for each finger
 
 app.addEventListener("pointerdown", e => {
+  if (goingIn()) return enter();
   const id = e.target.closest("[data-card]")?.dataset.card;
   if (armed && id !== armed.id) disarm();
   const unseen = tapWasCovered() || performance.now() - dialogClosedAt < UNSEEN_MS
@@ -300,7 +334,7 @@ window.addEventListener("pointercancel", e => { presses.delete(e.pointerId); });
 window.addEventListener("pointerup", e => {
   const press = presses.get(e.pointerId);
   presses.delete(e.pointerId);
-  if (!press || dialogId) return;
+  if (!press || away()) return;
   const { id, x, y, at } = press;
   const dx = e.clientX - x, dy = e.clientY - y;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id, { at });
@@ -315,6 +349,7 @@ const closeDialog = () => {
   if (lessonNext) newRun(); else render();
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
+const turnSound = on => { setSoundEnabled(on); if (on) playSound("switch"); };
 const ACTIONS = {
   "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; nextStep(); render(); } },
   "flee-btn": () => {
@@ -340,10 +375,8 @@ const ACTIONS = {
     setSwitch(document.getElementById("tutorial-switch"), on, tutorialText(on, untouched()));
   },
   "sound-switch": () => {
-    const on = !soundEnabled();
-    setSoundEnabled(on);
-    setSwitch(document.getElementById("sound-switch"), on, soundText(on));
-    if (on) playSound("switch");
+    turnSound(!soundEnabled());
+    setSwitch(document.getElementById("sound-switch"), soundEnabled(), soundText(soundEnabled()));
   },
   "buzz-switch": () => {
     const on = !hapticsEnabled();
@@ -351,14 +384,20 @@ const ACTIONS = {
     setSwitch(document.getElementById("buzz-switch"), on, buzzText(on));
     if (on) vibrate([30]);
   },
+  "title-enter": () => enter(), "title-lesson": () => enter(true), "title-new": () => { confirmRestart = true; render(); },
+  "title-stats": () => { showStats = true; render(); },
+  "title-sound": () => { turnSound(!soundEnabled()); showTitleSound(soundEnabled()); },
+  "title-btn": () => { showMenu = false; stepOut(); },
   "restart-btn": () => { if (untouched()) return newRun(); showMenu = false; confirmRestart = true; render(); },
-  "confirm-restart": newRun, "play-again": newRun, "first-run": newRun,
+  "confirm-restart": () => newRun(), "play-again": () => newRun(), "first-run": () => newRun(),
   "close-rules": closeDialog, "close-stats": closeDialog, "stats-overlay": closeDialog, "keep-playing": closeDialog,
   "rules-overlay": closeDialog, "confirm-overlay": closeDialog   // the dimmed backdrop
 };
 app.addEventListener("click", e => {
   const button = e.target.closest("button");
   if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card) : undefined;   // keyboard and screen readers
+  // Anywhere on the castle is the way in, but for its cat and its lookout.
+  if (!button && e.target.closest("#title")) return e.target.closest(".t-menu") || petted(e.target) ? undefined : enter();
   ACTIONS[button ? button.id : e.target.id]?.();
 });
 
@@ -380,10 +419,14 @@ const onTouch = () => record.touch();
 document.addEventListener("pointerdown", onTouch, true);
 document.addEventListener("keydown", onTouch, true);
 const rest = () => { record.pause(); record.save(); };
-document.addEventListener("visibilitychange", () => { if (document.hidden) rest(); else if (!dialogId) record.resume(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) rest(); else if (!away()) record.resume(); });
 window.addEventListener("pagehide", rest);
-window.addEventListener("pageshow", () => { if (!document.hidden && !dialogId) record.resume(); });
+window.addEventListener("pageshow", () => { if (!document.hidden && !away()) record.resume(); });
 
+openTitle(true);
 render();
 warmFights();
 warmFx();
+
+// Once opened, the game also starts with no connection (sw.js, made by vite.config.js).
+if (import.meta.env?.PROD && "serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });

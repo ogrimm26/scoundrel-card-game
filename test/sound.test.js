@@ -42,7 +42,7 @@ test("sounds of quick moves are short", () => {
 });
 
 test("every sound the game asks for exists, and every one made is used", () => {
-  const src = ["fx.js", "main.js"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
+  const src = ["fx.js", "main.js", "title.js"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
   const asked = new Set([...src.matchAll(/"(\w+)"/g)].map((m) => m[1]));
   for (const name of SOUND_NAMES) assert.ok(asked.has(name) || /^(swing|cut)_/.test(name), `${name} is never played`);
   for (const kind of ["dagger", "sword", "soldier", "spear", "greatsword"]) assert.ok(SOUND_NAMES.includes(`swing_${kind}`));
