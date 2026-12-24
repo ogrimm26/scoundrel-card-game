@@ -465,19 +465,80 @@ def switch_frames():
         return ["".join(r) for r in g]
     return [one(k) for k in range(4)]
 
-# The lesson's pointer: a brass arrowhead over the one thing to tap.
-POINTER = [
-    "...........",
-    "...44443...",
-    "...43332...",
-    "...43332...",
-    ".444333222.",
-    "..4333322..",
-    "...43322...",
-    "....332....",
-    ".....2.....",
-    "...........",
+# The tutorial's hand: it plays the lesson in front of you. Bone, like everything that moves down here, in a crimson cuff
+# with a brass band. The tip of its finger is at TIP. The second frame presses: the finger goes into the screen.
+HAND = [
+    "....................",
+    ".....wO.............",
+    "....wOOo............",
+    "....OOOo............",
+    "....OOOo............",
+    "....OOoo............",
+    "....raar............",
+    "....wOOo............",
+    "....OOOo............",
+    "....OOOo.oo.........",
+    "....OOooawOoa.......",
+    "....raaraOOoawoa....",
+    ".wO.wOOoaOOoaOOoawo.",
+    "wOOaOOOoaOooaOOoaOo.",
+    "OOOaOOOoaraaaOooaOo.",
+    "OOoaOOOoaOOoaraaaoo.",
+    "rOOoOOOOoOOooOOoaar.",
+    ".rOOOOOOOOOOOOOooor.",
+    "..rOOOOOOOOOOOOoor..",
+    "...rOOOOOOOOOOoor...",
+    "....rooooooooorr....",
+    "....a3aaaaaaaa1a....",
+    "...4333333333322....",
+    "...3222222222211....",
+    "...ddbbbbbbbbbee....",
+    "...dbbbdbbbbebee....",
+    "..ddbbbdbbbbebbee...",
+    "..dbbbbdbbbbebbbe...",
+    "..eebbeebbbeeebee...",
+    "....................",
 ]
+TIP = (6, 2)
+def hand_frames():
+    press = HAND[:4] + HAND[6:8] + HAND[9:]   # a shorter finger: the hand comes closer, its tip stays
+    press += ["." * 20] * (len(HAND) - len(press))
+    return [outline(HAND), outline(press)]
+
+# Where the finger lands: a ring that breaks as it grows. Four frames, 25px, its middle on the fingertip.
+def tap_ring():
+    out = []
+    for r, thick, gap, ink in ((3.2, 1.6, 0, "w"), (6, 1.4, 0, "4"), (8.6, 1.1, .34, "3"), (11, .9, .62, "2")):
+        g = [["."] * 25 for _ in range(25)]
+        for y in range(25):
+            for x in range(25):
+                d = math.hypot(x - 12, y - 12)
+                turn = (math.atan2(y - 12, x - 12) / (math.pi / 4)) % 1
+                if abs(d - r) <= thick / 2 + .2 and abs(turn - .5) >= gap / 2:
+                    g[y][x] = ink
+        out.append(["".join(row) for row in g])
+    return out
+
+# The way to swipe: three chevrons that light up one after the other, towards the left. Four frames.
+CHEVRON = ["....#", "...##", "..##.", ".##..", "##...", ".##..", "..##.", "...##", "....#"]
+def chevrons():
+    def one(lit):
+        rows = [""] * 9
+        for i in (2, 1, 0):   # drawn from the left
+            hot = {0: "w", 1: "4", 2: "2"}.get(lit - i, "1")
+            rows = [r + ("." if r else "") * 3 + c.replace("#", hot) for r, c in zip(rows, CHEVRON)]
+        w = len(rows[0]) + 2
+        return outline(["." * w] + ["." + r + "." for r in rows] + ["." * w])
+    return [one(k) for k in range(4)]
+
+# The signs between the pictures of the lesson's sums, 13px cells: leads to, less, makes, yes, no.
+SIGNS = {
+    "to": [".............", ".............", "......4......", "......43.....", "..444444 3...".replace(" ", "4"), "..3333333 3..".replace(" ", "3"), "..222222 2...".replace(" ", "3"), "......32.....", "......2......", ".............", "............."],
+    "less": [".............", ".............", ".............", ".............", "...4444444...", "...3333333...", ".............", ".............", ".............", ".............", "............."],
+    "makes": [".............", ".............", ".............", "...4444444...", "...3333333...", ".............", "...4444444...", "...3333333...", ".............", ".............", "............."],
+    "yes": [".............", "..........4..", ".........443.", "........443..", ".4.....443...", ".44...443....", "..44.443.....", "...4443......", "....43.......", ".............", "............."],
+    "no": [".............", "..Ed.....Ed..", "..ddd...ddb..", "...ddd.ddb...", "....ddddb....", ".....ddb.....", "....ddddb....", "...ddb.ddb...", "..ddb...ddb..", "..db.....db..", "............."],
+}
 
 HEART = [
     ".Od.db.",
@@ -710,7 +771,16 @@ def main(out, prev):
     rod = outline(["." * 17] + ["." + r + "." for r in ROD] + ["." * 17])
     sprites["rods"] = grid_img(rod + ["." * 17] + rod)
     sprites["plate_left"], sprites["plate_right"], sprites["plate_mid"] = plate()
-    sprites["pointer"] = grid_img(outline(POINTER))
+    def sheet(frames):
+        ims = [grid_img(f) for f in frames]
+        im = Image.new("RGBA", (sum(i.width for i in ims), ims[0].height))
+        for k, one in enumerate(ims):
+            im.paste(one, (k * one.width, 0))
+        return im
+    sprites["hand"] = sheet(hand_frames())
+    sprites["hand_ring"] = sheet(tap_ring())
+    sprites["hand_swipe"] = sheet(chevrons())
+    sprites["signs"] = sheet([outline(rows) for rows in SIGNS.values()])
     sprites["wordmark"] = grid_img(wordmark())
     # 2x2 dither for the modal backdrop
     sprites["dither"] = grid_img(["a.", ".a"])

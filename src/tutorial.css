@@ -1,27 +1,84 @@
-/* The lesson: its words stand where the top bar is, three lines tall at every step so the cards never shift, and
-   a brass pointer and rim mark the one thing to tap. Loaded after cards.css. */
-#app .topbar.lesson{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;height:auto;max-width:560px;width:calc(100% - 16px);margin:6px auto 0;padding:2px;min-height:calc(3.3*var(--text) + 24px)}
-#app .lesson p{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone-light)}
+/* The lesson (tutorial-view.js): a sum of pictures and a few words where the top bar is, the same height at every step so the
+   cards never shift, and a hand that shows the move. What the step is not about stands still in the dark. Hard steps only.
+   The hand, its ring, the chevrons and the signs are made by tools/ui/ui_kit.py. */
+#app .topbar.lesson{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;height:auto;max-width:460px;width:calc(100% - 16px);margin:6px auto 0;padding:0 2px;min-height:92px}
+#app .tell{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0}
+#app .l-say{font:400 28px/1 "Jersey 10",sans-serif;color:var(--bone-light);white-space:nowrap;animation:say .16s steps(8,start)}
+#app .l-sum{display:flex;align-items:center;justify-content:center;gap:6px;height:40px}
+#app .l-sum>*{flex:none;animation:l-pop .16s step-end backwards}
+#app .l-sum>:nth-child(2){animation-delay:.08s}#app .l-sum>:nth-child(3){animation-delay:.16s}#app .l-sum>:nth-child(4){animation-delay:.24s}#app .l-sum>:nth-child(n+5){animation-delay:.32s}
+@keyframes l-pop{0%{transform:translateY(10px);visibility:hidden}25%{transform:translateY(-6px)}50%{transform:translateY(-4px)}75%{transform:translateY(2px)}}
+#app .l-pic{display:flex;align-items:center;gap:4px}
+#app .l-pic .portrait{width:40px;height:40px;box-shadow:0 0 0 2px var(--ink)}
+#app .l-pic .portrait .grunt-art{left:-28px;top:-6px}
+#app .l-num,#app .l-pic.cost{color:var(--bone-light);--gothic-shadow:var(--ink)}
+#app .l-num.red{color:var(--ember)}
+#app .l-num .gothic,#app .l-pic.cost .gothic{height:24px}
+#app .l-pic.cost{position:relative;left:auto;bottom:auto;transform:none}
+#app .l-sign{display:block;width:26px;height:22px;background:url("./assets/ui/signs.png") calc(-26px*var(--k)) 0/130px 22px no-repeat;image-rendering:pixelated}
+#app .l-gone{display:block;width:26px;height:36px;border:2px solid var(--violet);background:var(--ink)}
+
+/* What the step is about. */
+#app .playing-card.unlit{filter:brightness(.42)}
+#app .playing-card.unlit *{animation-play-state:paused!important}
 #app .pointed{outline:2px solid #f6e3a4;outline-offset:2px}
-#app .pointer{position:absolute;z-index:3;left:calc(50% - 11px);top:-24px;width:22px;height:20px;pointer-events:none;image-rendering:pixelated;background:url("./assets/ui/pointer.png") 0 0/100% 100%;animation:pointer-bob .96s step-end infinite}
-#app .pointed .grunt-flame{display:none}
-#app .room-cards .pointer{top:-36px}
-#app :is(.socket,.px-btn).pointed{position:relative}
 #app .px-btn.pointed{outline-offset:0}
-#app .arms:has(.socket.pointed) .hud-label:first-child,#app .arms:has(#flee-btn.pointed) .flee-label{visibility:hidden}
-#app .narration .say{display:none}
-/* The lesson's own words are enough on an upright phone: the dock's line gives its height to the cards. */
-@media(orientation:portrait) and (max-height:800px){#app:has(.lesson) .narration{display:none}}
-#app .pointer.hop{animation:pointer-hop .32s step-end,pointer-bob .96s step-end .32s infinite}
-/* It hangs a moment, drops and taps twice. */
-@keyframes pointer-bob{0%,100%{transform:translateY(-4px)}42%{transform:translateY(0)}50%{transform:translateY(6px)}62%{transform:translateY(2px)}71%{transform:translateY(6px)}83%{transform:translateY(0)}92%{transform:translateY(-2px)}}
-@keyframes pointer-hop{0%{transform:translateY(-12px)}12.5%{transform:translateY(-14px)}25%{transform:translateY(6px)}50%{transform:translateY(-8px)}75%{transform:translateY(6px)}87.5%{transform:translateY(0)}}
+#app .playing-card.pointed{animation:l-nudge 1.5s .24s step-end infinite}
+@keyframes l-nudge{46%{transform:translate(2px,2px)}60%{transform:none}}
+#app :is(.socket,.reach).look{outline:2px solid #cba352;outline-offset:2px;animation:l-look .8s step-end infinite}
+@keyframes l-look{50%{outline-color:#f6e3a4}}
+#app .cost.look{animation:l-hop .8s step-end infinite}
+@keyframes l-hop{0%{transform:translate(-50%,-4px)}12%{transform:translate(-50%,-6px)}25%{transform:translate(-50%,0)}}
+#app .pip.stake{animation:l-stake .5s step-end infinite}
+@keyframes l-stake{0%{background:linear-gradient(var(--bone-light) 0 4px,var(--ember) 0 12px,var(--scarlet) 0)}50%{background:var(--ink)}}
+
+/* The hand. Its corner is where the fingertip touches; the picture hangs from there. The tap: it comes up, presses, lets go. */
+#app .hand{position:fixed;z-index:6;width:0;height:0;pointer-events:none}
+#app .hand b,#app .hand u{position:absolute;display:block;image-rendering:pixelated;background-repeat:no-repeat}
+#app .hand b{left:-12px;top:-2px;width:40px;height:60px;background:url("./assets/ui/hand.png") 0 0/80px 60px;animation:hand-tap 1.5s .24s step-end infinite backwards}
+#app .hand u{left:-25px;top:-25px;width:50px;height:50px;visibility:hidden;background:url("./assets/ui/hand_ring.png") 0 0/200px 50px;animation:hand-ring 1.5s .24s step-end infinite}
+@keyframes hand-tap{0%,82%{transform:translate(8px,12px)}38%{transform:translate(10px,14px)}42%{transform:translate(4px,6px)}46%{transform:none;background-position-x:-40px}60%{transform:translate(4px,6px);background-position-x:0}}
+@keyframes hand-ring{46%{visibility:visible;background-position-x:0}49%{visibility:visible;background-position-x:-50px}52%{visibility:visible;background-position-x:-100px}56%{visibility:visible;background-position-x:-150px}61%{visibility:hidden}}
+/* The swipe: it presses, drags to the left past chevrons that light its way, and lifts. */
+#app .hand.swipes b{animation-name:hand-swipe;animation-duration:1.6s}
+#app .hand.swipes u{left:-106px;top:26px;width:46px;height:22px;background:url("./assets/ui/hand_swipe.png") 0 0/184px 22px;animation:hand-way 1.6s .24s step-end infinite}
+@keyframes hand-swipe{0%,82%{transform:translate(8px,12px)}28%{transform:translate(4px,6px)}32%{transform:none;background-position-x:-40px}42%{transform:translateX(-12px);background-position-x:-40px}46%{transform:translateX(-34px);background-position-x:-40px}50%{transform:translateX(-58px);background-position-x:-40px}54%{transform:translateX(-70px);background-position-x:-40px}64%{transform:translate(-66px,6px);background-position-x:0}72%{transform:translate(-30px,12px)}}
+@keyframes hand-way{0%{visibility:visible;background-position-x:0}10%{visibility:visible;background-position-x:-46px}20%{visibility:visible;background-position-x:-92px}30%{visibility:visible;background-position-x:-138px}40%{visibility:hidden}}
+/* It makes the move itself, or a tap elsewhere calls it back to show it once more. */
+#app .hand.plays b{animation:none;background-position-x:-40px}
+#app .hand.plays u{animation:hand-ring-once .18s step-end both}
+@keyframes hand-ring-once{0%{visibility:visible;background-position-x:0}25%{visibility:visible;background-position-x:-50px}50%{visibility:visible;background-position-x:-100px}75%{visibility:visible;background-position-x:-150px}100%{visibility:hidden}}
+#app .hand.swipes.plays b{animation:hand-drag .42s step-end both}
+#app .hand.swipes.plays u{animation:none;visibility:visible;background-position-x:-92px}
+@keyframes hand-drag{0%{transform:none;background-position-x:-40px}25%{transform:translateX(-12px);background-position-x:-40px}45%{transform:translateX(-34px);background-position-x:-40px}65%{transform:translateX(-58px);background-position-x:-40px}85%,100%{transform:translateX(-70px);background-position-x:-40px}}
+#app .hand.hop{animation:hand-hop .32s step-end}
+@keyframes hand-hop{0%{transform:translateY(-10px)}12.5%{transform:translateY(-14px)}37.5%{transform:translateY(-8px)}50%{transform:translateY(4px)}75%{transform:translateY(-2px)}}
+
+#app .lesson-done .l-sum{margin:6px 0 10px}
 #app .lesson-done .modal-copy{margin-top:4px}
+
+/* The bar on top says it all, so an upright phone's dock gives its line to the cards. On its side, the dock says it. */
+#app .narration .tell{display:none}
+@media(orientation:portrait){#app:has(.lesson) .narration{display:none}}
 @media(orientation:landscape) and (max-height:520px){
-  #app .lesson p,#app .narration .goal{display:none}
-  #app .narration .say{display:inline}
+  #app .lesson .tell,#app .narration .goal{display:none}
+  #app .narration .tell{display:grid}
   #app .topbar.lesson{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto auto;display:block;width:auto;min-height:0;margin:6px 8px 0 0;padding:0;border:0}
   #app #skip-lesson{padding-left:0;padding-right:0}
 }
-@media(max-width:347px){#app .topbar.lesson{gap:4px}#app #skip-lesson{padding-left:0;padding-right:0}}
-@media(prefers-reduced-motion:reduce){#app .pointer{animation:none!important}}
+@media(max-width:389px){#app .topbar.lesson{gap:4px}#app #skip-lesson{padding-left:0;padding-right:0}#app .l-sum{gap:4px}}
+@media(max-width:370px){#app .l-say{font-size:24px}}
+/* The smallest phones, upright and sideways: tighter sums, and the text at its ordinary size. */
+@media(max-width:347px),(orientation:landscape) and (max-width:600px){
+  #app .l-say{font-size:var(--text)}
+  #app .l-sum{gap:0}
+  #app .l-pic{gap:2px}
+  #app .l-pic .portrait{width:32px;height:32px}
+  #app .l-pic .portrait .grunt-art{left:-32px;top:-10px}
+}
+@media(orientation:landscape) and (max-width:600px){#app .l-sign{width:18px;background-position-x:calc(-26px*var(--k) - 4px)}}
+@media(prefers-reduced-motion:reduce){
+  #app :is(.l-say,.l-sum>*,.playing-card.pointed,.look,.pip.stake,.hand b,.hand u){animation:none!important}
+  #app .hand.swipes u{visibility:visible;background-position-x:-92px}
+  #app .pip.stake{background:linear-gradient(var(--bone-light) 0 4px,var(--ember) 0 12px,var(--scarlet) 0)}
+}

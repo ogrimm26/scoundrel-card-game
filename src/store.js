@@ -27,15 +27,3 @@ export function write(key, value) {
   } catch { /* full or refused */ }
   memory.set(key, value);
 }
-
-// Whether this browser keeps values after the page closes.
-export function keeps() {
-  try {
-    const store = local(), probe = "scoundrel.probe";
-    store.setItem(probe, "1");
-    store.removeItem(probe);
-    return true;
-  } catch {
-    return false;
-  }
-}

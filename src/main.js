@@ -9,7 +9,7 @@ import { tierArt } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
 import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
-  statsModalMarkup, menuMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText, soundText } from "./hud.js";
+  statsModalMarkup, menuMarkup, lessonDoneMarkup, setSwitch, tutorialText, buzzText, soundText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
 import { feelNow, feelPress, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
@@ -23,8 +23,8 @@ import "./cards.css";
 import { wakeHud, warmHud } from "./hud-view.js";
 import { createRecord, loadStats, runsOf } from "./stats.js";
 import { statsMarkup } from "./stats-view.js";
-import { LESSON, GOAL, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
-import "./tutorial.css";
+import { LESSON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
+import { lessonMarkup, lessonLine, lessonDone, spoken, showStep, clearLesson, hop, forgetHand } from "./tutorial-view.js";
 import "./end.css";
 import { titleUp, raiseTitle, lowerTitle, goIn, goingIn, showTitleSound } from "./title.js";
 import { onBack, backSupported } from "./back.js";
@@ -120,19 +120,19 @@ function render() {
   const fresh = seats.filter((card, i) => card && card.id !== before[i]?.id).map(card => card.id);
   if (fresh.length) { dealt = fresh; dealtAt = performance.now(); }
   const step = LESSON[lesson];
-  show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
+  show(part("top"), step ? lessonMarkup() : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
-  show(part("hud"), hudMarkup(game, canFlee(game) && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL), seasoned));
+  show(part("hud"), hudMarkup(game, canFlee(game) && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine, seasoned));
   show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, sound: soundNow(), buzz: hapticsUsable() ? hapticsEnabled() : null })
     : showStats ? statsModalMarkup(statsMarkup())
     : showRules ? rulesModalMarkup(game)
     : confirmRestart ? confirmRestartMarkup() : titleUp() ? ""
-    : lesson !== null && !step ? lessonDoneMarkup()
+    : lesson !== null && !step ? lessonDoneMarkup(lessonDone)
     : game.status !== "playing" ? endModalMarkup(game, record.ended()) : "");
   wakeWeapons(app);
   wakeSkeletons(app);
-  point(step);
   openDialog();
+  showLesson(step);
   updateScene(game);
   if (titleUp()) return;   // the first cards are dealt when the player walks in
   if (lesson === null && !untouched()) part("heard").textContent = game.log[0];
@@ -222,31 +222,35 @@ function disarm() {
 // Fight copies still playing from the last room would cover the new cards.
 const clearCopies = dropFights;
 
-// ---- the lesson (tutorial.js): one tap at a time, and only the one it asks for ----
+// ---- the lesson (tutorial.js, tutorial-view.js): one move at a time, and only the one it shows ----
 const SKIP_GUARD_MS = 400;   // the end of a double tap must not skip the lesson
 let stepAt = 0;
-function point(step) {
-  app.querySelectorAll(".pointed").forEach(el => el.classList.remove("pointed"));
-  app.querySelectorAll(".pointer").forEach(el => el.remove());
-  const el = step && (document.getElementById(step.tap) ?? app.querySelector(`[data-card="${step.tap}"]`));
-  if (!el) return;
-  part("heard").textContent = step.say;
-  el.classList.add("pointed");
-  el.insertAdjacentHTML("beforeend", '<i class="pointer" aria-hidden="true"></i>');
+let taught = null;           // the step on show, so that coming back to it doesn't start it over
+let byHand = false;          // the lesson's hand is making this move, not the player
+let alongside = false;       // the player made the last one
+function showLesson(step) {
+  if (!step || away()) return clearLesson();
+  const fresh = taught !== step;
+  taught = step;
+  if (fresh) part("heard").textContent = spoken(step);
+  showStep(app, game, step, { fresh, alongside, act: () => {
+    byHand = true;
+    if (step.tap === FLEE) ACTIONS[FLEE](); else play(step.tap, { mode: step.swipe ? "bare" : null });
+    byHand = false;
+  } });
 }
-// Whether the lesson lets this tap through. A tap anywhere else makes the pointer hop.
-function allowed(tap) {
+// Whether the lesson lets this move through. Any other makes the hand show its own again.
+function allowed(tap, mode = null) {
   if (lesson === null) return true;
-  if (LESSON[lesson]?.tap === tap) return true;
-  const pointer = app.querySelector(".pointer");
-  pointer?.classList.remove("hop");
-  void pointer?.offsetWidth;
-  pointer?.classList.add("hop");
+  const step = LESSON[lesson];
+  if (step?.tap === tap && (!step.swipe || mode === "bare")) return true;
+  hop();
   return false;
 }
 function nextStep() {
   if (lesson === null) return;
   lesson += 1;
+  alongside = !byHand;
   stepAt = performance.now();
   if (!LESSON[lesson]) setTutorialOn(false);
 }
@@ -256,7 +260,7 @@ function nextStep() {
 // death then play on a copy of its card that ignores the pointer, so input is never blocked.
 function play(cardId, { mode = null, at = performance.now() } = {}) {
   const card = game.room.find(c => c.id === cardId);
-  if (!card || game.status !== "playing" || !allowed(cardId)) return;
+  if (!card || game.status !== "playing" || !allowed(cardId, mode)) return;
   if (!isMonster(card)) {
     toggled = false;
     if (isWeapon(card)) sheathed = false;
@@ -268,7 +272,7 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
     render();
     return;
   }
-  if (lesson !== null) mode = null;   // a swipe is a tap here
+  if (lesson !== null && !LESSON[lesson].swipe) mode = null;   // a swipe is a tap here
   const used = (mode ?? tapMode(game, card, sheathed)) === "weapon" && canStrike(game, card) ? "weapon" : "bare";
   const answer = tapAnswer(game, card, used, armed, at);
   if (answer === "arm") arm(card, used);
@@ -311,6 +315,9 @@ function newRun(teach = false) {
   seasoned = runsOf(loadStats()) > 0;
   lesson = teach === true || tutorialOn() ? 0 : null;
   stepAt = performance.now();
+  taught = null;
+  alongside = false;
+  forgetHand();
   part("heard").textContent = "";
   game = lesson === null ? createGame() : tutorialGame();
   record.start(lesson === null);
@@ -354,7 +361,7 @@ const closeDialog = () => {
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
 const turnSound = on => { setSoundEnabled(on); if (on) playSound("switch"); feelNow(on ? "on" : "off"); };
 const ACTIONS = {
-  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); nextStep(); render(); } },
+  "weapon-btn": () => { if (allowed("weapon-btn")) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); render(); } },
   "flee-btn": () => {
     if (!allowed(FLEE)) return;
     clearCopies();
@@ -404,7 +411,7 @@ const ACTIONS = {
 };
 app.addEventListener("click", e => {
   const button = e.target.closest("button");
-  if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card) : undefined;   // keyboard and screen readers
+  if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card, { mode: LESSON[lesson]?.swipe ? "bare" : null }) : undefined;   // keyboard and screen readers
   // Anywhere on the castle is the way in.
   if (!button && e.target.closest("#title")) return e.target.closest(".t-menu") ? undefined : enter();
   if (e.detail && ["flee-btn", "weapon-btn"].includes(button?.id) && performance.now() - dialogClosedAt < UNSEEN_MS) return;
