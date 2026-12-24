@@ -14,7 +14,7 @@ import { vibrate, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./hap
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
-import { captureFx, playFx } from "./fx.js";
+import { captureFx, playFx, endScreenShownAt } from "./fx.js";
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
@@ -126,7 +126,7 @@ function render() {
   point(step);
   openDialog();
   updateScene(game);
-  playFx(game, fxBefore);
+  playFx(game, fxBefore, lesson !== null && !step);
 }
 
 // Rewriting a part takes the focus from the button in it. For keyboards and screen readers, put it back on the
@@ -162,7 +162,10 @@ function openDialog() {
   else restoreFocus();
 }
 app.addEventListener("click", e => {
-  if (e.detail === 0 || !e.target.closest(".overlay")) return;
+  if (!e.target.closest(".overlay")) return;
+  // An end screen can come into view after its dialog opened: the tap or key that brought it on is not an answer.
+  if (performance.now() - endScreenShownAt() < SETTLE_MS) return e.stopPropagation();
+  if (e.detail === 0) return;
   if (dialogId === "menu-overlay" && e.target.closest(".menu")) return;   // the menu opens away from the finger
   if (performance.now() - dialogOpenedAt < SETTLE_MS) e.stopPropagation();
 }, true);

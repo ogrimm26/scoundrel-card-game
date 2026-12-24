@@ -114,6 +114,8 @@ const stale = new Set();                  // animations that would show an old s
 const exits = new Map();                  // live monster copies -> their exit (a tap hurries it)
 const watches = new Set();                // the observers watching those copies, to stop on a new run
 let lastGame = null;
+let front = null;                         // the layer over an open dialog (see getFront)
+let endShownAt = 0;                       // when the last end screen came, or will come, into view
 let pendingThud = null;                   // a hit's thud still to come in the running pattern
 const wear = { weaponId: null, kills: 0 };
 
@@ -127,6 +129,17 @@ function getLayer() {
   layer.setAttribute("aria-hidden", "true");
   document.body.appendChild(layer);
   return layer;
+}
+
+// Dialogs lie over the effects, so nothing left of the last move flashes across one. Only what belongs to
+// the end screen itself, its flash and its sparks, plays on this second layer in front of it.
+function getFront() {
+  if (front?.isConnected) return front;
+  front = document.createElement("div");
+  front.id = "fx-front";
+  front.setAttribute("aria-hidden", "true");
+  document.body.appendChild(front);
+  return front;
 }
 
 // Effects must never break the game, so every delayed step is guarded too.
@@ -165,13 +178,13 @@ function frames(el, list, frameMs, opts = {}) {
   return a;
 }
 
-function add(html, x, y, cls = "") {
+function add(html, x, y, cls = "", into = getLayer()) {
   const el = document.createElement("div");
   el.className = `fx-item ${cls}`;
   el.innerHTML = html;
   el.style.left = `${snap(x)}px`;
   el.style.top = `${snap(y)}px`;
-  getLayer().appendChild(el);
+  into.appendChild(el);
   return el;
 }
 
@@ -205,6 +218,7 @@ export function skipFx() {
   stale.clear();
   if (layer) layer.querySelectorAll(".fx-stale").forEach((el) => el.remove());
   [...exits.values()].forEach((exit) => safe(() => exit(true)));
+  endShownAt = Math.min(endShownAt, performance.now());
   if (typeof document !== "undefined") {
     document.documentElement.classList.add("fx-skipped");
     focusEndScreen();
@@ -229,7 +243,9 @@ function clearAll() {
   [...watches].forEach((stop) => stop());
   exits.clear();
   skipFlashes();
-  if (layer) layer.replaceChildren();
+  layer?.replaceChildren();
+  front?.replaceChildren();
+  endShownAt = Math.min(endShownAt, performance.now());
   if (typeof document !== "undefined") document.documentElement.style.removeProperty("--fx-end-delay");
 }
 
@@ -714,7 +730,7 @@ function particles(kind) {
     const n = 10 + ((k * 7) % 8);
     const size = k % 4 === 0 ? 2 : 1;
     later(delay, () => {
-      const el = add("", x, kind === "win" ? H * (0.6 + ((k * 13) % 40) / 100) : H * (((k * 29) % 30) / 100), "fx-mote");
+      const el = add("", x, kind === "win" ? H * (0.6 + ((k * 13) % 40) / 100) : H * (((k * 29) % 30) / 100), "fx-mote", getFront());
       Object.assign(el.style, { width: `${P * size}px`, height: `${P * size}px`, background: colors[k % colors.length] });
       const dy = (kind === "win" ? -1 : 1) * P * (2 + (k % 3));
       frames(el, Array.from({ length: n }, (_, j) => ({ transform: `translate(${(j % 4 < 2 ? 1 : -1) * (k % 2 ? P : 0)}px, ${dy * j}px)` })), 80);
@@ -723,9 +739,13 @@ function particles(kind) {
   }
 }
 
-// The end screen waits for the last blow (impact + 150 ms at most), then takes the focus; a tap shows it
-// at once. It is hidden with a one-frame opacity cut, so its button can still be focused.
+// The end screen waits for the last blow, and the lesson's for its last fight, then takes the focus; a tap
+// shows it at once. main.js asks when it came into view, so a tap or key meant for the game never answers it.
+const LAST_BLOW_MS = 150;
+const QUICK_FIGHT_MS = 320 + 150;   // a fight over a new card (fx-timing.js), and its card's crumble
+export const endScreenShownAt = () => endShownAt;
 function holdEndScreen(ms) {
+  endShownAt = performance.now() + ms;
   document.documentElement.style.setProperty("--fx-end-delay", `${Math.round(ms)}ms`);
   later(ms + 20, focusEndScreen);   // once it is visible, so it can take the focus
 }
@@ -735,7 +755,8 @@ function focusEndScreen() {
 }
 
 // ---------- the entry point ----------
-export function playFx(game, saved = { cards: new Map() }) {
+// lessonOver: this move was the lesson's last, so its closing dialog is on the page.
+export function playFx(game, saved = { cards: new Map() }, lessonOver = false) {
   const prev = lastGame;
   lastGame = game;
   try {
@@ -743,7 +764,7 @@ export function playFx(game, saved = { cards: new Map() }) {
     applyWear();
     if (prev === game) return [];
     const effects = planEffects(prev, game);
-    run(effects, prev, game, saved);
+    run(effects, prev, game, saved, lessonOver);
     return effects;
   } catch (err) {
     console.error("fx", err);            // effects must never break the game
@@ -751,13 +772,11 @@ export function playFx(game, saved = { cards: new Map() }) {
   }
 }
 
-function run(effects, prev, game, saved) {
+function run(effects, prev, game, saved, lessonOver) {
   if (!effects.length) return;
   if (effects[0].fresh) { stopVibration(); clearAll(); }   // a new run: the old one's effects stop
   else flushBeats();                // a move made with no tap or key (a screen reader's click) ends the last one's wait
   pendingThud = null;
-  document.documentElement.classList.remove("fx-skipped");
-  document.documentElement.style.removeProperty("--fx-end-delay");
   const max = game.maxHealth || 20;
   const motion = !reducedMotion();
   const has = (t) => effects.find((e) => e.type === t);
@@ -767,6 +786,11 @@ function run(effects, prev, game, saved) {
   const scale = quick ? quickScale(defeated.rank, defeated.attacked) : 1;
   const impact = hit && motion ? Math.round(impactMs(hit.rank) * scale) : 0;
   const blow = defeated && motion ? Math.round((defeated.attacked ? attackMs(defeated.rank) : 40) * scale) : 0;
+  // Set before anything below reads the page, so the end screen is never drawn first.
+  document.documentElement.classList.remove("fx-skipped");
+  document.documentElement.style.removeProperty("--fx-end-delay");
+  const endAt = !motion ? 0 : has("win") ? blow + LAST_BLOW_MS : has("lose") ? impact + LAST_BLOW_MS : quick ? QUICK_FIGHT_MS : 0;
+  if (has("win") || has("lose") || lessonOver) holdEndScreen(endAt);
 
   // One vibration for the move, started at the tap: a hit is a contact tick now and its thud on the
   // blow, all in one pattern, so nothing waits on a timer and the next move simply replaces it.
@@ -815,15 +839,11 @@ function run(effects, prev, game, saved) {
       case "flee": flee(e.ids, saved); break;
       case "deal": deal(e.ids, !!has("roomClear")); break;
       case "win": {
-        const at = motion ? blow + 150 : 0;
-        holdEndScreen(at);
-        beat(at, () => { screenFlash("lilac", { opacity: 0.3 }); particles("win"); });
+        beat(endAt, () => { screenFlash("lilac", { opacity: 0.3, into: getFront() }); particles("win"); });
         break;
       }
       case "lose": {
-        const at = motion ? impact + 150 : 0;
-        holdEndScreen(at);
-        beat(at, () => particles("lose"));
+        beat(endAt, () => particles("lose"));
         break;
       }
     }

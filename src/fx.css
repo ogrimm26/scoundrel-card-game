@@ -1,6 +1,11 @@
 /* Game-feel effects (fx.js). Everything here ignores the pointer, so effects never block a tap. */
 #fx{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden;--p:2px}
 #fx *{pointer-events:none}
+/* Every dialog lies over the effects, the fight copies and the arrival title: none of them may flash across it.
+   Only the end screen's own flash and sparks play in front (fx.js: getFront). */
+#app .overlay{z-index:7}
+#fx-front{position:fixed;inset:0;z-index:8;pointer-events:none;overflow:hidden;--p:2px}
+body:has(.overlay) #scene-title{visibility:hidden}
 .fx-item{position:absolute;image-rendering:pixelated}
 .fx-item svg{display:block}
 
@@ -40,13 +45,13 @@
 .fx-wear{position:absolute;left:0;top:0;pointer-events:none}
 .fx-wear svg{display:block}
 
-/* The end screen waits for the last blow (fx.js sets the delay), hidden (so no tap or key can reach
+/* The end screen, and the lesson's, waits for the last blow (fx.js sets the delay), hidden (so no tap or key can reach
    Play again unseen) and then shown in one cut; any tap or key shows it at once. */
-.overlay:has(.end-modal){animation:fx-end-in 1ms var(--fx-end-delay,0ms) both}
-.fx-skipped .overlay:has(.end-modal){animation:none}
+#app .overlay:has(.end-modal){animation:fx-end-in 1ms var(--fx-end-delay,0ms) both}
+.fx-skipped #app .overlay:has(.end-modal){animation:none}
 @keyframes fx-end-in{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
 
-@media(prefers-reduced-motion:reduce){.fx-flash-tint{display:none}.overlay:has(.end-modal){animation:none}}
+@media(prefers-reduced-motion:reduce){.fx-flash-tint{display:none}#app .overlay:has(.end-modal){animation:none}}
 
 /* Card copies on the effects layer sit outside #app: keep the game's tap-cost badge off them. */
 .fx-ghost .cost{display:none!important}
