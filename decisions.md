@@ -144,6 +144,6 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 
 - It is the same castle as at the end of a run, at night, before you go in: a pale moon, and blue torches at the gate because the first room behind it is lit blue. Sunlit is a win, a blood moon is a loss.
 - One tap anywhere goes in, and the cards are there about a third of a second later. Play again deals at once and never comes back here.
-- Few words: the way in, the lesson, the stats, the sound, and whose card game it is. The tutorial stays off unless it is asked for.
-- It rewards without telling: one more window is lit for each run won. The cat and the lookout answer a tap.
+- Few words: the way in, the tutorial, the stats, the sound, and whose card game it is. The tutorial stays off unless it is asked for, and it is called that everywhere.
+- It rewards without telling: one more window is lit for each run won. Nobody stands at the gate: the castle holds the picture alone.
 - Once a player has ended a run, the line under the weapon stops giving hints and only says what happened.

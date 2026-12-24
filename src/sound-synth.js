@@ -106,14 +106,13 @@ const bell = (t, at, note, gain, decay, over = 15) => t
 
 // [seconds, recipe]. Peaks set the mix: a tap is a whisper, a boss's blow is the loudest thing in the game.
 const RECIPES = {
-  // --- the opening screen: a chain hauls the gate up and it knocks home, and the cat has a word ---
+  // --- the opening screen: a chain hauls the gate up and it knocks home ---
   gate: [0.85, (t) => {
     for (let i = 0; i < 6; i++) t.metal(0.004 + i * 0.036, [[780, 0.5, 0.02], [1320, 0.4, 0.016], [2210, 0.25, 0.01]], { gain: 0.6, stray: 0.06, pitch: 0.9 + i * 0.05 }).crack(0.004 + i * 0.036, { freq: 2300, decay: 0.004, gain: 0.7 });
     t.air(0.02, 0.3, { from: 260, to: 1300, end: 700, turn: 0.85, q: 1.5, gain: 0.5, shape: swell(0.85, 2) });
     thump(t, { at: 0.26, low: 170, end: 52, body: 0.08, knock: 460, slap: 1100 });
     return bell(bell(t, 0.27, D4, 0.34, 0.16), 0.27, D4 + 7, 0.26, 0.14).done(0.6, 1.5);
   }],
-  mew: [0.34, (t) => t.tone(0.002, { f0: 640, f1: 1020, glide: 0.09, decay: 0.05, gain: 0.7, wave: "triangle", attack: 0.03 }).tone(0.09, { f0: 1010, f1: 700, glide: 0.2, decay: 0.045, gain: 0.8, wave: "triangle", attack: 0.02 }).done(0.2)],
   // --- cards and buttons ---
   tap: [0.05, (t) => t.crack(0, { freq: 2800, decay: 0.004, gain: 2.4 }).tone(0, { f0: 620, f1: 380, glide: 0.02, decay: 0.012, gain: 0.6, wave: "triangle" }).done(0.24)],
   deal: [0.09, (t) => t.air(0, 0.075, { from: 1500, to: 4200, end: 2600, turn: 0.7, q: 1.1, shape: swell(0.72, 1.6) }).tone(0.052, { f0: 420, f1: 260, glide: 0.02, decay: 0.009, gain: 0.35, wave: "triangle" }).done(0.17)],

@@ -87,12 +87,12 @@ export function armsMarkup(game, sheathed, canFlee) {
   const kill = lastKill(game);
   const spoken = !w ? "No weapon. You fight barehanded."
     : !kill ? `Weapon ${cardName(w)}. No kills yet, so it can strike any monster.`
-    : `Weapon ${cardName(w)}. Its last kill was ${cardName(kill)}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
+    : `Weapon ${cardName(w)}. Its last foe was ${cardName(kill)}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
   const socket = w
     ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${weaponIcon(w, sheathed)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
     : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
   return `<div class="arms" role="group" aria-label="${spoken}">
-    <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">Flee</span>
+    <span class="hud-label">Weapon</span><span class="hud-label">Last Foe</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">Flee</span>
     ${socket}
     <span class="socket slain${kill ? "" : " empty"}">${kill ? faceMarkup(kill) : icon("skull", "ghost")}</span>
     <span class="reach">${reachMarkup(game, sheathed)}</span>
@@ -151,8 +151,8 @@ export function setSwitch(button, on, text) {
   button.setAttribute("aria-checked", String(on));
   button.querySelector("small").textContent = text;
 }
-export const tutorialText = (on, now) => !on ? "Off. A short lesson, one tap at a time."
-  : now ? "On. The lesson starts when you close this." : "On. The lesson starts with your next run.";
+export const tutorialText = (on, now) => !on ? "Off. Learn by playing, one tap at a time."
+  : now ? "On. It starts when you close this." : "On. It starts with your next run.";
 export const soundText = (on) => on ? "On. Blows, blades and bones." : "Off.";
 export const buzzText = (on) => on ? "On. A short buzz for each move." : "Off.";
 
@@ -178,7 +178,7 @@ export function rulesModalMarkup(game) {
   return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content">
     ${rule("The room", "cards", "Four cards are dealt. Clear any three, in any order. The fourth stays for the next room.")}
     ${rule("Monsters", "skull", "Spades and clubs. Fight barehanded and take their full rank as damage, or strike with a weapon. J is 11, Q 12, K 13 and A 14.")}
-    ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last kill: after a 7, that is 6 or lower. A new weapon can strike anything.")}
+    ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last foe: after a 7, that is 6 or lower. A new weapon can strike anything.")}
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
     ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to fight just that one barehanded.")}

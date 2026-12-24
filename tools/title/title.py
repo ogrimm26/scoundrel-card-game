@@ -953,149 +953,6 @@ def front(form):
     return cv
 
 
-# ---------------------------------------------------------------- the two who are home
-CW, CH = 30, 26                     # one frame of the cat; its feet stand on the last row
-CATX = GX - 5                       # left column of the frame
-
-
-def eyes(cv, x, y, tall=0, gap=6):
-    for ex in (x, x + gap):
-        cv.rect(ex, y, ex + 3, y + 4 + tall, 'eaf7ff')
-        for a, b in ((0, 0), (3, 0), (0, 4 + tall), (3, 4 + tall)): cv.px(ex + a, y + b, '5a9edc')
-
-
-def cat(k):
-    cv = Cv(CW, CH)
-    F = CH - 1
-    X = 8                           # left column of the sitting body
-    head = ('.#..........#.', '.##........##.', '.###......###.', '.############.', '##############', '##############', '##############',
-            '##############', '##############', '##############', '.############.')
-    trunk = ('..##########..', '.############.', '.############.', '##############', '##############', '##############')
-    tails = {0: ((14, 0), (16, 0), (17, 1), (18, 3), (18, 5), (17, 6)), 1: ((14, 0), (16, 0), (18, 1), (19, 3), (19, 5), (20, 7)),
-             2: ((14, 0), (16, 0), (18, 0), (20, 1), (21, 3), (20, 4)), 3: ((14, 0), (16, 0), (17, 1), (18, 3), (18, 5), (17, 6))}
-    if k <= 4:
-        up = 2 if k == 4 else 0
-        t = tails.get(k, ((13, 1), (16, 3), (17, 6), (16, 9), (16, 12), (17, 14)))
-        for (a, b), (c, d) in zip(t, t[1:]):
-            n = max(abs(a - c), abs(b - d), 1)
-            for i in range(n + 1):
-                x, y = round(lerp(a, c, i / n)), round(lerp(b, d, i / n))
-                if k == 4 and y > 0: cv.rect(X + x - 1, F - y, X + x + 1 + y % 2, F - y, INK)       # puffed up
-                else: cv.rect(X + x - 1, F - y - 1, X + x, F - y, INK)
-        for j, r in enumerate(trunk): cv.art(X, F - 5 + j, (r,), {'#': INK})
-        if up: cv.rect(X + 2, F - 7, X + 11, F - 5, INK)
-        y = F - 16 - up
-        cv.art(X, y, head, {'#': INK})
-        if up:
-            cv.px(X + 1, y - 1, INK); cv.px(X + 12, y - 1, INK); cv.px(X + 2, y, INK); cv.px(X + 11, y, INK)
-        cv.px(X + 2, y + 2, '74283b'); cv.px(X + 11, y + 2, '74283b')
-        if k == 3:
-            for ex in (2, 8): cv.hl(X + ex, X + ex + 3, y + 7, '94c8f2'); cv.px(X + ex, y + 6, '5a9edc'); cv.px(X + ex + 3, y + 6, '5a9edc')
-        elif k == 4:
-            for ex in (1, 8):
-                cv.rect(X + ex, y + 4, X + ex + 4, y + 9, 'eaf7ff')
-                for a, b in ((0, 4), (4, 4), (0, 9), (4, 9)): cv.px(X + ex + a, y + b, '5a9edc')
-                cv.rect(X + ex + 1, y + 5, X + ex + 3, y + 8, INK); cv.px(X + ex + 1, y + 5, 'eaf7ff')
-        else:
-            eyes(cv, X + 2, y + 5)
-            for ex in (2, 8): cv.rect(X + ex + 1, y + 6, X + ex + 2, y + 8, INK); cv.px(X + ex + 1, y + 6, 'eaf7ff')
-        cv.hl(X + 2, X + 11, F - 5 - up, '9c3d4c'); cv.px(X + 7, F - 4 - up, 'dccfb6'); cv.px(X + 6, F - 4 - up, 'dccfb6')       # a collar with a bone bell
-        cv.px(X + 4, F, '23405f'); cv.px(X + 9, F, '23405f')
-    else:
-        # it turns, shows its back and goes down the steps
-        rows, x, y = {
-            5: (('.........................', '..#....#.................', '..##..##.............##..', '.########............###.', '##########............###', '#eee######............###', '#ewo######...........###.',
-                 '#eoo#######.........###..', '##########rr#######.###..', '.#########r############..', '..#####################..', '....##################...', '....##################...', '....#################....',
-                 '....#####....#######.....', '....###.##...###.###.....', '....###.##...###..##.....', '...###..##..###..###.....'), 1, F),
-            6: (('.........##', '..........#', '.........##', '.#....#..##', '.##..##.##.', '.######.##.', '########.##', '########.##', '########.##', '.######.##.', '.rrrrrr###.', '.########..', '##########.',
-                 '##########.', '##########.', '##########.', '.###..###..', '.###..###..'), 6, F - 3),
-            7: (('.......#.', '........#', '.#..#..##', '.####.##.', '######.#.', '######.##', '.####.##.', '.rrrr##..', '.######..', '.######..', '########.'), 4, F - 9),
-            8: (('......#', '#....##', '######.', '######.'), 3, F - 13)}[k]
-        cv.art(x, y - len(rows) + 1, rows, {'#': INK, 'r': '9c3d4c', 'e': 'eaf7ff', 'w': 'eaf7ff', 'o': INK})
-        if k == 8: cv.px(4, F - 14, '94c8f2'); cv.px(7, F - 14, '94c8f2')       # one last look back
-    return cv
-
-
-GRUNT = '''
-...........bb...............
-..........bidb..............
-........bbidddbb............
-......bbiiddddidbb..........
-.....biidddbbdddidb.........
-....biddbbbgcbbbdddb........
-...bidbbgggccggcbbddb.......
-..bidbggccccccccgcbddb......
-.bidbgccnncccccccccbddb.....
-.bidbgcnccccccccccebdhb.....
-.bibgcccccccccccccccbhb.....
-.bibgccffccccccffccebhb.....
-bidbgcffmfccccfmffcebddb....
-bddbgcffffccccffffcebdhb....
-.bibgcfkffcccckfffcebhb.....
-.bibccffffccccffffcebhb.....
-.bidbcccccccccccccebdhb.....
-.bdddbcccccffccccebddhb.....
-..bdddbgccccccccebddhb......
-...bddbcekekekeebdhb........
-...bbddbbbbbbbbbbdhbb.......
-..biibdhddddddddhhbidb......
-..biddbbdhhhhhhhbbbdhb......
-.biddhbbbbbbbbbbbddbddb.....
-bidddhbbbbbbbbbbbddbdddb....
-biddhbbbbbbbbbbbbbddbdhb....
-biddhbbbbbbbbbbbbbddbbhb....
-bdhhbbbbbbbbbbbbbbbdbbhb....
-bdhhbbbbbbbbbbbbbbbdbbhb....
-'''.strip('\n').split('\n')
-GW, GH = 28, 32                     # one frame of the guard
-GUARDX, GUARDY = GX + 9, 106
-
-
-def guard(k):
-    """a grunt on watch: the moon behind it lights the edge of the hood, the parapet hides the rest"""
-    cv = Cv(GW, GH, -GUARDX, -GUARDY)
-    x0 = GX + 10
-    dy = {0: 0, 1: 0, 2: 1, 3: 1, 4: 0, 5: 1, 6: 16}[k]
-    top = 108 + dy
-    key = {'b': '1b0f22', 'c': 'dccfb6', 'd': '74283b', 'e': 'a08f8c', 'f': '241530', 'g': 'f6eedb', 'h': '4a1a2c', 'i': '9c3d4c', 'k': '3a2347', 'm': 'b9a9cc', 'n': 'fffaf0'}
-    look = 1 if k == 5 else 0
-    G = GRUNT
-    at = lambda i, j: G[j][i] if 0 <= j < len(G) and 0 <= i < len(G[j]) else '.'
-    for j in range(len(G)):
-        for i in range(28):
-            ch = at(i, j)
-            if ch == '.': continue
-            c = key[ch]
-            face = 6 <= j <= 19
-            if ch in 'fmk' and face and j < 19 or (ch == 'f' and j == 17): c = 'dccfb6'       # eyes are drawn below
-            if ch in 'id' and j < 21:                       # moonlight comes over the hood's shoulder
-                above = at(i, j - 1) == 'b' and at(i, j - 2) == '.'
-                if above or (at(i - 1, j) == 'b' and at(i - 2, j) == '.' and j < 12) or (at(i + 1, j) == 'b' and at(i + 2, j) == '.' and j < 12):
-                    c = 'f2907f' if j < 8 else 'c8424f'
-            cv.px(x0 + i, top + j, c)
-    # eyes and nose
-    ey = top + 11 + 2 * look
-    if k == 4:
-        for ex in (7, 15): cv.hl(x0 + ex, x0 + ex + 3, ey + 3, '241530')
-    else:
-        for ex in (6, 14):
-            cv.rect(x0 + ex, ey + 1, x0 + ex + 3, ey + 4, '241530'); cv.hl(x0 + ex + 1, x0 + ex + 2, ey, '241530')
-            gx, gy = (2, 1) if not look else (1, 3)
-            cv.px(x0 + ex + gx, ey + gy, 'b9a9cc')
-            if look: cv.px(x0 + ex + gx + 1, ey + gy, 'b9a9cc')
-    ny = top + 17 + look
-    cv.hl(x0 + 11, x0 + 12, ny, '241530')
-    # the parapet stands before it
-    for y in range(GUARDY, GUARDY + GH):
-        for x in range(GUARDX, GUARDX + GW):
-            solid = (x - 82) % 14 < 9
-            if y >= (129 if solid else 137) or (k == 6 and y >= 131): cv.a[y - GUARDY, x - GUARDX] = -1
-    # finger bones over the edge
-    for hx in (GX + 18, GX + 23):
-        cv.art(hx - 1, 127 if k != 6 else 128, ('.bbbb.', 'bgcgcb', 'bcecec', 'bcbcbb', '.b.b..') if k != 6 else ('.bbbb.', 'bgcgcb', 'bcbcbb', '.b.b..'), {'b': '1b0f22', 'g': 'f6eedb', 'c': 'dccfb6', 'e': 'a08f8c'})
-    return cv
-
-
 # ---------------------------------------------------------------- logo
 LETTER = dict(
     S=(15, [[(5, 0), (12, 0), (15, 3), (15, 9), (11, 5), (7, 5), (5, 7), (5, 10), (8, 13), (10, 13), (15, 18), (15, 24), (9, 30), (6, 30),
@@ -1247,7 +1104,6 @@ def main():
     forms = ('tall', 'wide')
     at = lambda x, y: {k: [x + OFF[k][0], y + OFF[k][1]] for k in forms}
     lay = {'logoY': 4, 'logoWidth': 144, 'gate': at(VPX, VPY), 'windows': {}, 'box': {k: v + [BW, BH] for k, v in at(BX, BY).items()}, 'barsY': BARS_UP,
-           'cat': {**at(CATX, FOOT - CH + 1), 'w': CW, 'h': CH, 'frames': 9}, 'guard': {**at(GUARDX, GUARDY), 'w': GW, 'h': GH, 'frames': 7},
            'flames': {k: [[x + OFF[k][0], 188 + OFF[k][1]] for x, _ in TORCH] for k in forms}}
     for form in forms:
         WINDOWS.clear()
@@ -1258,8 +1114,6 @@ def main():
         save(bars().img(), f'bars_{form}.png')
         save(front(form).img(), f'front_{form}.png')
         lay['windows'][form] = [list(v) for v in WINDOWS]
-    save(strip([cat(k).img() for k in range(9)]), 'cat.png')
-    save(strip([guard(k).img() for k in range(7)]), 'guard.png')
     save(strip([word(g).img() for g in (None, 4, 30, 56, 82, 108, 134, 160)]), 'logo.png')
     json.dump(lay, open(os.path.join(OUT, 'layout.json'), 'w'))
 

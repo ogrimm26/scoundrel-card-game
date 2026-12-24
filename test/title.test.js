@@ -43,8 +43,6 @@ test("the layers have the sizes the page draws them at", () => {
     assert.deepEqual([at("sky"), at("front"), at("castle"), at("clouds")], [[w, h], [w, h], [w, h * 4], [cloud, h]]);
     assert.deepEqual([at("room"), at("bars")], [TITLE[form].box.slice(2), TITLE[form].box.slice(2)]);
   }
-  assert.deepEqual(pngSize("src/assets/title/cat.png"), [30 * 9, 26]);
-  assert.deepEqual(pngSize("src/assets/title/guard.png"), [28 * 7, 32]);
   assert.deepEqual(pngSize("src/assets/title/logo.png"), [TITLE.logo.w * 8, TITLE.logo.h]);
 });
 

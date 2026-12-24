@@ -25,7 +25,7 @@ import { statsMarkup } from "./stats-view.js";
 import { LESSON, GOAL, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
 import "./tutorial.css";
 import "./end.css";
-import { titleUp, raiseTitle, lowerTitle, goIn, goingIn, petted, showTitleSound } from "./title.js";
+import { titleUp, raiseTitle, lowerTitle, goIn, goingIn, showTitleSound } from "./title.js";
 import { onBack, backSupported } from "./back.js";
 import "./atmosphere.css";   // last, over ui.css and cards.css
 
@@ -386,7 +386,7 @@ const ACTIONS = {
     setSwitch(document.getElementById("buzz-switch"), on, buzzText(on));
     if (on) vibrate([30]);
   },
-  "title-enter": () => enter(), "title-lesson": () => enter(true), 
+  "title-enter": () => enter(), "title-tutorial": () => enter(true), 
   "title-new": () => {
     if (lesson !== null) { setTutorialOn(false); return newRun(); }   // a lesson isn't counted, so there is nothing to ask
     confirmRestart = true;
@@ -403,8 +403,8 @@ const ACTIONS = {
 app.addEventListener("click", e => {
   const button = e.target.closest("button");
   if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card) : undefined;   // keyboard and screen readers
-  // Anywhere on the castle is the way in, but for its cat and its lookout.
-  if (!button && e.target.closest("#title")) return e.target.closest(".t-menu") || petted(e.target) ? undefined : enter();
+  // Anywhere on the castle is the way in.
+  if (!button && e.target.closest("#title")) return e.target.closest(".t-menu") ? undefined : enter();
   if (e.detail && ["flee-btn", "weapon-btn"].includes(button?.id) && performance.now() - dialogClosedAt < UNSEEN_MS) return;
   ACTIONS[button ? button.id : e.target.id]?.();
 });
