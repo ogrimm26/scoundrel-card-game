@@ -163,6 +163,9 @@ FRAMES = {
     "button_primary": tipped(frame(16, 16, [("a",) * 4, ("3", "2", "1", "1")], "b", shadow="a"), "4", "2"),
     "button_primary_hover": tipped(frame(16, 16, [("a",) * 4, ("4", "3", "2", "2")], "d", shadow="a"), "4", "3"),
     "button_primary_pressed": tipped(frame(16, 16, [("a",) * 4, ("1", "1", "2", "2")], "e", shift=1), "1", "3"),
+    # The first moment of a press: the rim rings like struck metal, already down in the shadow row.
+    "button_struck": tipped(frame(16, 16, [("a",) * 4, ("4", "4", "3", "3")], "f", shift=1), "w", "4"),
+    "button_primary_struck": tipped(frame(16, 16, [("a",) * 4, ("4", "4", "3", "3")], "R", shift=1), "w", "4"),
     # The weapon socket: carved in, its brass lip lit from below right.
     "socket": frame(12, 12, [("a",) * 4, ("1", "1", "2", "2")], "h", chamfer=1),
     # The health bar frame matches the card border: brass top band, violet sides.
@@ -446,19 +449,21 @@ ICON_GRIDS |= {
     ],
 }
 
-# The switch, off then on: a brass-rimmed slot and a bone knob, on a crimson track when it is on.
+# The switch, from off to on: a brass-rimmed slot and a bone knob, on a crimson track when it is on. Two frames between them
+# are the knob on its way, so it clicks over in steps whichever way it goes.
 def switch_frames():
-    def one(on):
-        g = [list(r) for r in frame(22, 12, [("a",) * 4, ("1", "1", "2", "2")], "b" if on else "h", chamfer=1)]
-        x0 = 11 if on else 2
+    def one(k):
+        on = k == 3
+        g = [list(r) for r in frame(22, 12, [("a",) * 4, ("1", "1", "2", "2")], "hheb"[k], chamfer=1)]
+        x0 = 2 + 3 * k
         for y in range(2, 10):
             for x in range(x0, x0 + 9):
                 edge = x in (x0, x0 + 8) or y in (2, 9)
-                g[y][x] = "a" if edge else "O" if y == 3 and on else "o" if on else "i" if y < 7 else "c"
+                g[y][x] = "a" if edge else "O" if y == 3 and k > 1 else "o" if on else "l" if k and y < 7 else "i" if y < 7 else "c"
         for x, y in ((x0 + 4, 5), (x0 + 4, 6)):
             g[y][x] = "r" if on else "f"
         return ["".join(r) for r in g]
-    return one(False), one(True)
+    return [one(k) for k in range(4)]
 
 # The lesson's pointer: a brass arrowhead over the one thing to tap.
 POINTER = [
@@ -497,6 +502,123 @@ def heart_frames():
         padded = ["." * 9] + ["." + r + "." for r in rows] + ["." * 9, "." * 9]
         frames.append(outline(padded))
     return frames
+
+# The dock's heart beats, so it gets room to swell: 13x13, at rest, swollen, swollen and hot (low health), cracked.
+HEART_BIG = [
+    ".Odd.ddb.",
+    "OOddddddb",
+    "Odddddbbb",
+    "dddddbbbb",
+    ".ddddbbb.",
+    "..dddbb..",
+    "...dbb...",
+    "....b....",
+]
+def beat_frames():
+    rest, _, cracked = heart_frames()
+    big = outline(["." * 11] + ["." + r.replace("d", "R").replace("b", "d") + "." for r in HEART_BIG] + ["." * 11])
+    hot = outline(["." * 11] + ["." + r.replace("d", "E").replace("b", "R") + "." for r in HEART_BIG] + ["." * 11])
+    def seat(rows, at):
+        w = len(rows[0])
+        return ["." * 13] * at + ["." * at + r + "." * (13 - at - w) for r in rows] + ["." * 13] * (13 - at - len(rows))
+    return [seat(rest, 2), seat(big, 1), seat(hot, 1), seat(cracked, 2)]
+
+# The way out, when it is open: the arrow draws back and goes, and moonlight stands in the door behind it.
+def flee_frames():
+    body = ICON_GRIDS["flee"]
+    arrow = [(x, y) for y, r in enumerate(body) for x, ch in enumerate(r) if ch == "O"]
+    door = [["h" if ch == "O" and x < 8 else "c" if ch == "O" and x == 8 else "." if ch == "O" else ch for x, ch in enumerate(r)] for r in body]
+    out = []
+    for light, dx in (("h", 0), ("c", -2), ("i", -1), ("l", 1)):
+        g = [[light if ch == "h" and 3 <= y <= 11 else ch for ch in r] for y, r in enumerate(door)]
+        for x, y in arrow:
+            if 4 <= x + dx < 15:
+                g[y][x + dx] = "O"
+        out.append(outline(["".join(r) for r in g]))
+    return out
+
+# ---------------------------------------------------------------- the arrival plate (scene.css), 38 rows: a gilded name plate
+# with gothic cresting on its rails and a ruby finial at each end. Painted whole, then cut: two ends and a tile between them.
+PLATE_END = [   # the upper half of the left end, down to the middle
+    "............",
+    ".........#..",
+    ".........#..",
+    "........###.",
+    ".......#####",
+    ".......#oo##",
+    ".......#oo##",
+    ".......####.",
+    "........##..",
+    ".........#..",
+    ".....##..#..",
+    "....#..#.#..",
+    "....#...##..",
+    "....##...#..",
+    ".....###.#..",
+    "...#..####..",
+    "..###...##..",
+    ".##o##.###..",
+    "##ooo#####..",
+]
+def plate():
+    w, h = 160, 38
+    g = [["."] * w for _ in range(h)]
+    for y in range(3, h - 3):                       # the body: ink, brass rail, ebony, ink, plum
+        for x in range(9, w - 9):
+            d = min(x - 9, w - 10 - x, y - 3, h - 4 - y)
+            g[y][x] = ("a", "2", "7", "a")[d] if d < 4 else "h"
+    rows = [["."] * w for _ in range(h)]
+    for y in range(h):
+        half = PLATE_END[min(y, h - 1 - y)]
+        for x, ch in enumerate(half):
+            if ch != ".":
+                rows[y][x] = rows[y][w - 1 - x] = ch
+    for x in range(12, w - 12):
+        rows[4][x] = rows[h - 5][x] = "#"           # the rails
+    for cx in range(20, w - 13, 10):                # the cresting: a trefoil every ten
+        for dy, dxs in ((3, (-3, -2, -1, 1, 2, 3)), (2, (-3, -1, 0, 1, 3)), (1, (0,))):
+            for dx in dxs:
+                rows[dy][cx + dx] = "#"
+                if dy > 1:
+                    rows[h - 1 - dy][cx + dx] = "#"
+    for (x, y), c in goldwork(["".join(r) for r in rows], GEMS["heart"]).items():
+        if 0 <= x < w and 0 <= y < h and not (c == EBONY[0] and g[y][x] in "7h2"):
+            g[y][x] = INV[rgba(c)]
+    im = grid_img(["".join(r) for r in g])
+    return im.crop((0, 0, 22, h)), im.crop((w - 22, 0, w, h)), im.crop((w // 2 - 5, 0, w // 2 + 5, h))
+
+# ---------------------------------------------------------------- light on metal
+# A slanted glint, 32 rows, for whatever it crosses (its box cuts it off).
+def glint(core, edge):
+    return ["".join(core if x in (k, k + 1) else edge if x in (k - 1, k + 2, k + 4) else "." for x in range(22)) for k in (1 + (31 - y) // 2 for y in range(32))]
+
+# The two rods a dialog unrolls between, as a frame to slice 7 rows by 6: a brass bar with a knob at each end.
+ROD = [
+    ".33.........33.",
+    "343333333333342",
+    "332222222222221",
+    "221111111111111",
+    ".11.........11.",
+]
+
+# A small star for a record: four frames.
+STARS = [
+    ["...........", "...........", "...........", "...........", ".....4.....", "....4w4....", ".....4.....", "...........", "...........", "...........", "..........."],
+    ["...........", "...........", ".....4.....", ".....4.....", ".....w.....", "..44www44..", ".....w.....", ".....4.....", ".....4.....", "...........", "..........."],
+    [".....3.....", ".....4.....", ".....4.....", "...3.w.3...", "....www....", "344wwwww443", "....www....", "...3.w.3...", ".....4.....", ".....4.....", ".....3....."],
+    [".....3.....", "...........", "...........", "...3...3...", "...........", "3.........3", "...........", "...3...3...", "...........", "...........", ".....3....."],
+]
+
+# The wordmark catches the light: ten frames of only what shines.
+def wordmark_gleam(rows, n=10):
+    out = []
+    for k in range(n):
+        g = []
+        for y, r in enumerate(rows):
+            at = -8 + (len(r) + 16) * k // (n - 1) - y // 2
+            g.append("".join("." if ch not in "Oo" or not 0 <= x - at < 9 else "3344www43"[x - at] for x, ch in enumerate(r)))
+        out.append(g)
+    return out
 
 # Gothic capitals for the SCOUNDREL wordmark, in the style of src/gothic.js (11 rows, 2px stems).
 WORD = {
@@ -572,10 +694,22 @@ def main(out, prev):
     for i, rows in enumerate(hf):
         hs.paste(grid_img(rows), (9 * i, 0))
     sprites["heart"] = hs
-    sw = Image.new("RGBA", (44, 12))
-    for i, rows in enumerate(switch_frames()):
-        sw.paste(grid_img(rows), (22 * i, 0))
-    sprites["switch"] = sw
+    def strip(frames):
+        ims = [grid_img(rows) for rows in frames]
+        im = Image.new("RGBA", (ims[0].width * len(ims), ims[0].height))
+        for i, one in enumerate(ims):
+            im.paste(one, (one.width * i, 0))
+        return im
+    sprites["switch"] = strip(switch_frames())
+    sprites["heart_beat"] = strip(beat_frames())
+    sprites["flee_door"] = strip(flee_frames())
+    sprites["star"] = strip(STARS)
+    sprites["wordmark_gleam"] = strip(wordmark_gleam(wordmark()))
+    sprites["glint"] = grid_img(glint("w", "l"))
+    sprites["glint_gold"] = grid_img(glint("w", "4"))
+    rod = outline(["." * 17] + ["." + r + "." for r in ROD] + ["." * 17])
+    sprites["rods"] = grid_img(rod + ["." * 17] + rod)
+    sprites["plate_left"], sprites["plate_right"], sprites["plate_mid"] = plate()
     sprites["pointer"] = grid_img(outline(POINTER))
     sprites["wordmark"] = grid_img(wordmark())
     # 2x2 dither for the modal backdrop

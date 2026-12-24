@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   canFlash, flashesLeft, resetFlashLimiter, FLASH_LIMIT, FLASH_WINDOW_MS, LARGE_FLASH_AREA, flashArea, isLargeFlash,
   paletteColor, paletteKey, clampOpacity, MAX_SCREEN_OPACITY, FLASH_COLORS,
-  ringPixels, ringPixelsByAngle, rayPixels, ringRadii, ringFrames,
+  ringPixels, bandPixels, ringPixelsByAngle, rayPixels, ringRadii, ringFrames,
   screenFlash, hitFlash, ringFlash, findMonsterGhost, flashMonster, skipFlashes
 } from "../src/fx-flash.js";
 
@@ -343,6 +343,22 @@ test("rings grow in whole steps and fade to a darker palette colour", () => {
   const palette = new Set(Object.values(FLASH_COLORS));
   for (const f of ringFrames(2, 10, "ember", 4)) assert.ok(palette.has(f.color));
   for (const f of frames) for (const [x, y] of f.pixels) assert.ok(Number.isInteger(x) && Number.isInteger(y));
+});
+
+test("a shock ring is a solid band without gaps that thins as it opens, and still dies as a broken circle", () => {
+  for (const [r, thick] of [[9, 2], [16, 3], [32, 4]]) {
+    const px = bandPixels(r, thick), keys = new Set(px.map((p) => p.join(",")));
+    for (const [x, y] of px) assert.ok(Math.hypot(x, y) < r + 0.5 && Math.hypot(x, y) >= r + 0.5 - thick);
+    for (let a = 0; a < 360; a++) for (let d = 0; d < thick; d++) {
+      const x = Math.round(Math.cos(a * Math.PI / 180) * (r - d - 0.01)), y = Math.round(Math.sin(a * Math.PI / 180) * (r - d - 0.01));
+      if (Math.hypot(x, y) < r + 0.5 && Math.hypot(x, y) >= r + 0.5 - thick) assert.ok(keys.has(`${x},${y}`));
+    }
+  }
+  assert.deepEqual(bandPixels(7), ringPixels(7));
+  const frames = ringFrames(16, 32, "ember", 5, false, 4);
+  const wide = frames.map((f) => f.pixels.filter(([x, y]) => y === 0 && x > 0).length);
+  assert.deepEqual(wide.slice(0, 4), [4, 3, 2, 2]);
+  assert.ok(frames.at(-1).pixels.length < ringPixels(32).length);
 });
 
 test("the dying ring drops every other pixel in angle order", () => {

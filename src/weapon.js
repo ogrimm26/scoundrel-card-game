@@ -36,3 +36,38 @@ export function floatTiming(cardId, now, base = 1500) {
 
 // How long until a card's next shine: 3 to 6 seconds, different every time.
 export const nextShineIn = (random = Math.random) => 3000 + Math.floor(random() * 3000);
+
+// ---- taking a weapon up: how it flies from its card to the socket (the pictures are in tools/weapons/flight.py) ----
+export const EQUIP_FRAMES = 8;
+export const EQUIP_FRAME_MS = 24;
+// Its place along the way at each frame: it lifts off the card, hangs for a moment, and then falls faster and faster.
+const ALONG = [0, 0, 0.08, 0.24, 0.45, 0.68, 0.88, 1];
+const HOP = [6, 14, 0, 0, 0, 0, 0, 0];             // how far it has jumped up off its hook, in CSS px
+
+// Points from one place to another along an arc that rises and bows outward first. back: how many frames behind, for
+// what it leaves in the air behind it.
+export function flightPath(from, to, back = 0) {
+  const bend = { x: Math.max(from.x, to.x) + 36, y: from.y - 44 };
+  return Array.from({ length: EQUIP_FRAMES }, (_, k) => {
+    const i = Math.max(0, k - back), lo = Math.floor(i), f = i - lo;
+    const mix = (list) => list[lo] + ((list[lo + 1] ?? list[lo]) - list[lo]) * f;
+    const t = mix(ALONG), u = 1 - t;
+    const at = (axis) => u * u * from[axis] + 2 * u * t * bend[axis] + t * t * to[axis];
+    return { x: at("x"), y: at("y") - mix(HOP) };
+  });
+}
+
+// ---- wear: only for show ----
+// How worn the icon looks: a nick at the first kill, more at the third and the fifth.
+export const wearLevel = (kills) => kills <= 0 ? 0 : Math.min(3, Math.ceil(kills / 2));
+// The rows of the icon sheet (tools/weapons/export.py).
+export const ICON_ROWS = { whole: 0, away: 1, worn: [0, 2, 3, 4], spent: 5, count: 6 };
+
+// The tally on the socket: four strokes and a fifth across them, twice at most. In art pixels from the first stroke.
+export const TALLY_MAX = 10;
+export function tallyMarks(kills) {
+  return Array.from({ length: Math.max(0, Math.min(kills, TALLY_MAX)) }, (_, i) => {
+    const group = Math.floor(i / 5), stroke = i % 5;
+    return { x: group * 14 + (stroke < 4 ? stroke * 3 : -1), across: stroke === 4 };
+  });
+}

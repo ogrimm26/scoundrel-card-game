@@ -2,8 +2,10 @@ import { potionArt, idleDelay } from "./potion.js";
 import "./potion.css";
 
 const SHEETS = {};
+export const POTION_POPS = {};     // four frames for each: two of it boiling over, two of it gone flat (fx.js)
 for (let rank = 2; rank <= 10; rank++) {
   SHEETS[rank] = new URL(`./assets/potion/potion_${String(rank).padStart(2, "0")}_idle.png`, import.meta.url).href;
+  POTION_POPS[rank] = new URL(`./assets/potion/potion_${String(rank).padStart(2, "0")}_pop.png`, import.meta.url).href;
 }
 
 const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());

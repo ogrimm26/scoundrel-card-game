@@ -1,4 +1,5 @@
-import { fightShots, blowKind, attackFrames, SHEET_FRAMES } from "./fight.js";
+import { canFlash } from "./fx-flash.js";
+import { fightShots, blowKind, attackFrames, SHEET_FRAMES, BLOW_SHEETS } from "./fight.js";
 import { gruntSheets } from "./grunt-view.js";
 import { tierSheets } from "./skeleton-view.js";
 import "./fight.css";
@@ -7,7 +8,7 @@ import "./fight.css";
 // copy ignores the pointer, and any tap or key press ends it.
 const blowSheet = (kind) => new URL(`./assets/fx/blow_${kind}.png`, import.meta.url).href;
 const BLOWS = Object.fromEntries(["dagger", "sword", "soldier", "spear", "greatsword"].map((kind) => [kind, blowSheet(kind)]));
-const BLOW_FRAMES = { greatsword: 12 };   // the others have two
+const FLARE = new URL("./assets/fx/flare.png", import.meta.url).href;   // drawn by fight.css
 const TIERS = { dagger: "grunt", sword: "grunt", soldier: "soldier", spear: "commander", greatsword: "tyrant" };
 const FADE_MS = 260;
 
@@ -20,7 +21,7 @@ const warm = [];                          // kept, so the browser keeps the unpa
 export function warmFights() {
   if (warm.length || typeof Image === "undefined") return;
   const sheets = [2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap((rank) => Object.values(rank <= 5 ? gruntSheets(rank) : tierSheets(rank)));
-  [...Object.values(BLOWS), ...sheets].forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); warm.push(im); });
+  [...Object.values(BLOWS), FLARE, ...sheets].forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); warm.push(im); });
 }
 
 export function playFight(cardEl, rank, clips, quick = false) {
@@ -44,11 +45,18 @@ export function playFight(cardEl, rank, clips, quick = false) {
     const el = document.createElement("span");
     el.className = `blow ${side}`;
     el.style.backgroundImage = `url("${BLOWS[kind]}")`;
-    el.style.backgroundSize = `calc(96px * var(--a) * ${BLOW_FRAMES[kind] ?? 2}) 200%`;
+    el.style.setProperty("--w", BLOW_SHEETS[kind].w);
+    el.style.setProperty("--n", BLOW_SHEETS[kind].frames);
     el.hidden = true;
     sprite.insertAdjacentElement(side === "behind" ? "beforebegin" : "afterend", el);
     return el;
   });
+  // An elite's alcove goes black for a moment as your strike lands, and light rushes in at it (fight.css).
+  const flare = rank >= 10 ? document.createElement("span") : null;
+  if (flare) {
+    flare.className = "flare";
+    ghost.prepend(flare);
+  }
   document.body.appendChild(ghost);
 
   const shots = fightShots(rank, clips, quick);
@@ -63,9 +71,9 @@ export function playFight(cardEl, rank, clips, quick = false) {
     sprite.style.backgroundImage = `url("${sheets[clip]}")`;
     sprite.style.backgroundSize = `calc(48px * var(--a) * ${count(clip)}) 100%`;
     sprite.style.backgroundPositionX = `calc(-48px * var(--a) * ${i})`;
-    blows.forEach((el) => { el.hidden = fx === null; if (fx !== null) el.style.backgroundPositionX = `calc(-96px * var(--a) * ${fx})`; });
+    blows.forEach((el) => { el.hidden = fx === null; if (fx !== null) el.style.setProperty("--i", fx); });
     if (moment === "hit") kick("fight-hit");
-    if (moment === "struck") kick("fight-struck");
+    if (moment === "struck") { if (flare) flare.hidden = !canFlash(); kick("fight-struck"); }   // it fills the card, so it counts as a big flash
     // The skull lands: frame 8 of the full death, frame 5 of the short one.
     if ((clip === "death" && i === 8) || (clip === "death_short" && i === 5)) kick("fight-thud");
   };

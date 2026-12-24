@@ -10,18 +10,53 @@
 /* Torchlight: three light frames in an uneven loop, so the walls breathe rather than blink. */
 @keyframes scene-light{0%,100%{background-position-y:0}17%{background-position-y:50%}26%{background-position-y:0}44%{background-position-y:100%}52%{background-position-y:0}69%{background-position-y:50%}81%{background-position-y:0}90%{background-position-y:100%}}
 
-/* The descent: a dark veil wipes down over the scene in pixel steps and away again. */
-.scene-veil{position:absolute;inset:0;background:#0a0610;transform:translateY(-100%)}
-#scene.descending .scene-veil{animation:scene-veil .4s steps(6) both}
-@keyframes scene-veil{0%{transform:translateY(-100%)}40%,55%{transform:translateY(0)}100%{transform:translateY(100%)}}
+/* The way down (scene-view.js: descend). The old room, one screen of winding stair and the new room hang under each other
+   and are pulled up past the window: slowly, faster, a rush, then the last of the drop, a step too far, and rest. Every
+   frame is held for 40ms and stands on whole art pixels: --sh is 270 or 480, so a thirtieth of it is 9 or 16. */
+.scene-drop{position:absolute;inset:0}
+.scene-shaft{position:absolute;left:0;top:100%;width:100%;height:100%;background:var(--shaft) 0 0/100% 100% no-repeat;image-rendering:pixelated;display:none}
+.landing .scene-shaft{top:-100%}
+:is(.falling,.landing) .scene-shaft{display:block}
+:is(.falling,.landing) .scene-flames{visibility:hidden}
+:is(.falling,.landing) .scene-back{animation:none}
+#scene{--row:calc(1px*var(--sh)*var(--s)/30);--px:calc(1px*var(--s))}
+.falling .scene-drop{animation:scene-fall .24s step-end both}
+.landing .scene-drop{animation:scene-land .36s step-end both}
+@keyframes scene-fall{0%{transform:translateY(calc(var(--px)*2))}16.67%{transform:translateY(calc(var(--px)*-7))}33.33%{transform:translateY(calc(var(--row)*-2))}50%{transform:translateY(calc(var(--row)*-6))}66.67%{transform:translateY(calc(var(--row)*-13))}83.33%,100%{transform:translateY(calc(var(--row)*-23))}}
+@keyframes scene-land{0%{transform:translateY(calc(var(--row)*25))}11.11%{transform:translateY(calc(var(--row)*15))}22.22%{transform:translateY(calc(var(--row)*8))}33.33%{transform:translateY(calc(var(--row)*3))}44.44%{transform:translateY(calc(var(--row)*1))}55.56%{transform:translateY(calc(var(--px)*-5))}77.78%{transform:translateY(calc(var(--px)*2))}88.89%,100%{transform:none}}
 
-/* Arrival title for a new scene, in the game's own frame. It never takes input, and any tap clears it. */
-#scene-title{position:fixed;left:50%;top:72px;z-index:60;pointer-events:none;text-align:center;white-space:nowrap;visibility:hidden;transform:translate(-50%,8px);
-  padding:4px 12px 8px;color:#f6eedb;border:solid transparent;border-width:10px;border-image:url("./assets/ui/panel.png") 5 fill/10px stretch;image-rendering:pixelated}
-#scene-title.show{visibility:visible;transform:translate(-50%,0);transition:transform .16s steps(4,end)}
-#scene-title small{display:block;font:18.67px/1 "Jersey 10",sans-serif;color:#b9a9cc}
-#scene-title b{display:block;font:31.5px/1 "Jacquard 12",serif}
-/* Short screens have no open scene to show it over, so it takes the top bar's place for a moment. */
-@media(max-height:800px){#scene-title{top:4px}}
+/* The name of the new room, on a plate of the cards' own gold (tools/ui/ui_kit.py: plate). It starts shut, two jewelled ends
+   back to back, and the filigree unrolls between them; the name lands on it and catches the light. It never takes input, any
+   tap clears it, and it rolls up again by itself. */
+#scene-title{position:fixed;left:50%;top:68px;z-index:60;pointer-events:none;box-sizing:border-box;height:76px;padding:9px 36px 0;text-align:center;white-space:nowrap;visibility:hidden;transform:translateX(-50%);color:#f6eedb;image-rendering:pixelated}
+#scene-title.show{visibility:visible}
+#scene-title .plate{position:absolute;inset:0;container-type:inline-size}
+#scene-title .plate i{position:absolute;top:0;height:100%;background-repeat:no-repeat;background-size:auto 100%;image-rendering:pixelated}
+#scene-title .plate i:nth-child(1){left:0;right:0;background-image:url("./assets/ui/plate_mid.png");background-repeat:repeat-x;background-position:50% 0;clip-path:inset(0 20px)}
+#scene-title .plate i:nth-child(2){left:0;width:44px;background-image:url("./assets/ui/plate_left.png")}
+#scene-title .plate i:nth-child(3){right:0;width:44px;background-image:url("./assets/ui/plate_right.png")}
+#scene-title small{position:relative;display:block;font:18.67px/1 "Jersey 10",sans-serif;color:#b9a9cc}
+#scene-title b{position:relative;display:block;font:31.5px/1 "Jacquard 12",serif}
+#scene-title b:after{content:attr(data-name);position:absolute;inset:0;color:#f6e3a4;clip-path:inset(0 100% 0 0)}
+#scene-title.show .plate i:nth-child(1){animation:plate-mid 1.2s step-end both}
+#scene-title.show .plate i:nth-child(2){--way:1;animation:plate-end 1.2s step-end both}
+#scene-title.show .plate i:nth-child(3){--way:-1;animation:plate-end 1.2s step-end both}
+#scene-title.show small{animation:plate-small 1.2s step-end both}
+#scene-title.show b{animation:plate-name 1.2s step-end both}
+#scene-title.show b:after{animation:plate-glint 1.2s step-end both}
+/* 1200ms, 40ms to a frame of 3.33%. An end has 50cqw - 44px to go from the middle. */
+@keyframes plate-mid{0%{clip-path:inset(0 50%)}3.33%{clip-path:inset(0 calc(25cqw - 2px))}6.67%{clip-path:inset(0 20px)}93.33%{clip-path:inset(0 calc(25cqw - 2px))}96.67%,100%{clip-path:inset(0 50%)}}
+@keyframes plate-end{0%{transform:translateX(calc(var(--way)*(50cqw - 44px)))}3.33%{transform:translateX(calc(var(--way)*(25cqw - 22px)))}6.67%{transform:translateX(calc(var(--way)*-8px))}10%{transform:translateX(calc(var(--way)*4px))}13.33%{transform:none}93.33%{transform:translateX(calc(var(--way)*(25cqw - 22px)))}96.67%,100%{transform:translateX(calc(var(--way)*(50cqw - 44px)))}}
+@keyframes plate-small{0%{visibility:hidden}10%{visibility:visible}93.33%,100%{visibility:hidden}}
+@keyframes plate-name{0%{visibility:hidden}13.33%{visibility:visible;transform:translateY(-6px);color:#fffaf0}16.67%{visibility:visible;transform:translateY(2px);color:#fffaf0}20%{visibility:visible;transform:none;color:#f6eedb}93.33%,100%{visibility:hidden}}
+/* a slanted band of gold, two steps wide, crosses the letters */
+@keyframes plate-glint{0%{clip-path:inset(0 100% 0 0)}
+  26.67%{clip-path:polygon(4% 0,18% 0,10% 100%,-4% 100%)}30%{clip-path:polygon(20% 0,34% 0,26% 100%,12% 100%)}33.33%{clip-path:polygon(36% 0,50% 0,42% 100%,28% 100%)}
+  36.67%{clip-path:polygon(52% 0,66% 0,58% 100%,44% 100%)}40%{clip-path:polygon(68% 0,82% 0,74% 100%,60% 100%)}43.33%{clip-path:polygon(84% 0,98% 0,90% 100%,76% 100%)}46.67%,100%{clip-path:inset(0 100% 0 0)}}
+body:has(.overlay) #scene-title{display:none}
+/* Short screens have no open scene to show it over: upright it takes the top bar's place for a moment, and on a phone held
+   sideways, where the cards reach the top, the empty half of the dock. It never lies on a card's rank. */
+@media(max-height:800px) and (orientation:portrait){#scene-title{top:-4px}}
+@media(max-height:520px) and (orientation:landscape){#scene-title{top:auto;bottom:calc(16px + env(safe-area-inset-bottom));left:auto;right:max(8px,calc(50% - 376px));padding-left:26px;padding-right:26px;transform:none}}
 
-@media(prefers-reduced-motion:reduce){.scene-back,.scene-flame{animation:none}#scene.descending .scene-veil{animation:none}}
+@media(prefers-reduced-motion:reduce){.scene-back,.scene-flame{animation:none}#scene-title.show :is(i,small,b,b:after),#scene-title.show b:after{animation:none!important}}

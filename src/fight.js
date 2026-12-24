@@ -10,16 +10,19 @@ export const SHEET_FRAMES = { death: 16, death_short: 8 };
 export const attackFrames = (rank) => ATTACKS[blowKind(rank)].frames;
 
 // The skeletons' weapons, by what their blow looks like (src/assets/fx/blow_*.png).
+// Their sheets: a picture this wide round the 48 px figure, in two rows (behind it and before it), this many frames.
+// Frame 0 of the small ones is the tell, light on the raised blade; the rest are the blow, its follow-through and what is left.
+export const BLOW_SHEETS = { dagger: { w: 96, frames: 4 }, sword: { w: 96, frames: 4 }, soldier: { w: 96, frames: 4 }, spear: { w: 96, frames: 4 }, greatsword: { w: 160, frames: 13 } };
 export const blowKind = (rank) => rank <= 3 ? "dagger" : rank <= 5 ? "sword" : rank <= 9 ? "soldier" : rank <= 13 ? "spear" : "greatsword";
 
 // Each shot is [frame, ms] or [frame, ms, effect]: the effect's own frame. home is only seen when you fall.
 const ATTACKS = {
-  dagger: { wind: [[1, 30], [2, 90]], hit: [[3, 60, 0]], hold: [[4, 50, 1], [4, 30]], home: [[4, 120], [5, 80], [6, 80], [7, 80]], struck: 8, frames: 9 },
-  sword: { wind: [[1, 30], [2, 100]], hit: [[3, 70, 0]], hold: [[4, 50, 1], [4, 30]], home: [[4, 120], [5, 80], [6, 80], [7, 80]], struck: 8, frames: 9 },
-  soldier: { wind: [[1, 40], [2, 110]], hit: [[3, 90, 0]], hold: [[4, 50, 1], [4, 30]], home: [[4, 140], [5, 80], [6, 80], [7, 80]], struck: 8, frames: 9 },
-  spear: { wind: [[1, 40], [2, 100], [3, 30]], hit: [[4, 80, 0]], hold: [[5, 50, 1], [5, 40]], home: [[5, 120], [6, 80], [7, 60], [8, 60], [9, 20]], struck: 10, frames: 11 },
+  dagger: { wind: [[1, 30], [2, 60], [2, 30, 0]], hit: [[3, 60, 1]], hold: [[4, 40, 2], [4, 40, 3]], home: [[4, 120], [5, 80], [6, 80], [7, 80]], struck: 8, frames: 9 },
+  sword: { wind: [[1, 30], [2, 70], [2, 30, 0]], hit: [[3, 70, 1]], hold: [[4, 40, 2], [4, 40, 3]], home: [[4, 120], [5, 80], [6, 80], [7, 80]], struck: 8, frames: 9 },
+  soldier: { wind: [[1, 40], [2, 70], [2, 40, 0]], hit: [[3, 90, 1]], hold: [[4, 40, 2], [4, 40, 3]], home: [[4, 140], [5, 80], [6, 80], [7, 80]], struck: 8, frames: 9 },
+  spear: { wind: [[1, 40], [2, 100], [3, 30, 0]], hit: [[4, 80, 1]], hold: [[5, 50, 2], [5, 40, 3]], home: [[5, 120], [6, 80], [7, 60], [8, 60], [9, 20]], struck: 10, frames: 11 },
   // The tyrant's blade reaches past its sheet on every frame, so his effect sheet runs along with it.
-  greatsword: { wind: [[0, 30, 0], [1, 40, 1], [11, 40, 11], [2, 90, 2], [3, 40, 3]], hit: [[4, 100, 4], [5, 60, 5]], hold: [[6, 60, 6]], home: [[6, 120, 6], [7, 70, 7], [8, 60, 8], [9, 60, 9]], struck: 10, frames: 12 }
+  greatsword: { wind: [[0, 30, 0], [1, 40, 1], [11, 40, 11], [2, 90, 2], [3, 40, 3]], hit: [[4, 50, 4], [4, 50, 12], [5, 60, 5]], hold: [[6, 60, 6]], home: [[6, 120, 6], [7, 70, 7], [8, 60, 8], [9, 60, 9]], struck: 10, frames: 12 }
 };
 const STRUCK_MS = 70, BOSS_STRUCK_MS = 90;
 // Deaths. After a blow the skeleton falls from its full stretch (from); unhurt, it is startled first (still).
@@ -31,8 +34,8 @@ const DEATHS = {
 // and only what must be read is kept: the raised blade, the blow, the white frame, the fall and the pile.
 export const QUICK_MS = 320;
 const QUICK = {
-  attack: { dagger: [[2, 60], [3, 60, 0], [4, 30, 1]], sword: [[2, 60], [3, 60, 0], [4, 30, 1]], soldier: [[2, 60], [3, 70, 0], [4, 30, 1]],
-    spear: [[2, 70], [4, 70, 0], [5, 30, 1]], greatsword: [[2, 70, 2], [3, 30, 3], [4, 80, 4]] },
+  attack: { dagger: [[2, 60], [3, 60, 1], [4, 30, 2]], sword: [[2, 60], [3, 60, 1], [4, 30, 2]], soldier: [[2, 60], [3, 70, 1], [4, 30, 2]],
+    spear: [[2, 70], [4, 70, 1], [5, 30, 2]], greatsword: [[2, 70, 2], [3, 30, 3], [4, 80, 4]] },
   fall: [[5, 40], [15, 50]], alone: [[1, 40], [5, 50], [8, 40], [15, 60]]
 };
 

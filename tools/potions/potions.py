@@ -5,10 +5,14 @@ One flask family. The liquid rises two rows per rank, and each tier ADDS details
   5-7  tonic   : + twine round the neck and a parchment tag
   8-9  elixir  : + a wax seal on the stopper and a red heart charm on the left of the twine
   10   panacea : + a heart stopper, glowing liquid and charm, sparkles round the flask
-Every pixel is drawn from the grunt card's palette. 48x48 frames, 8-frame idle at 200 ms (two grunt idles):
-bubbles rise at one row per frame, the liquid's light swells once per loop, sparkles twinkle at 10.
+Every pixel is drawn from the grunt card's palette. 48x48 frames, a 32-frame idle at 100 ms (four grunt idles): the
+liquid slops from side to side twice a loop and what hangs from the twine swings after it; bubbles rise a row a frame
+and burst through the surface; the light swells, and once a loop it winks on the glass and one bubble gets out past the
+stopper; sparkles twinkle at 10.
 No ground shadow is baked in: the game draws the shared card_shadow.png under the sprite.
-Run: python3 -I potions.py OUT_DIR
+Beside each idle stands a short sheet of what happens when it is taken (POPS): two frames of it boiling up with its
+stopper gone, and two of it gone flat, for a potion that does nothing. What bursts out of it is in heal.py.
+Run: python3 -I tools/potions/potions.py src/assets/potion
 """
 import sys, os, math
 from PIL import Image
@@ -35,8 +39,10 @@ P = {
     "E": (242, 144, 127), # ember light
 }
 W = H = 48
-FRAMES = 8
-FRAME_MS = 200
+FRAMES = 32
+FRAME_MS = 100
+SLOP = FRAMES // 2               # frames of one slop of the liquid, there and back
+POPS = 4
 LIQUID = set("EDdbe")
 
 def tier(rank):
@@ -93,7 +99,15 @@ def sphere_light(x, y):
     dx, dy = (x - CX) / BODY_R, (y - BODY_CY) / BODY_R
     return -(dx * 0.62 + dy * 0.78)
 
-SWELL = {2: 0.07, 3: 0.14, 4: 0.14, 5: 0.07}
+SWELL = {5: 0.07, 6: 0.11, 7: 0.14, 8: 0.14, 9: 0.14, 10: 0.11, 11: 0.07}
+
+def slop(x, y, frame):
+    """How many rows the surface stands lower at column x: it tilts one way and then the other, never by more than a row
+    at the glass. frame is None for a still, level one."""
+    if frame is None:
+        return 0
+    half = 3.0 if y <= 23 else max(4.0, math.sqrt(max(1, BODY_R ** 2 - (y - BODY_CY) ** 2)))
+    return round(1.15 * math.sin(2 * math.pi * frame / SLOP) * (x - CX) / half)
 
 def liquid_colour(x, y, glow, k, top):
     d = math.hypot(x - LIGHT[0], y - LIGHT[1]) / BODY_R
@@ -111,14 +125,16 @@ SPECULAR = ((18, 24, "O"), (17, 25, "w"), (18, 25, "O"), (16, 26, "w"), (17, 26,
 BOUNCE = ((33, 37), (32, 38), (32, 39))
 
 def draw_flask(cv, rank, frame):
-    top = level_row(rank)
+    level = level_row(rank)
     glow = rank >= 10
     k = SWELL.get(frame, 0.0) if rank >= 5 else 0.0   # 2-4 have no bright core to swell
+    tops = {x: level + slop(x, level, frame) for x in range(W)}
     body, neck = body_mask(), neck_mask()
     flask = body | neck
     def near_edge(x, y):
         return any((x + dx, y + dy) not in flask for dx in range(-2, 3) for dy in range(-2, 3))
     def fill(x, y):
+        top = tops[x]
         if y > top:
             return liquid_colour(x, y, glow, 0.0 if near_edge(x, y) else k, top)
         if y == top:
@@ -131,6 +147,7 @@ def draw_flask(cv, rank, frame):
         side = any((x + dx, y + dy) not in flask for dx, dy in ((1, 0), (-1, 0), (0, -1)))
         if not side:
             continue
+        top = tops[x]
         if y < top and (x, y) in body:
             l = sphere_light(x, y)
             cv.set(x, y, "l" if l > 0.62 else "i" if l > 0 else "c")
@@ -138,15 +155,15 @@ def draw_flask(cv, rank, frame):
             cv.set(x, y, "d")
         elif y > top and glow and sphere_light(x, y) > 0.6:
             cv.set(x, y, "E")      # rank 10: the glow shows as a lit rim on the upper left
-    gx = 20 if frame < 4 else 21
-    if cv.get(gx, top) == "E" and not glow:
-        cv.set(gx, top, "w")
+    gx = 19 + ((frame or 0) % SLOP) * 5 // SLOP          # the glint on the surface runs after the slop
+    if cv.get(gx, tops[gx]) == "E" and not glow:
+        cv.set(gx, tops[gx], "w")
     spec = set()
     for (x, y, c) in SPECULAR:
         if (x, y) in flask:
             cv.set(x, y, c); spec.add((x, y))
     if glow:      # rank 10: an inner-light crescent tucked under the highlight; it lengthens on the swell
-        arc = [(18, 27), (19, 28), (19, 29), (20, 29)] + ([(21, 30)] if frame in (3, 4) else [])
+        arc = [(18, 27), (19, 28), (19, 29), (20, 29)] + ([(21, 30)] if 6 <= (frame or 0) <= 10 else [])
         for (x, y) in arc:
             cv.set(x, y, "E")
     else:
@@ -155,35 +172,74 @@ def draw_flask(cv, rank, frame):
                 cv.set(x, y, "d")
     # no lone lit-glass pixels where the curved boundary steps
     for (x, y) in body:
-        if y < top and cv.get(x, y) == "c" and not any(cv.get(x + dx, y + dy) == "c" for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+        if y < tops[x] and cv.get(x, y) == "c" and not any(cv.get(x + dx, y + dy) == "c" for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
             cv.set(x, y, "f")
-    return top
+    return tops
 
-# Bubbles: (column, phase). Each rises one row per frame from at most six rows below the surface
-# of its own column, pops on the top liquid pixel of that column, then waits.
+def draw_wink(cv, frame, start):
+    """Light winks on the shoulder of the glass: a cross that opens, shines, and closes."""
+    arm = {0: 1, 1: 2, 2: 3, 3: 3, 4: 2, 5: 1}.get(frame - start)
+    if arm is None:
+        return
+    for d in range(-arm, arm + 1):
+        for x, y in ((17 + d, 26), (17, 26 + d)):
+            cv.set(x, y, "w" if abs(d) < arm or arm < 3 else "S")
+
+# Bubbles: (column, frame it starts, size). Each rises a row a frame from at most eight rows below the surface of its own
+# column, domes the surface, bursts, and throws one droplet up. A big one is two pixels wide.
 BUBBLES = {
-    "draught": [(26, 0), (24, 4)],
-    "tonic":   [(26, 0), (24, 4)],
-    "elixir":  [(27, 0), (24, 3), (30, 6)],
-    "panacea": [(22, 0), (25, 3), (23, 6)],
+    "draught": [(26, 0, 1), (24, 7, 1), (22, 14, 1), (25, 21, 1), (27, 27, 1)],
+    "tonic":   [(26, 0, 1), (21, 5, 1), (24, 10, 2), (28, 17, 1), (23, 23, 1), (26, 28, 1)],
+    "elixir":  [(27, 0, 1), (22, 4, 1), (30, 8, 1), (24, 13, 2), (28, 19, 1), (21, 24, 2), (26, 29, 1)],
+    "panacea": [(22, 0, 1), (25, 4, 1), (23, 9, 1), (24, 14, 1), (22, 19, 1), (25, 24, 1), (24, 28, 1)],
 }
+DEEP = 8
 
-def draw_bubbles(cv, rank, frame, top):
-    for (bx, ph) in BUBBLES[tier(rank)]:
-        rows = [y for y in range(top, 45) if cv.get(bx, y) in LIQUID]
+def draw_bubbles(cv, rank, frame, tops):
+    for (bx, start, size) in BUBBLES[tier(rank)]:
+        surf = tops[bx]
+        rows = [y for y in range(surf, 45) if cv.get(bx, y) in LIQUID]
         if len(rows) < 3:
             continue
-        surf, deep = rows[0], rows[-1] - 1
-        start = min(surf + 6, deep)
-        span = start - surf
-        k = (frame + ph) % FRAMES
+        deep = min(surf + DEEP, rows[-1] - 1)
+        k = (frame - start) % FRAMES
+        span = deep - surf
+        wide = range(bx, bx + size)
         if k < span:
-            y = start - k
-            cv.set(bx, y, "E")
-            if y - 1 > surf:
-                cv.set(bx, y - 1, "O")
-        elif k == span and surf == top:
+            y = deep - k
+            for x in wide:
+                if cv.get(x, y) in LIQUID:
+                    cv.set(x, y, "E")
+                if y - 1 > surf and cv.get(x, y - 1) in LIQUID:
+                    cv.set(x, y - 1, "O" if x == bx else "E")
+        elif surf > 24:                                  # not in the neck: no room there
+            if k == span:                                # it lifts the surface
+                for x in wide:
+                    cv.set(x, surf - 1, "E"); cv.set(x, surf, "w")
+            elif k == span + 1:                          # and bursts
+                cv.set(bx - 1, surf - 1, "E"); cv.set(bx + size, surf - 1, "E")
+                cv.set(bx, surf - 2, "w")
+            elif k == span + 2 and surf > 27:
+                cv.set(bx, surf - 3, "D" if size == 1 else "E")
+        elif k == span:
             cv.set(bx, surf, "w")
+
+def draw_escape(cv, frame, start):
+    """Once a loop a bubble squeezes out past the stopper, wobbles up and is gone."""
+    k = frame - start
+    if not 0 <= k < 9:
+        return
+    if k < 8:
+        x, y = 30 + (0, 0, 1, 1, 1, 0, 0, 1)[k], 11 - k
+        if k == 0:
+            cv.set(29, 12, "l"); return
+        ring = ((x, y - 1), (x - 1, y), (x + 1, y), (x, y + 1))
+        for (px, py) in ring:
+            cv.set(px, py, "l")
+        cv.set(x, y - 1, "w")
+    else:
+        for (px, py) in ((29, 1), (33, 1), (29, 5), (33, 5)):
+            cv.set(px, py, "i")
 
 # ------------------------------------------------------------------ stopper, lip, twine, tag
 def draw_stopper(cv):
@@ -207,30 +263,36 @@ def draw_lip(cv):
     cv.shape(m, f)
     cv.set(20, 13, "w")
 
-def draw_twine(cv):
+def swing(frame, late=2):
+    """Where the tag and the charm hang: they follow the slop a little late, a row up or down."""
+    return 0 if frame is None else round(0.8 * math.sin(2 * math.pi * (frame - late) / SLOP))
+
+def draw_twine(cv, frame=None):
     # two twisted turns round the neck; a cord runs right to a parchment tag
     for y in (18, 20):
         for x in range(20, 28):
             twist = x == (22 if y == 18 else 24)
             cv.set(x, y, "r" if (twist or x >= 26) else "o")
         cv.set(19, y, "a"); cv.set(28, y, "a")
-    for (x, y) in ((29, 20), (30, 20), (31, 21), (32, 21)):
+    s = swing(frame)
+    for (x, y) in ((29, 20), (30, 20), (31, 21 if s < 1 else 22), (32, 21 + s)):
         cv.set(x, y, "r")
-    tag = {(x, y) for x in range(34, 39) for y in range(21, 25)}
+    tag = {(x, y + s) for x in range(34, 39) for y in range(21, 25)}
     def f(x, y):
-        if x == 38 or y == 24:
+        if x == 38 or y == 24 + s:
             return "r"
-        return "O" if y == 21 else "o"
+        return "O" if y == 21 + s else "o"
     cv.shape(tag, f)
 
 CHARM = [".Od.dd.", "Odddddb", "dddddbb", ".dddbb.", "..dbb..", "...b..."]   # the HUD heart's ramp
 GLOW = {"O": "E", "d": "D", "b": "d"}
 
-def draw_charm(cv, glow):
-    # a red heart charm hung from the twine on the left
-    for (x, y) in ((18, 20), (17, 20), (16, 21), (15, 21), (14, 21)):
+def draw_charm(cv, glow, frame=None):
+    # a red heart charm hung from the twine on the left; it swings against the tag
+    s = -swing(frame, 3)
+    for (x, y) in ((18, 20), (17, 20), (16, 21), (15, 21 if s < 1 else 22), (14, 21 + s)):
         cv.set(x, y, "r")
-    x0, y0 = 7, 21
+    x0, y0 = 7, 21 + s
     m = {(x0 + i, y0 + j) for j, r in enumerate(CHARM) for i, ch in enumerate(r) if ch != "."}
     def f(x, y):
         ch = CHARM[y - y0][x - x0]
@@ -267,11 +329,11 @@ def draw_heart_stopper(cv):
 SPARKS = [((14, 11), 1), ((35, 14), 3), ((7, 31), 5), ((39, 38), 7)]
 
 def draw_sparks(cv, frame):
-    """Life of a spark: cross, star, cross, then rest. Frame 0 shows one full star."""
+    """Life of a spark: cross, star, cross, two frames each, then rest. Twice a loop."""
     taken = {(x, y) for y in range(H) for x in range(W) if cv.get(x, y) != "."}
     pts = []
     for ((x, y), off) in SPARKS:
-        t = (frame + off) % FRAMES
+        t = ((frame // 2) + off) % 8
         if t in (0, 2):
             pts += [(x, y, "O")] + [(x + dx, y + dy, "E") for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
         elif t == 1:
@@ -282,21 +344,77 @@ def draw_sparks(cv, frame):
         assert not near, f"spark pixel {(x, y)} touches the sprite"
         cv.set(x, y, c)
 
+WINK_AT, ESCAPE_AT = 13, 20
+
 def render(rank, frame):
+    """One frame of the idle. frame None: nothing moves in it."""
     cv = Canvas()
     t = tier(rank)
-    top = draw_flask(cv, rank, frame)
-    draw_bubbles(cv, rank, frame, top)
+    tops = draw_flask(cv, rank, frame)
+    if frame is not None:
+        draw_bubbles(cv, rank, frame, tops)
     draw_stopper(cv)
     draw_lip(cv)
     if t != "draught":
-        draw_twine(cv)
+        draw_twine(cv, frame)
     if t in ("elixir", "panacea"):
-        draw_charm(cv, glow=t == "panacea")
+        draw_charm(cv, glow=t == "panacea", frame=frame)
         draw_wax(cv)
     if t == "panacea":
         draw_heart_stopper(cv)
+    if frame is not None:
+        draw_wink(cv, frame, WINK_AT)
+        draw_escape(cv, frame, ESCAPE_AT)
+    if t == "panacea" and frame is not None:
         draw_sparks(cv, frame)
+    return cv
+
+HOT = {"e": "d", "b": "D", "d": "E", "D": "w", "E": "w", "f": "l", "c": "S", "i": "S", "l": "w", "s": "w", "S": "w", "r": "O", "o": "w", "O": "w"}
+FLAT = {"e": "g", "b": "f", "d": "c", "D": "i", "E": "l", "w": "S", "O": "l", "o": "i", "r": "c", "l": "i", "S": "s", "s": "i"}
+
+def without_stopper(cv):
+    """Everything above the lip goes: heal.py's stopper flies on its own. The mouth of the flask is dark."""
+    for y in range(12):
+        for x in range(W):
+            cv.set(x, y, ".")
+    for x in range(20, 28):
+        cv.set(x, 12, "a")
+
+def pop(rank, k):
+    """0, 1: the stopper is off and the liquid boils up and out. 2, 3: nothing in it: flat, grey, and sagging."""
+    cv = render(rank, None)
+    if k >= 2:
+        for y in range(H):
+            for x in range(W):
+                cv.set(x, y, FLAT.get(cv.get(x, y), cv.get(x, y)))
+        if k == 3:                                       # the stopper has slumped to one side
+            cap = [(x, y, cv.get(x, y)) for y in range(12) for x in range(W) if cv.get(x, y) != "."]
+            for x, y, _ in cap:
+                cv.set(x, y, ".")
+            for x, y, c in cap:
+                cv.set(x + 1 + (y < 8), y + 1, c) if y + 1 < 13 else None
+        return cv
+    without_stopper(cv)
+    # it rises to the mouth, white where it boils
+    neck = {(x, y) for x in range(NECK[0], NECK[1] + 1) for y in range(NECK[2], NECK[3] + 1)}
+    for (x, y) in neck:
+        cv.set(x, y, "w" if (x + y + k) % 3 == 0 or k else "E")
+    body = body_mask()
+    for (x, y) in body:
+        if cv.get(x, y) in "fcil" and y >= 34 - 6 * k - (2 if abs(x - CX) < 5 else 0):
+            cv.set(x, y, "E" if (x * 3 + y * 5) % 7 else "w")
+    foam = {0: ["..EE....", ".EwwE.E.", ".DwwwE.."],
+            1: ["...E....", "..Ew..E.", ".EwwE...", "..wwE...", ".EwwwE..", ".EwwwE..", "EwwwwwE.", "DwwwwwwE"]}[k]
+    for j, row in enumerate(foam):
+        for i, ch in enumerate(row):
+            if ch != ".":
+                cv.set(20 + i, 13 - len(foam) + j, ch)
+    if k == 1:                                           # and all of it is hot, the frame before it bursts
+        for y in range(13, H):
+            for x in range(W):
+                c = cv.get(x, y)
+                if (x, y) not in neck and c != "w":
+                    cv.set(x, y, HOT.get(c, c))
     return cv
 
 def check_palette(im):
@@ -305,15 +423,26 @@ def check_palette(im):
         if px[3] and (px[3] != 255 or px[:3] not in allowed):
             raise SystemExit(f"off-palette pixel {px}")
 
+COLOURS = [v for v in P.values() if v]
+
+def save(ims, path):
+    """The frames side by side, as an indexed PNG with one clear colour."""
+    w, h = ims[0].size
+    sheet = Image.new("P", (w * len(ims), h), 0)
+    sheet.putpalette([0, 0, 0] + [c for rgb in COLOURS for c in rgb])
+    index = {rgb: i + 1 for i, rgb in enumerate(COLOURS)}
+    for f, im in enumerate(ims):
+        check_palette(im)
+        cell = Image.new("P", (w, h), 0)
+        cell.putdata([index[p[:3]] if p[3] else 0 for p in im.get_flattened_data()])
+        sheet.paste(cell, (w * f, 0))
+    sheet.save(path, optimize=True, transparency=0)
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     for rank in range(2, 11):
-        sheet = Image.new("RGBA", (W * FRAMES, H), (0, 0, 0, 0))
-        for f in range(FRAMES):
-            im = render(rank, f).image()
-            check_palette(im)
-            sheet.alpha_composite(im, (W * f, 0))
-        sheet.save(os.path.join(out, f"potion_{rank:02d}_idle.png"))
+        save([render(rank, f).image() for f in range(FRAMES)], os.path.join(out, f"potion_{rank:02d}_idle.png"))
+        save([pop(rank, k).image() for k in range(POPS)], os.path.join(out, f"potion_{rank:02d}_pop.png"))
     print("wrote", out)
 
 if __name__ == "__main__":

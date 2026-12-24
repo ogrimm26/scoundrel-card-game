@@ -1,7 +1,7 @@
 import { createGame, resolveCard, fleeRoom, canFlee, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { fightClips } from "./grunt.js";
-import { gruntFrame, gruntArt } from "./grunt-view.js";
+import { gruntFrame, gruntArt, wakeSkeletons } from "./grunt-view.js";
 import { playFight, dropFights, warmFights, tapWasCovered } from "./fight-view.js";
 import { potionCardArt } from "./potion-view.js";
 import { skeletonArt, tierClips } from "./skeleton.js";
@@ -15,11 +15,12 @@ import { feelNow, feelPress, hapticsUsable, hapticsEnabled, setHapticsEnabled } 
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
-import { captureFx, playFx, endScreenShownAt, steady, warmFx } from "./fx.js";
+import { captureFx, playFx, endScreenShownAt, steady, warmFx, tapWasBlind } from "./fx.js";
 import { playSound, soundSupported, soundEnabled, setSoundEnabled } from "./sound.js";
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
+import { wakeHud, warmHud } from "./hud-view.js";
 import { createRecord, loadStats, runsOf } from "./stats.js";
 import { statsMarkup } from "./stats-view.js";
 import { LESSON, GOAL, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
@@ -72,7 +73,7 @@ function cardMarkup(card, index) {
   const weapon = weaponArt(card);
   const cornerTop = `<span class="corner">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
   const cornerBottom = `<span class="corner bottom">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
-  const open = `<button class="playing-card ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}`;
+  const open = `<button class="playing-card ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}<i class="card-shine" aria-hidden="true"><b></b></i>`;
   if (skeleton) {
     // Skeleton monsters: the pixel card frame, the animated skeleton centred, gothic indexes.
     const art = skeleton.kind === "grunt" ? gruntArt(skeleton.weapon) : tierArt(skeleton.rank);
@@ -129,12 +130,14 @@ function render() {
     : lesson !== null && !step ? lessonDoneMarkup()
     : game.status !== "playing" ? endModalMarkup(game, record.ended()) : "");
   wakeWeapons(app);
+  wakeSkeletons(app);
   point(step);
   openDialog();
   updateScene(game);
   if (titleUp()) return;   // the first cards are dealt when the player walks in
   if (lesson === null && !untouched()) part("heard").textContent = game.log[0];
   playFx(game, fxBefore, lesson !== null && !step);
+  wakeHud(app);
 }
 
 // Rewriting a part takes the focus from the button in it. For keyboards and screen readers, put it back on the
@@ -325,7 +328,7 @@ app.addEventListener("pointerdown", e => {
   if (goingIn()) return enter();
   const id = e.target.closest("[data-card]")?.dataset.card;
   if (armed && id !== armed.id) disarm();
-  const unseen = tapWasCovered() || performance.now() - dialogClosedAt < UNSEEN_MS
+  const unseen = tapWasCovered() || tapWasBlind() || performance.now() - dialogClosedAt < UNSEEN_MS
     || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
   if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY, at: performance.now() });
 });
@@ -435,6 +438,7 @@ openTitle(true);
 render();
 warmFights();
 warmFx();
+warmHud();
 
 // Once opened, the game also starts with no connection (sw.js, made by vite.config.js).
 if (import.meta.env?.PROD && "serviceWorker" in navigator) window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });

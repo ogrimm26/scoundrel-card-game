@@ -1,6 +1,6 @@
 import { SCENES, FLAME_SPRITES } from "./scene-data.js";
 import { sceneIndex, sceneFormat, coverScale } from "./scene.js";
-import { lightScene, setMood } from "./atmosphere.js";
+import { lightScene, setMood, snuff } from "./atmosphere.js";
 import "./scene.css";
 
 // Draws the dungeon scene on its own fixed layer outside #app, so the full re-render on every click
@@ -8,6 +8,8 @@ import "./scene.css";
 
 const SHEETS = Object.fromEntries(SCENES.flatMap(({ slug }) => [slug, `${slug}_tall`]).map((name) => [name, new URL(`./assets/scenes/${name}.png`, import.meta.url).href]));
 const FLAMES = new URL("./assets/scenes/flames.png", import.meta.url).href;
+const SHAFTS = { wide: new URL("./assets/scenes/shaft.png", import.meta.url).href, tall: new URL("./assets/scenes/shaft_tall.png", import.meta.url).href };
+const PLATE = ["plate_left", "plate_right", "plate_mid"].map((name) => new URL(`./assets/ui/${name}.png`, import.meta.url).href);
 const FLAME_SHEET_W = Math.max(...Object.values(FLAME_SPRITES).map((f) => f.w * f.frames));
 const FLAME_SHEET_H = Object.values(FLAME_SPRITES).reduce((h, f) => h + f.h, 0);
 
@@ -28,7 +30,8 @@ function flameMarkup(scene) {
   }).join("");
 }
 
-function paint(index) {
+// arriving: when the player lands in it, if this is the end of a descent.
+function paint(index, arriving = 0) {
   const scene = SCENES[index];
   painted = index;
   const back = root.querySelector(".scene-back");
@@ -36,9 +39,17 @@ function paint(index) {
   back.style.setProperty("--frames", scene.frames);
   root.querySelector(".scene-flames").innerHTML = flameMarkup(scene);
   root.dataset.scene = scene.slug;
-  lightScene(root.querySelector(".scene-stage"), { slug: scene.slug, tall, flames: FLAMES, sheets: (slug, up) => SHEETS[up ? `${slug}_tall` : slug] });
+  lightScene(root.querySelector(".scene-stage"), { slug: scene.slug, tall, arriving, flames: FLAMES, sheets: (slug, up) => SHEETS[up ? `${slug}_tall` : slug] });
   const next = SCENES[index + 1];   // fetched now, so the descent never opens on an empty room
-  if (next) new Image().src = SHEETS[tall ? `${next.slug}_tall` : next.slug];
+  if (next) for (const src of [SHEETS[tall ? `${next.slug}_tall` : next.slug], SHAFTS[tall ? "tall" : "wide"], ...PLATE]) fetched(src);
+}
+const kept = new Map();   // the pictures stay unpacked, so the fall never waits for one
+function fetched(src) {
+  if (kept.has(src)) return;
+  const image = new Image();
+  image.src = src;
+  image.decode?.()?.catch?.(() => {});
+  kept.set(src, image);
 }
 
 function resize() {
@@ -62,7 +73,7 @@ function mount() {
   root.style.setProperty("--flames", `url("${FLAMES}")`);
   root.style.setProperty("--fw", FLAME_SHEET_W);
   root.style.setProperty("--fh", FLAME_SHEET_H);
-  root.innerHTML = '<div class="scene-stage"><div class="scene-back"></div><div class="scene-flames"></div></div><div class="scene-veil"></div>';
+  root.innerHTML = '<div class="scene-drop"><div class="scene-stage"><div class="scene-back"></div><div class="scene-flames"></div><i class="scene-shaft"></i></div></div>';
   document.body.prepend(root);
   const title = document.createElement("div");
   title.id = "scene-title";
@@ -71,33 +82,50 @@ function mount() {
   window.addEventListener("resize", resize);
   resize();
   // any tap or key press clears the arrival title at once
-  const skip = () => { if (title.classList.contains("show")) { clearTimeout(titleTimer); title.classList.remove("show"); } };
+  const skip = () => { if (titleTimer) dropTitle(); };
   document.addEventListener("pointerdown", skip, true);
   document.addEventListener("keydown", skip, true);
 }
 
-function endDescent() {
-  descentTimers.forEach(clearTimeout);
-  root.classList.remove("descending");
+function dropTitle() {
+  clearTimeout(titleTimer);
+  titleTimer = null;
+  document.getElementById("scene-title").className = "";
 }
 
-// Arrival in a deeper scene: a dark wipe passes down over the old scene, the new one is revealed
-// behind it, and its name shows for a moment. Nothing here blocks input.
+// The way down to a deeper scene (scene.css has the frames). The floor goes: the draught puts every flame out and the
+// room rushes up past you, then a winding stair, and the next room comes to rest around you in the dark. There its own
+// flames catch one by one (atmosphere.js) while its name unrolls. It all happens behind the cards, and nothing waits for it.
+const FALL_MS = 240, LAND_MS = 360, NAME_AT = 280, NAME_MS = 1200;
+
+function endDescent() {
+  descentTimers.forEach(clearTimeout);
+  descentTimers = [];
+  root.classList.remove("falling", "landing");
+}
+
 function descend(index) {
-  const title = document.getElementById("scene-title");
-  title.innerHTML = `<small>Deeper into the dungeon</small><b>${SCENES[index].title}</b>`;
-  clearTimeout(titleTimer);
-  title.classList.remove("show");
-  void title.offsetWidth;
-  title.classList.add("show");
-  titleTimer = setTimeout(() => title.classList.remove("show"), 1200);
-  if (reducedMotion()) { paint(index); return; }
+  const title = document.getElementById("scene-title"), name = SCENES[index].title, still = reducedMotion();
+  dropTitle();
+  title.innerHTML = `<i class="plate"><i></i><i></i><i></i></i><small>Deeper into the dungeon</small><b data-name="${name}">${name}</b>`;
+  titleTimer = setTimeout(() => {
+    title.style.width = "";
+    title.style.width = `${Math.ceil(title.offsetWidth / 40) * 40}px`;   // so the plate's ends stop on whole art pixels
+    title.classList.add("show");
+    titleTimer = setTimeout(dropTitle, NAME_MS);
+  }, still ? 0 : NAME_AT);
   endDescent();
+  if (still) { paint(index); return; }
+  root.style.setProperty("--shaft", `url("${SHAFTS[tall ? "tall" : "wide"]}")`);
+  snuff();
   void root.offsetWidth;
-  root.classList.add("descending");
+  root.classList.add("falling");
   descentTimers = [
-    setTimeout(() => paint(index), 160),   // swap while the veil covers the scene
-    setTimeout(endDescent, 400)
+    setTimeout(() => {   // only the stair is on screen now, the same stretch of it above the new room as below the old one
+      paint(index, performance.now() + LAND_MS - 140);
+      root.classList.replace("falling", "landing");
+    }, FALL_MS),
+    setTimeout(endDescent, FALL_MS + LAND_MS + 40)
   ];
 }
 
@@ -113,7 +141,7 @@ export function updateScene(game) {
   if (deeper) descend(index);
   else {   // the first scene and a new run swap straight in
     endDescent();
-    document.getElementById("scene-title").classList.remove("show");
+    dropTitle();
     paint(index);
   }
 }

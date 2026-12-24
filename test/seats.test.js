@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { seatCards } from "../src/seats.js";
+import { seatCards, leanWidth } from "../src/seats.js";
 
 const c = (id) => ({ id });
 const ids = (seats) => seats.map((s) => s?.id ?? null);
@@ -25,4 +25,13 @@ test("the next room's cards take the place of the last one resolved and of a fle
 
 test("a short final room leaves places empty", () => {
   assert.deepEqual(ids(seatCards([], ["a", "b"].map(c))), ["a", "b", null, null]);
+});
+
+test("a half turned card keeps its middle and stays on the 2px grid", () => {
+  for (let width = 98; width <= 222; width += 4) {               // every width cards.css gives a card
+    const lean = leanWidth(width);
+    assert.equal(lean % 4, 2, `${width}: ${lean} is an odd number of art pixels`);
+    assert.equal(((width - lean) / 2) % 2, 0, `${width}: its left edge lies on the grid`);
+    assert.ok(lean > width * 0.55 && lean < width * 0.7);
+  }
 });

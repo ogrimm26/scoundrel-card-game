@@ -38,10 +38,12 @@ npm run build
 - `public/`, `tools/sw-template.js`: the app's icon (`tools/title/icon.py`), its manifest, the picture that links to the game show, and the offline start. `vite.config.js` writes `sw.js` with each build's list of files.
 - `src/light.js`, `src/atmosphere.js`, `src/atmosphere.css`: the light over those scenes. Each room has its own colour, set in `LOOKS` in `src/light.js`, with sparks, dust and water. Low health and an ace in the room change it. It draws on one canvas behind the cards and never holds up a tap.
 - `src/style.css`: the base card styles (`ui.css` replaces most of the rest).
-- `src/grunt*.js`, `src/grunt.css`: the animated skeleton grunt on monster cards of rank 2 to 5.
+- `src/scene-life*.js`: what stirs in those scenes: waking skulls, eyes in the water, and now and then a bat, a spider or a rat.
+- `src/grunt*.js`, `src/grunt.css`: the animated skeleton grunt on monster cards of rank 2 to 5. The breathing, blinks and habits of every skeleton are timelines in `src/skeleton-idle.css`, written with their sheets by `tools/skeletons/idle.py`.
 - `src/skeleton*.js`, `src/skeleton.css`: the skeleton soldiers, commanders and tyrant on ranks 6 to A, and the card frame they share.
-- `src/fight.js`, `src/fight-view.js`, `src/fight.css`: the fights. `fight.js` holds the frame times of every attack and death, and the pictures, the effects and the sounds all keep time by it. The big slashes, which reach past the card, are in `src/assets/fx`.
+- `src/fight.js`, `src/fight-view.js`, `src/fight.css`: the fights. `fight.js` holds the frame times of every attack and death, and the pictures, the effects and the sounds all keep time by it. The big slashes, which reach past the card, are in `src/assets/fx`, and `src/fight-bits.js` works out the flying bones, the burning cards and the numbers.
 - `src/fx*.js`, `src/fx.css`: everything else that moves on a tap: slashes, sparks, numbers, shakes and the deal. Flashes are held to three a second.
+- `src/hud-view.js`: marks what changed in the dock after a move, so only that moves, and counts up the figures on the end screen.
 - `src/sound-synth.js`, `src/sound.js`: the sounds, made in code when the game starts, so there are no sound files. The switch is in the menu (`scoundrel.sound` in this browser's storage).
 - `src/feel.js`, `src/haptics.js`: the vibration, on phones whose browser has it (Chrome and Samsung Internet on Android). `feel.js` says what each moment feels like, on the same frame times as the pictures and sounds; `haptics.js` runs the motor and keeps the switch (`scoundrel.haptics`).
 - `src/gothic.js`: gothic pixel numerals and suits for card indexes and the health counter.

@@ -131,6 +131,17 @@ export function ringRadii(from, to, steps = 4) {
   return out;
 }
 
+// A ring `thick` art pixels wide, r at its outer edge, with no gaps between its circles.
+export function bandPixels(r, thick = 1) {
+  if (thick <= 1) return ringPixels(r);
+  const out = [];
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    const d = Math.hypot(x, y);
+    if (d < r + 0.5 && d >= r + 0.5 - thick) out.push([x, y]);
+  }
+  return out;
+}
+
 // Ring pixels in angle order, counter-clockwise from 3 o'clock (screen y grows downwards, so this
 // runs clockwise on screen). Every pixel of a midpoint circle has its own angle.
 export function ringPixelsByAngle(r) {
@@ -155,14 +166,15 @@ export function rayPixels(r) {
 
 // One frame of a ring burst: { r, color, pixels } for each step. The first step is a white-hot core,
 // the middle steps the ring's colour with 8 rays, the last a broken darker ring as it dies: every
-// other pixel in angle order, so straight and 45° runs break up the same way.
-export function ringFrames(fromR, toR, color = "lilac", steps = 4, rays = true) {
+// other pixel in angle order, so straight and 45° runs break up the same way. thick: a shock ring, that many art
+// pixels wide as it leaves, and one less with each step, down to two.
+export function ringFrames(fromR, toR, color = "lilac", steps = 4, rays = true, thick = 1) {
   const key = paletteKey(color);
   const radii = ringRadii(fromR, toR, steps);
   return radii.map((r, i) => {
     const last = i === radii.length - 1 && radii.length > 1;
     const first = i === 0 && radii.length > 2;
-    let pixels = last ? ringPixelsByAngle(r).filter((_, k) => k % 2 === 0) : ringPixels(r);
+    let pixels = last ? ringPixelsByAngle(r).filter((_, k) => k % 2 === 0) : bandPixels(r, Math.max(Math.min(thick, 2), thick - i));
     if (rays && !first && !last) pixels = pixels.concat(rayPixels(r));
     const tone = first ? "white" : last ? DARKER[key] : key;
     return { r, color: C[tone], pixels };
@@ -333,7 +345,7 @@ export function hitFlash(el, opts = {}) {
 // A hard pixel ring that bursts out from a point in a few whole steps: around the weapon slot when it
 // takes a blow, at the end of the health bar on a heal. rect: a DOMRect-like box (the ring starts just
 // outside it) or a point { x, y }. opts: from/to radius in art pixels, steps (4), frameMs (50), rays,
-// delay (ms). Frames swap whole (no fades). A ring whose box is LARGE_FLASH_AREA or more takes one
+// thick (1), delay (ms). Frames swap whole (no fades). A ring whose box is LARGE_FLASH_AREA or more takes one
 // limiter slot; normal rings are far smaller and skip it. Under reduced motion: one still outline in
 // the ring's colour, shown for 320 ms and then cut.
 export function ringFlash(rect, color = "lilac", opts = {}) {
@@ -346,13 +358,13 @@ export function ringFlash(rect, color = "lilac", opts = {}) {
   const steps = opts.steps ?? 4;
   const frameMs = opts.frameMs ?? 50;
   const quiet = reducedMotion();
-  const frames = quiet ? ringFrames(from, from, color, 1, false) : ringFrames(from, to, color, steps, opts.rays !== false);
+  const frames = quiet ? ringFrames(from, from, color, 1, false) : ringFrames(from, to, color, steps, opts.rays !== false, opts.thick);
   const reach = Math.max(...frames.flatMap((f) => f.pixels.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))))) + 1;
   const size = reach * 2 + 1;
   const svgOf = (f) => {
-    let rects = "";
-    for (const [x, y] of f.pixels) rects += `<rect x="${x + reach}" y="${y + reach}" width="1" height="1"/>`;
-    return `<svg viewBox="0 0 ${size} ${size}" width="${size * P}" height="${size * P}" shape-rendering="crispEdges" fill="${f.color}" style="display:block">${rects}</svg>`;
+    let dots = "";
+    for (const [x, y] of f.pixels) dots += `M${x + reach} ${y + reach}h1v1h-1z`;
+    return `<svg viewBox="0 0 ${size} ${size}" width="${size * P}" height="${size * P}" shape-rendering="crispEdges" fill="${f.color}" style="display:block"><path d="${dots}"/></svg>`;
   };
   const snapPx = (v) => Math.round(v / P) * P;
   let el = null;

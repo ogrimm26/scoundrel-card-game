@@ -7,11 +7,13 @@
 /* Cards stand off the lit wall in a dark line all round. */
 html body .playing-card.playing-card.playing-card.playing-card{box-shadow:4px 4px 0 var(--void),0 0 0 2px var(--void)}
 
-/* Cards are never quite still: each lifts one art pixel off its shadow, out of step with the others.
+/* Cards are never quite still: each rises two art pixels off the table and sinks again, resting longest at the ends, its
+   shadow left behind on the slab, out of step with the others.
    It moves by top, not a transform, so a phone with an odd pixel ratio keeps the art on whole pixels. */
-@keyframes card-float{50%{top:-2px;box-shadow:4px 6px 0 var(--void),0 0 0 2px var(--void)}}
-html body #app .playing-card{animation:card-float 2.6s step-end infinite;animation-delay:calc(var(--i)*-.83s)}
-html body #app .playing-card.playing-card.playing-card.playing-card.pressed{animation:none;box-shadow:none}
+@keyframes card-float{0%{top:0;box-shadow:4px 4px 0 var(--void),0 0 0 2px var(--void)}36%{top:-2px;box-shadow:4px 6px 0 var(--void),0 0 0 2px var(--void)}48%{top:-4px;box-shadow:4px 8px 0 var(--void),0 0 0 2px var(--void)}84%{top:-2px;box-shadow:4px 6px 0 var(--void),0 0 0 2px var(--void)}96%,to{top:0;box-shadow:4px 4px 0 var(--void),0 0 0 2px var(--void)}}
+html body #app .playing-card{animation:card-float 3.2s step-end infinite;animation-delay:calc(var(--i)*-1.03s)}
+/* Under the finger it is down on its shadow at once, its rim lit. */
+html body #app .playing-card.playing-card.playing-card.playing-card.pressed{animation:none;box-shadow:none;outline:2px solid #f6e3a4;outline-offset:0}
 html body #app .playing-card:disabled{animation:none}
 
 /* The text that lies straight on the scene keeps an ink edge now that the wall behind it can be bright. */

@@ -23,7 +23,7 @@ SKELETON = [("clear", "000000"), ("ink", "1b0f22"), ("plum_dk", "241530"), ("plu
 # The shared skeleton palette plus one colour of our own: a saturated "arcane" violet for the enchanted blades
 # on 6 and 10 (the user asked for a brighter violet on 22 Dec 2026; every violet in the shared palette is greyish).
 # Then the reliquary's metals (22 Dec 2026): a cooler, wider steel ramp and the cards' aged gold for every fitting.
-PALETTE = SKELETON + [("arcane", "a874f0"),
+PALETTE = SKELETON + [("arcane", "a874f0"), ("arcane_dk", "4b2c86"), ("arcane_hi", "dcc6ff"),   # the spade jewel's ramp
                        ("ice_deep", "2f3a5e"), ("ice_dk", "52668f"), ("ice_md", "97aecd"), ("ice_lt", "dfebf8"),
                        ("gold_dk", "5a3c2c"), ("gold_md", "8e6a34"), ("gold_lt", "cba352"), ("gold_hi", "f6e3a4"),
                        ("oak_dk", "4a2a2c"), ("oak_md", "7d4a38"), ("oak_lt", "b27a50")]
@@ -220,7 +220,8 @@ RUNE_SPAN = {"sword": (3, 16), "greatsword": (3, 18)}
 TOP, BOTTOM = 4, 42             # tip no higher than row 4 (room for the sparkle), weapon no lower than row 42
 
 
-def build(rank, glow=1):
+def build(rank, glow=1, tassel=(0, 0)):
+    """tassel: how far its middle and its fringe have swung (pixels to the right), or None to leave it off."""
     kind, level = RANKS[rank]
     b = Build()
     DRAW[kind](b)
@@ -235,12 +236,12 @@ def build(rank, glow=1):
         for i in range(lo + 2, hi - 1, 3):
             x, y = b.axis(i)
             b.a[y, x + 1] = P["glint"] if glow == 2 else P["arcane"]
-    if has_tassel(kind, level):
+    if has_tassel(kind, level) and tassel is not None:
         ex, ey = b.points["guard_end"]
         for r, row in enumerate(TASSEL):
             for c, ch in enumerate(row):
                 if ch != ".":
-                    b.a[ey + 1 + r, ex - 1 + c] = P[KEY[ch]]
+                    b.a[ey + 1 + r, ex - 1 + c + (0 if r < 2 else tassel[0] if r < 4 else tassel[1])] = P[KEY[ch]]
     return kind, b
 
 
@@ -260,8 +261,8 @@ def placement(rank):
     return dx, dy
 
 
-def weapon_layer(rank, glow=1):
-    kind, b = build(rank, glow)
+def weapon_layer(rank, glow=1, tassel=(0, 0)):
+    kind, b = build(rank, glow, tassel)
     dx, dy = placement(rank)
     a = np.zeros((N, N), np.uint8)
     ys, xs = np.nonzero(b.a)
@@ -293,9 +294,9 @@ def shadow_row(kind):
     return y
 
 
-def shadow(kind, up=False):
+def shadow(kind, up=0):
     s = np.zeros((N, N), np.uint8)
-    w = SHADOW_W[kind] - (2 if up else 0)
+    w = SHADOW_W[kind] - 2 * up                # the higher it hangs, the smaller
     y0 = shadow_row(kind)
     for y, ww in ((y0, w), (y0 + 1, w - 4)):
         s[y, 24 - ww // 2:24 - ww // 2 + ww] = P["plum_dk"]
@@ -314,8 +315,8 @@ def glow_cells(rank):
     return pts
 
 
-def sprite(rank, glow=1):
-    a = weapon_layer(rank, glow)
+def sprite(rank, glow=1, tassel=(0, 0)):
+    a = weapon_layer(rank, glow, tassel)
     out = outline(a)
     kind, level = RANKS[rank]
     if has_runes(kind, level):
@@ -327,7 +328,7 @@ def sprite(rank, glow=1):
     return out
 
 
-def with_shadow(spr, kind, up=False):
+def with_shadow(spr, kind, up=0):
     out = spr.copy()
     sh = shadow(kind, up)
     free = (out == 0) & (sh > 0)
@@ -339,68 +340,96 @@ def still(rank, glow=1):
     return with_shadow(sprite(rank, glow), RANKS[rank][0])
 
 
-def lift(a):
-    return np.vstack([a[1:], np.zeros((1, N), np.uint8)])
+# The hover: how high it hangs (pixels) and for how long (ms), then again. Slow at both ends, like something that breathes.
+# In the game the sprite moves by a CSS transform and the shadow is its own sheet, so the shine can play at any height.
+FLOAT = [0, 1, 2, 3, 2, 1]
+FLOAT_MS = [480, 170, 200, 560, 210, 180]
 
 
-def float_frames(rank):
-    """Down with the wide shadow, then up one pixel with the narrow shadow (FLOAT_MS). In the game the sprite
-    moves by a CSS transform and the shadow is its own two-frame sheet, so the shine can play on either pose."""
-    kind, _ = RANKS[rank]
-    down = sprite(rank, 1)
-    assert not down[0].any(), "row 0 must stay empty so the up pose keeps its outline"
-    return [with_shadow(down, kind), with_shadow(lift(down), kind, True)]
+# ------------------------------------------------------------------ what moves on a hanging weapon: the tassel and the runes
+TRIM_FRAMES = 16                               # two hovers
+MOTES = {6: ((4, 22, 19, -1), (10, 37, 15, 1)), 10: ((3, 21, 19, -1), (9, 38, 15, 1))}   # first frame, where from, which way
 
 
-FLOAT_MS = [900, 600]
+def trim_frames(rank):
+    """Lies over the sprite without its tassel, so the shine can sweep the blade while the tassel swings on. The tassel
+    follows the hover late, its fringe last. A light runs up the runes, and now and then a mote drifts off the blade."""
+    kind, level = RANKS[rank]
+    runes, tassel = has_runes(kind, level), has_tassel(kind, level)
+    if not runes and not tassel:
+        return []
+    base = sprite(rank, tassel=None)
+    dx, dy = placement(rank)
+    _, b = build(rank)
+    lo, hi = RUNE_SPAN.get(kind, (0, 0))
+    glow = glow_cells(rank) if runes else ()
+    out = []
+    for f in range(TRIM_FRAMES):
+        t = 2 * np.pi * f / (TRIM_FRAMES / 2)
+        swing = 1.25 if f < TRIM_FRAMES / 2 else 0.9          # the second swing is a little shorter
+        full = sprite(rank, tassel=(round(0.8 * swing * np.sin(t)), round(1.6 * swing * np.sin(t - 0.9))) if tassel else None)
+        if runes:
+            at = lo + (hi + 6 - lo) * f / 9                   # the light's place along the blade, past its end for the rest
+            for i in range(lo + 2, hi - 1, 3):
+                x, y = b.axis(i)
+                if abs(i - at) < 2.2:
+                    full[y + dy, x + 1 + dx] = P["glint"]
+                elif 0 < at - i < 6:
+                    full[y + dy, x + 1 + dx] = P["arcane_hi"]
+            for x, y in glow:
+                i = ((x - b.hx - dx) - (y - b.hy - dy)) / 2
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if full[ny, nx] == P["arcane"] and (nx, ny) not in glow and abs(i - at) < 2.6:
+                        full[ny, nx] = P["arcane_hi"]
+            for start, x, y, way in MOTES[rank]:
+                k = f - start
+                if 0 <= k < 6:
+                    mx, my = x + way * (0, 1, 1, 2, 2, 1)[k], y - k - (k > 2)
+                    for ox, oy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)) if k == 1 else ((0, 0),):
+                        if full[my + oy, mx + ox] == 0:
+                            full[my + oy, mx + ox] = P["arcane_hi" if (ox, oy) == (0, 0) and k < 4 else "arcane" if k < 5 else "arcane_dk"]
+        out.append(np.where((full != base) & (full > 0), full, 0).astype(np.uint8))
+    return out
 
 
 def glint_frames(rank):
-    """Shine, sprite only (no shadow): a 2px band across the blade sweeps from the hilt to the tip, then a
-    plus-shaped sparkle beside the tip and a small x afterglow."""
-    lighter = {P["ice_deep"]: P["ice_md"], P["ice_dk"]: P["ice_lt"], P["ice_md"]: P["glint"], P["ice_lt"]: P["glint"],
-               P["violet_dk"]: P["violet_lt"], P["violet_md"]: P["violet_lt"], P["violet_lt"]: P["mist_lt"],
-               P["mist_lt"]: P["glint"]}
+    """Shine, sprite only (no shadow, no tassel): light catches the pommel and runs up the whole weapon, a broad band with a
+    thin one after it. At the tip it breaks into a star, which dies in a small x."""
+    lighter = {P[a]: P[b] for a, b in (("ice_deep", "ice_md"), ("ice_dk", "ice_lt"), ("ice_md", "glint"), ("ice_lt", "glint"),
+               ("gold_dk", "gold_lt"), ("gold_md", "gold_hi"), ("gold_lt", "gold_hi"), ("gold_hi", "glint"),
+               ("cloak_md", "cloak_lt"), ("cloak_lt", "ember_md"), ("ember_md", "ember_lt"), ("ember_lt", "glint"),
+               ("oak_dk", "oak_md"), ("oak_md", "oak_lt"), ("oak_lt", "gold_hi"))}
     kind, level = RANKS[rank]
-    base = sprite(rank, 2 if has_runes(kind, level) else 1)
-    px = [(x, y) for x, y in blade_pixels(rank) if base[y, x] in lighter]
-    c = [x - y for x, y in px]                 # distance along the blade
+    base = sprite(rank, 2 if has_runes(kind, level) else 1, tassel=None)
+    px = [(int(x), int(y)) for y, x in zip(*np.nonzero(base)) if base[y, x] in lighter]
+    c = [x - y for x, y in px]                 # distance along the weapon
     lo, hi = min(c), max(c)
-    steps = 8 if hi - lo > 40 else 6 if hi - lo > 20 else 4
+    steps = 10 if hi - lo > 60 else 9 if hi - lo > 40 else 8
     frames, durs = [], []
     for k in range(steps):
         f = base.copy()
-        b0 = round(lo + (hi - 1 - lo) * k / (steps - 1))
+        b0 = lo - 2 + (hi - 2 - lo) * k / (steps - 1)
         for (x, y), cc in zip(px, c):
-            if b0 <= cc < b0 + 3:
+            if b0 <= cc < b0 + 5 or b0 - 5 <= cc < b0 - 3:
                 f[y, x] = lighter[f[y, x]]
-        frames.append(f); durs.append(40 if steps == 8 else 50)
+        frames.append(f); durs.append(36)
     tx, ty = tip(rank)
     assert ty >= 4 and tx <= N - 4, (rank, tx, ty)
-    f = base.copy()
-    f[ty, tx] = P["glint"]
     cx, cy = tx + 1, ty - 1
-    for dx, dy in ((0, 0), (0, -1), (0, -2), (0, 1), (-1, 0), (-2, 0), (1, 0), (2, 0)):
-        if f[cy + dy, cx + dx] in (0, P["ink"]) or (dx, dy) == (0, 0):
-            f[cy + dy, cx + dx] = P["glint"]
-    frames.append(f); durs.append(140)
-    f = base.copy()
-    f[ty, tx] = P["glint"]
-    for dx, dy in ((0, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-        if f[cy + dy, cx + dx] in (0, P["ink"]):
-            f[cy + dy, cx + dx] = P["glint"]
-    frames.append(f); durs.append(110)
-    return frames, durs
 
-
-def idle_frames(rank):
-    """Review loop: two floats, then the shine on the down pose."""
-    kind = RANKS[rank][0]
-    fl = float_frames(rank)
-    frames, durs = fl * 2, FLOAT_MS * 2
-    for g, d in zip(*glint_frames(rank)):
-        frames.append(with_shadow(g, kind)); durs.append(d)
-    frames.append(fl[0]); durs.append(400)
+    def flare(points, ms):
+        f = base.copy()
+        f[ty, tx] = P["glint"]
+        for (dx, dy), colour in points.items():
+            x, y = cx + dx, cy + dy
+            if 0 <= x < N and 0 <= y < N and f[y, x] in (0, P["ink"]) or (dx, dy) == (0, 0):
+                f[y, x] = P[colour]
+        frames.append(f); durs.append(ms)
+    cross = lambda n: {(d * a, d * b): "glint" if d < n or n < 3 else "ice_lt" for d in range(n + 1) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+    flare({**cross(3), **{(a, b): "ice_lt" for a in (-1, 1) for b in (-1, 1)}}, 70)
+    flare(cross(2), 90)
+    flare({(0, 0): "glint", **{(a, b): "ice_lt" for a in (-1, 1) for b in (-1, 1)}}, 90)
+    flare({(0, 0): "ice_lt"}, 70)
     return frames, durs
 
 
@@ -477,6 +506,33 @@ def icon(kind):
 ICONS = ("dagger", "sword", "spear", "greatsword")
 
 
+# Wear on the icon: nicks in the edge, (x, y, side it opens to), and one scratch, for each weapon at 1 to 3. It stays the
+# same weapon, only used. "Spent", when it can strike nothing more, also takes the light off the steel and the gold.
+NICKS = {"dagger": (((12, 7, 1),), ((12, 7, 1), (10, 6, -1)), ((12, 7, 1), (10, 6, -1), (10, 9, 1))),
+         "sword": (((11, 6, 1),), ((11, 6, 1), (11, 4, -1)), ((11, 6, 1), (11, 4, -1), (9, 8, 1))),
+         "spear": (((13, 4, 1),), ((13, 4, 1), (11, 3, -1)), ((13, 4, 1), (11, 3, -1))),
+         "greatsword": (((11, 6, 1),), ((11, 6, 1), (10, 4, -1)), ((11, 6, 1), (10, 4, -1), (9, 8, 1)))}
+SCRATCH = {"dagger": (9, 8), "sword": (8, 8), "spear": (7, 9), "greatsword": (8, 7)}
+DULL = {"glint": "ice_lt", "ice_lt": "ice_md", "ice_md": "ice_dk", "ice_dk": "ice_deep", "gold_hi": "gold_lt", "gold_lt": "gold_md",
+        "gold_md": "gold_dk", "oak_lt": "oak_md", "ember_lt": "cloak_lt", "cloak_lt": "cloak_md", "cloak_md": "cloak_dk"}
+
+
+def worn_icon(kind, level, spent=False):
+    a = icon(kind)
+    for x, y, side in NICKS[kind][level - 1]:
+        assert a[y, x] and a[y, x + side] == P["ink"], (kind, x, y)
+        a[y, x], a[y, x + side] = P["ink"], 0
+    if level > 1:
+        x, y = SCRATCH[kind]
+        assert a[y, x] not in (0, P["ink"]), (kind, x, y)
+        a[y, x] = P["oak_md" if kind == "spear" else "ice_dk"]
+    if level > 2:                              # the point has lost its glint
+        a[a == P["glint"]] = P["ice_md"]
+    if spent:
+        a = np.where(a > 0, np.array([P[DULL.get(n, n)] for n, _ in PALETTE])[a], 0).astype(np.uint8)
+    return a
+
+
 def strays(f, allow=("glint", "ember_lt", "ember_md", "violet_lt", "mist_lt", "arcane", "gold_hi", "gold_lt", "gold_md")):
     """Lone pixels whose colour none of their 8 neighbours share (deliberate highlights excepted)."""
     keep = {P[c] for c in allow} | {0, P["ink"]}
@@ -504,6 +560,7 @@ def check(rank):
         gem = (b.hx + dx, b.hy + dy)
     for glow in (1, 2):
         bad += [s for s in strays(sprite(rank, glow)) if (s[0], s[1]) != gem]
+        bad += [s for s in strays(sprite(rank, glow, tassel=None)) if (s[0], s[1]) != gem]
     if has_tassel(kind, level):
         _, b = build(rank)
         dx, dy = placement(rank)

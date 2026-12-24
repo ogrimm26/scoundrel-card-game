@@ -14,37 +14,65 @@ body:has(.overlay) #scene-title{visibility:hidden}
 
 /* A copy of a card that has left the room, for its exit. */
 .fx-ghost{position:fixed;margin:0;transform:none;animation:none;z-index:1;cursor:default;opacity:1}
+.fx-hand>.fx-ghost{position:absolute}
 
-/* Crimson frame for a hit: a solid rim and a checker-dithered band inside it. */
-.fx-vignette{position:fixed;inset:0;border:calc(var(--p)*2) solid #74283b}
-.fx-vignette:after{content:"";position:absolute;inset:0;padding:calc(var(--p)*4);
-  background:repeating-conic-gradient(#9c3d4c 0 25%,#0000 0 50%) 0 0/calc(var(--p)*2) calc(var(--p)*2);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.fx-vignette.rim:after{display:none}
-.fx-vignette.heavy{border-width:calc(var(--p)*4)}
-.fx-vignette.heavy:after{padding:calc(var(--p)*10)}
+/* Crimson teeth at the screen's edge for a hit, and the cracks of the blow that kills you: drawn at one dot to an art pixel. */
+.fx-vignette,.fx-shatter{position:fixed}
+.fx-rim{display:block;width:auto;height:auto;transform:scale(2);transform-origin:0 0;image-rendering:pixelated}
 
-/* Numbers over the health in the gothic pixel numerals, with a full ink outline. */
-.fx-number{filter:drop-shadow(2px 0 0 #1b0f22) drop-shadow(-2px 0 0 #1b0f22) drop-shadow(0 2px 0 #1b0f22) drop-shadow(0 -2px 0 #1b0f22)}
-.fx-number .fx-number-svg{height:calc(12px*2);width:auto;--gothic-shadow:#1b0f22}
-.fx-number.big .fx-number-svg{height:calc(12px*3)}
+/* A number: its picture hangs by its middle from the point it stands on (fx.js: numberSvg). Over everything else in the air. */
+.fx-number{z-index:3}
+.fx-number svg{overflow:visible}
 /* The big flashes (fx.js: pop). */
-.fx-pop{background-repeat:no-repeat}
+.fx-pop,.fx-bone,.fx-soul,.fx-glint{background-repeat:no-repeat}
+.fx-bone{z-index:1}
+.fx-pop,.fx-soul,.fx-glint{z-index:2}
+/* The burning edge of a card, over its copy. */
+.fx-fire{z-index:1;overflow:visible}
 
 /* One health pip (or a stretch of a plain bar) while it changes, in whole colours. */
 .fx-pip{position:fixed}
+/* About to be lost: still lit, as on the bar itself (ui.css). */
+.fx-doomed{background:linear-gradient(#f2907f 0 4px,#c8424f 0 12px,#9c3d4c 0)}
 .fx-mote{position:absolute;width:var(--p);height:var(--p)}
-.fx-old-weapon{position:fixed;display:flex;align-items:center;justify-content:center;gap:4px}
-.fx-socket-glint{position:fixed;overflow:hidden}
+/* A bar that has just filled catches the light, pip by pip. */
+.fx-shimmer{visibility:hidden;background:linear-gradient(#fffaf0 0 4px,#f2907f 0 12px,#c8424f 0)}
+/* The potions' and weapons' own sheets (fx.js: playSheet), over the copies of the cards they come from. */
+.fx-sheet{background-repeat:no-repeat;z-index:2}
+.fx-waiting{visibility:hidden}
+/* The new weapon in the air goes over everything, the one it knocks out under it. */
+.fx-old-weapon{z-index:3}
+.fx-flyer{z-index:4}
 .fx-burst{position:fixed;border:var(--p) solid transparent;box-sizing:border-box}
-/* The new weapon flying to its socket: a flat card shape, so no art is rescaled. */
-.fx-flyer{position:fixed;box-sizing:border-box;background:#3a2347;border:calc(var(--p)*2) solid #1b0f22;box-shadow:inset 0 0 0 var(--p) #f2907f}
-/* A dealt card's back: the real card frame over the Dusk violet face. */
-.fx-back{position:fixed;box-sizing:border-box;background:#3a2347 padding-box;border:14px solid transparent;
-  border-image:url("./assets/grunt/card_border.png") 7 / 14px stretch;image-rendering:pixelated;box-shadow:4px 4px 0 #0a0610}
+/* A card in the hand (fx.js: inHand): all its sides lie in one box, and the turn shows one at a time.
+   The back is the front's own frame over a diapered cloth, with the rose window on it: parts, so it fits every card.
+   Art from tools/cards/make_table.py, always at 2x, each picture small enough that Vite keeps it in the stylesheet. */
+.fx-hand>*{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;visibility:hidden;image-rendering:pixelated}
+.fx-back{--medal:url("./assets/cards/back_medal.png") var(--mid) var(--mid)/106px 154px;border:14px solid transparent;border-image:url("./assets/cards/back_frame.png") 12/24px stretch;
+  background:var(--medal) no-repeat,url("./assets/cards/back_field.png") var(--mid) var(--mid)/24px 24px;background-clip:padding-box;box-shadow:4px 4px 0 #0a0610,0 0 0 2px #0a0610}
+.fx-back.lean{--medal:url("./assets/cards/back_lean.png") var(--mid) var(--mid)/54px 154px}
+.fx-back:before{content:"";position:absolute;inset:0;box-shadow:inset 2px 2px 0 #1d1129,inset -2px 0 0 #1d1129}
+.fx-back:after{content:"";position:absolute;inset:-16px 0;background:url("./assets/cards/foot_heart.png") var(--mid) 0/30px 18px no-repeat,url("./assets/cards/foot_heart.png") var(--mid) 100%/30px 18px no-repeat}
+/* Edge on, a little taller than it lies: it is nearer the eye. */
+.fx-hand>.fx-edge{inset:-4px auto;height:auto;border:solid transparent;border-width:10px 0;border-image:url("./assets/cards/card_edge.png") 5 0 fill/10px 0 stretch}
+.fx-edge:after{content:"";position:absolute;left:-4px;top:calc(var(--mid) - 32px);width:22px;height:22px;background:url("./assets/cards/twinkle.png") -44px 0/110px 22px no-repeat}
+.fx-hand>.fx-trail{inset:-84px 6px auto;width:auto;height:88px;background:url("./assets/cards/trail_down.png") var(--mid) 100%/48px 88px repeat-x}
+.fx-hand.bolts>.fx-trail{inset:6px auto 6px 100%;width:88px;height:auto;background:url("./assets/cards/trail_left.png") 0 var(--mid)/88px 48px repeat-y}
 
-/* Tally marks of the equipped weapon's kills, on the socket's bottom edge (cosmetic only). */
+/* What a card does to the light and the dust about it: sheets of one row. */
+.fx-dust{width:52px;height:30px;background:url("./assets/cards/dust.png") 0 0/208px 60px no-repeat}
+.fx-dust.right{background-position-y:-30px}
+.fx-sheen{visibility:hidden;background:url("./assets/cards/sheen.png") -192px 0/192px 320px no-repeat}
+.fx-flare{width:90px;height:104px;background:url("./assets/cards/ace_flare.png") 0 0/540px 104px no-repeat}
+.fx-twinkle{width:22px;height:22px;background:url("./assets/cards/twinkle.png") 0 0/110px 22px no-repeat}
+/* Four brackets round the card your finger has just left. */
+.fx-bracket i{position:absolute;width:20px;height:20px;border:solid #f6e3a4;border-width:4px 0 0 4px}
+.fx-bracket i:nth-child(2){right:0;border-width:4px 4px 0 0}
+.fx-bracket i:nth-child(3){bottom:0;border-width:0 0 4px 4px}
+.fx-bracket i:nth-child(4){right:0;bottom:0;border-width:0 4px 4px 0}
+.fx-bracket.cool i{border-color:#cba352;width:12px;height:12px}
+
+/* Tally of the equipped weapon's kills, cut into the socket's lower rim (cosmetic only). */
 [data-fx-weapon],.weapon-slot .mini-card{position:relative}
 .fx-wear{position:absolute;left:0;top:0;pointer-events:none}
 .fx-wear svg{display:block}

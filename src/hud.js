@@ -34,7 +34,7 @@ const HEALTH_PIPS = 20;
 export function healthMarkup(game) {
   const hp = Math.max(0, Math.min(game.health, HEALTH_PIPS));
   const pips = Array.from({ length: HEALTH_PIPS }, (_, i) => `<i class="pip${i < hp ? " full" : ""}"></i>`).join("");
-  const state = game.status === "lost" || hp === 0 ? " dead" : hp <= LOW_HEALTH ? " low" : "";
+  const state = game.status === "lost" || hp === 0 ? " dead" : hp <= LOW_HEALTH ? " low" : hp <= HEALTH_PIPS / 2 ? " worn" : "";
   return `<div class="hp${state}" data-fx-health role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="${game.maxHealth}" aria-valuenow="${hp}" aria-valuetext="${hp} of ${game.maxHealth}">
     <span class="hp-heart" aria-hidden="true"></span><span class="hp-pips" aria-hidden="true">${pips}</span><span class="hp-num" aria-hidden="true">${gothicText(`${hp}/${game.maxHealth}`)}</span>
   </div>`;
@@ -199,11 +199,12 @@ export function confirmRestartMarkup() {
 export function endModalMarkup(game, run) {
   const won = game.status === "won";
   const { killer, line, figures } = endSummary(game, run);
-  const tile = ({ label, value, best }) => `<div class="end-stat${best ? " best" : ""}"><b aria-hidden="true">${gothicText(value)}</b><span><span class="sr">${value} </span>${label}</span></div>`;
+  // data-n is what it counts up to (hud-view.js); a clock stands still
+  const tile = ({ label, value, best }) => `<div class="end-stat${best ? " best" : ""}"${Number.isFinite(Number(value)) ? ` data-n="${value}"` : ""}><b aria-hidden="true">${gothicText(value)}</b><span><span class="sr">${value} </span>${label}</span></div>`;
   const title = won ? "You made it out" : "The dungeon wins";
   const art = skeletonArt(killer);
   return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-view"></i>${art ? art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank) : ""}</div>
-    <div><h2>${title}</h2>
+    <div><h2 data-name="${title}">${title}</h2>
     <p class="modal-copy">${rich(line)}</p>
     <div class="end-stats">${figures.map(tile).join("")}</div>
     <div class="choice-list two">
