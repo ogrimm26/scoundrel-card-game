@@ -5,7 +5,7 @@ A small, atmospheric browser version of **Scoundrel**, the solo dungeon-crawling
 ## Run locally
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -34,6 +34,9 @@ npm run build
 - `src/stats.js`, `src/stats-view.js`, `src/stats.css`, `src/store.js`: the Stats page. The top of `stats.js` says what counts as a win, a loss and a given-up run, and how time is kept. The numbers live in this browser's storage (`scoundrel.stats`).
 - `src/tutorial.js`, `src/tutorial.css`: the tutorial start, a dealt lesson of eleven taps. It is off until it is switched on in the menu, and none of it counts in the stats.
 - `src/scene*.js`, `src/scene.css`: the five dungeon scenes behind the cards, in a wide and a tall version, drawn by `tools/backgrounds`. `FIGHTS_PER_SCENE` in `src/scene.js` sets how often the scene changes.
+- `src/title.js`, `src/title-data.js`, `src/title.css`: the opening screen: the castle at night, one tap to go in. Its layers in `src/assets/title` come from `tools/title/title.py`, where things stand in them is in `title-data.js`. Each win lights one more window.
+- `src/back.js`: the phone's Back button and gesture. It closes what is open, and in a run it steps out to the opening screen, where the run waits.
+- `public/`, `tools/sw-template.js`: the app's icon (`tools/title/icon.py`), its manifest, the picture that links to the game show, and the offline start. `vite.config.js` writes `sw.js` with each build's list of files.
 - `src/light.js`, `src/atmosphere.js`, `src/atmosphere.css`: the light over those scenes. Each room has its own colour, set in `LOOKS` in `src/light.js`, with sparks, dust and water. Low health and an ace in the room change it. It draws on one canvas behind the cards and never holds up a tap.
 - `src/style.css`: the base card styles (`ui.css` replaces most of the rest).
 - `src/grunt*.js`, `src/grunt.css`: the animated skeleton grunt on monster cards of rank 2 to 5.

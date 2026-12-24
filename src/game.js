@@ -98,14 +98,15 @@ export function resolveCard(game, cardId, mode = "weapon") {
     const healed = state.potionsUsed ? 0 : Math.min(card.rank, state.maxHealth - state.health);
     state.health += healed;
     state.potionsUsed = true;
-    note(state, healed > 0 ? `You drink the ${cardName(card)} and recover ${healed} HP.` : "The potion has no effect.");
+    note(state, healed > 0 ? `You drink the ${cardName(card)} and recover ${healed} health.` : "The potion has no effect.");
     state.discard.push(card);
   } else if (isWeapon(card)) {
-    if (state.weapon) state.discard.push(state.weapon);
+    const old = state.weapon;
+    if (old) state.discard.push(old);
     state.weapon = card;
     state.weaponLastKill = null;
     state.weaponKills = [];
-    note(state, `You equip the ${cardName(card)}. Your previous weapon is abandoned.`);
+    note(state, `You equip the ${cardName(card)}.${old ? ` The ${cardName(old)} is left behind.` : ""}`);
   }
 
   if (state.health <= 0) {

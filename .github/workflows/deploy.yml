@@ -25,7 +25,9 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+      - name: Test the game
+        run: npm test
       - name: Build game
         run: npm run build
       - name: Configure Pages

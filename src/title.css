@@ -1,0 +1,57 @@
+/* The opening screen (title.js). The picture is pixel art at a whole-number scale --s, like the dungeon scenes, in layers
+   that main parts of it move between: sky, clouds, the room behind the gate, its bars, the castle, and the foreground.
+   Dialogs (z 7) open over it. clip, not hidden: nothing may scroll the picture, not even the focus. */
+#title{position:fixed;inset:0;z-index:6;overflow:hidden;overflow:clip;background:var(--void);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.t-stage{position:absolute;width:calc(1px*var(--w)*var(--s));height:calc(1px*var(--h)*var(--s));image-rendering:pixelated}
+.t-stage i{display:block;background-repeat:no-repeat;image-rendering:pixelated}
+.t-layer{position:absolute;inset:0;width:100%;height:100%;background-size:100% 100%;pointer-events:none;image-rendering:pixelated}
+.t-at,.t-windows i{position:absolute;left:calc(1px*var(--x)*var(--s));top:calc(1px*var(--y)*var(--s));width:calc(1px*var(--bw)*var(--s));height:calc(1px*var(--bh)*var(--s))}
+.t-sky{background-image:url("./assets/title/sky_wide.png")}
+.tall .t-sky{background-image:url("./assets/title/sky_tall.png")}
+.t-stage .t-clouds{background:url("./assets/title/clouds_wide.png") 0 0/calc(960px*var(--s)) 100% repeat-x;--tile:960;animation:t-drift 300s steps(960) infinite}
+.tall .t-stage .t-clouds{background-image:url("./assets/title/clouds_tall.png");background-size:calc(480px*var(--s)) 100%;--tile:480;animation:t-drift 180s steps(480) infinite}
+@keyframes t-drift{to{background-position-x:calc(-1px*var(--tile)*var(--s))}}
+.t-castle{background-image:url("./assets/title/castle_wide.png");background-size:100% 400%;animation:t-castle .72s steps(4) infinite}
+.tall .t-castle{background-image:url("./assets/title/castle_tall.png")}
+@keyframes t-castle{to{background-position-y:133.3333%}}
+.t-front{background-image:url("./assets/title/front_wide.png")}
+.tall .t-front{background-image:url("./assets/title/front_tall.png")}
+
+/* What was still playing in the room stays behind the castle. */
+body:has(#title) :is(#fx,#scene-title){visibility:hidden}
+
+/* The gate: the room shows through its bars, which hang a little raised. */
+.t-gate{overflow:hidden;pointer-events:none}
+.t-gate i{position:absolute;inset:0;background-size:100% 100%}
+.t-room{background-image:url("./assets/title/room_wide.png")}
+.tall .t-room{background-image:url("./assets/title/room_tall.png")}
+.t-bars{background-image:url("./assets/title/bars_wide.png");transform:translateY(calc(-16px*var(--s)))}
+.tall .t-bars{background-image:url("./assets/title/bars_tall.png")}
+.going .t-bars{transform:translateY(-100%);transition:transform .15s steps(5,end)}
+
+/* A lit window for each run won: the castle wakes up as you beat it. */
+.t-windows i{background:linear-gradient(#fffaf0 0 calc(1px*var(--s)),#f6e3a4 0 60%,#cba352 0)}
+
+/* The name and the way in. On an upright phone the buttons are where a thumb is. */
+.t-ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none;
+  padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+.t-logo{flex:none;margin:0;width:calc(144px*var(--l,2));height:calc(46px*var(--l,2));background:url("./assets/title/logo.png") 0 0/800% 100% no-repeat;image-rendering:pixelated;animation:t-glint 7s 1.6s step-end infinite}
+@keyframes t-glint{0%{background-position-x:0}1%{background-position-x:14.2857%}2%{background-position-x:28.5714%}3%{background-position-x:42.8571%}4%{background-position-x:57.1429%}5%{background-position-x:71.4286%}6%{background-position-x:85.7143%}7%{background-position-x:100%}8%,100%{background-position-x:0}}
+.t-menu{width:min(100%,336px);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;pointer-events:auto;cursor:default}
+#app .t-menu #title-enter{min-height:60px;font-size:28px}
+.t-row{display:flex;gap:8px}
+#app .t-row .px-btn{flex:1 1 0}
+#app .t-row .icon-only{flex:0 0 48px}
+#app .t-credit{margin:0;text-align:center;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--lavender);text-shadow:2px 0 0 var(--void),-2px 0 0 var(--void),0 2px 0 var(--void),0 -2px 0 var(--void)}
+.going .t-ui{visibility:hidden}
+
+/* When the page opens, the name drops in and the buttons step up. They take a tap from the first moment. */
+.first .t-logo{animation:t-drop .3s step-end both,t-glint 7s .5s step-end infinite}
+@keyframes t-drop{0%{transform:translateY(-130%)}25%{transform:translateY(-60%)}50%{transform:translateY(8px)}75%{transform:translateY(-4px)}100%{transform:none}}
+
+/* Wide screens: the castle stands on the right, the name and buttons on the left. */
+@media(orientation:landscape){
+  .t-ui{left:0;right:auto;width:54%;justify-content:center;gap:clamp(14px,5vh,48px)}
+}
+@media(orientation:landscape) and (max-height:330px){.t-credit{display:none}}
+@media(prefers-reduced-motion:reduce){.t-stage i,.t-logo,.first .t-logo{animation:none!important}}
