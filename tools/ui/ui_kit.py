@@ -456,6 +456,11 @@ def main(out, prev):
         sheet.paste(grid_img(outline(body)), (16 * i, 0))
         sheet.paste(grid_img(outline(ghost)), (16 * i, 16))
     sprites["icons_16"] = sheet
+    # the skull on a deadly card's foot: the same bitmap in the ember of its number
+    ember = {(246, 238, 219, 255): (242, 144, 127, 255), (220, 207, 182, 255): (200, 66, 79, 255), (160, 143, 140, 255): (156, 61, 76, 255)}
+    skull = grid_img(outline(icons["skull"]))
+    skull.putdata([ember.get(c, c) for c in skull.getdata()])
+    sprites["skull_ember"] = skull
     hf = heart_frames()
     hs = Image.new("RGBA", (9 * len(hf), len(hf[0])))
     for i, rows in enumerate(hf):

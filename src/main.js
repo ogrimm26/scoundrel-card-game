@@ -7,8 +7,9 @@ import { skeletonArt, tierClips } from "./skeleton.js";
 import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
-import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, fightModalMarkup, rulesModalMarkup, confirmRestartMarkup, endModalMarkup } from "./hud.js";
-import { canStrike, damageFrom, tapMode } from "./arms.js";
+import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup } from "./hud.js";
+import { canStrike, tapMode, tapAnswer } from "./arms.js";
+import { vibrate } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
@@ -19,7 +20,7 @@ import "./cards.css";
 import "./atmosphere.css";   // last, over ui.css and cards.css
 
 let game = createGame();
-let selected = null;
+let armed = null;       // the deadly fight that has had its first tap: { id, mode, at, card, foot }
 let showRules = false;
 let confirmRestart = false;
 let seats = [];
@@ -54,7 +55,7 @@ function cardMarkup(card, index) {
   const weapon = weaponArt(card);
   const cornerTop = `<span class="corner">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
   const cornerBottom = `<span class="corner bottom">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
-  const open = `<button class="playing-card ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}`;
+  const open = `<button class="playing-card ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}`;
   if (skeleton) {
     // Skeleton monsters: the pixel card frame, the animated skeleton centred, gothic indexes.
     const art = skeleton.kind === "grunt" ? gruntArt(skeleton.weapon) : tierArt(skeleton.rank);
@@ -81,7 +82,8 @@ app.innerHTML = `<div class="part" data-part="top"></div>
     <section class="room-table"><div class="room-cards">${'<div class="part" data-part="seat"></div>'.repeat(SEATS)}</div></section>
     <div class="part" data-part="hud"></div>
   </main>
-  <div class="part" data-part="dialog"></div>`;
+  <div class="part" data-part="dialog"></div>
+  <p class="heard" role="status" data-part="heard"></p>`;
 const part = name => app.querySelector(`[data-part="${name}"]`);
 const places = [...app.querySelectorAll('[data-part="seat"]')];
 const shown = new Map();
@@ -92,6 +94,7 @@ function show(el, html) {
 }
 
 function render() {
+  disarm();
   const fxBefore = captureFx();
   const canFlee = game.room.length === 4 && !game.fledLastRoom && game.status === "playing";
   const before = seats;
@@ -102,7 +105,7 @@ function render() {
   show(part("top"), topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
   show(part("hud"), hudMarkup(game, canFlee, sheathed, toggled));
-  show(part("dialog"), selected ? actionModal() : showRules ? rulesModalMarkup(game) : confirmRestart ? confirmRestartMarkup()
+  show(part("dialog"), showRules ? rulesModalMarkup(game) : confirmRestart ? confirmRestartMarkup()
     : game.status !== "playing" ? endModalMarkup(game) : "");
   wakeWeapons(app);
   openDialog();
@@ -127,7 +130,7 @@ function restoreFocus() {
 
 // While a dialog is open, the game behind it can't be reached and its safe choice has the focus. A second tap of
 // a double tap must not land on a dialog that the first one opened, nor on the card behind one that it closed.
-const SETTLE_MS = 300, DEADLY_SETTLE_MS = 500;
+const SETTLE_MS = 300;
 let dialogId = null;
 let dialogOpenedAt = 0;
 let dialogClosedAt = 0;
@@ -138,35 +141,54 @@ function openDialog() {
   if (id) dialogOpenedAt = performance.now(); else dialogClosedAt = performance.now();
   dialogId = id;
   app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = Boolean(id); });
-  if (id) (overlay.querySelector("#cancel-action, #keep-playing") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
+  if (id) (overlay.querySelector("#keep-playing") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
   else restoreFocus();
 }
 app.addEventListener("click", e => {
   if (e.detail === 0 || !e.target.closest(".overlay")) return;
-  const settle = e.target.closest("[data-mode]") ? DEADLY_SETTLE_MS : SETTLE_MS;
-  if (performance.now() - dialogOpenedAt < settle) e.stopPropagation();
+  if (performance.now() - dialogOpenedAt < SETTLE_MS) e.stopPropagation();
 }, true);
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") document.querySelector("#cancel-action, #close-rules, #keep-playing")?.click();
+  if (e.key === "Escape" || e.key === "Tab") disarm();
+  if (e.key === "Escape") document.querySelector("#close-rules, #keep-playing")?.click();
   if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
 });
 
-function actionModal() {
-  const card = game.room.find(c=>c.id===selected);
-  return card ? fightModalMarkup(game, card) : "";
+// The first tap on a fight that would kill you only wakes the skull on its card (ui.css: .armed). Anything else you do
+// puts it back to sleep. The card is changed in place, so its idle and the focus carry on.
+const ARMED_BUZZ_MS = 60;
+function arm(card, mode) {
+  disarm();
+  const el = document.querySelector(`[data-card="${card.id}"]`);
+  const foot = el?.querySelector(".cost");
+  armed = { id: card.id, mode, at: performance.now(), card: el, foot: foot?.outerHTML };
+  // A swipe can choose the other way to fight than a tap would: then the foot shows that one's price meanwhile.
+  if (foot) foot.outerHTML = costMarkup(game, card, sheathed, mode);
+  el?.classList.add("armed");
+  part("heard").textContent = "Deadly. Again to fight.";
+  vibrate([ARMED_BUZZ_MS]);
+}
+function disarm() {
+  if (!armed) return;
+  const { card, foot } = armed;
+  armed = null;
+  card?.classList.remove("armed");
+  const now = card?.querySelector(".cost");
+  if (now && foot) now.outerHTML = foot;
+  part("heard").textContent = "";
 }
 
 // Fight copies still playing from the last room would cover the new cards.
 const clearCopies = () => { dropGruntFights(); dropTierFights(); };
 
 // Play a card at once. A monster is struck with the weapon or fought barehanded; only a fight that would
-// kill the player stops to ask first. The game state moves on immediately, and the skeleton's attack and
+// kill the player waits for a second tap. The game state moves on immediately, and the skeleton's attack and
 // death then play on a copy of its card that ignores the pointer, so input is never blocked.
-function play(cardId, { mode = null, asked = false } = {}) {
+function play(cardId, { mode = null, at = performance.now() } = {}) {
   const card = game.room.find(c => c.id === cardId);
   if (!card || game.status !== "playing") return;
-  toggled = false;
   if (!isMonster(card)) {
+    toggled = false;
     if (isWeapon(card)) sheathed = false;
     const rooms = game.roomsCleared;
     game = resolveCard(game, cardId);
@@ -175,11 +197,14 @@ function play(cardId, { mode = null, asked = false } = {}) {
     return;
   }
   const used = (mode ?? tapMode(game, card, sheathed)) === "weapon" && canStrike(game, card) ? "weapon" : "bare";
-  if (!asked && damageFrom(game, card, used) >= game.health) { selected = cardId; render(); return; }
+  const answer = tapAnswer(game, card, used, armed, at);
+  if (answer === "arm") arm(card, used);
+  if (answer !== "play") return;
+  disarm();
+  toggled = false;
   const cardEl = document.querySelector(`[data-card="${cardId}"]`);
   const before = game;
   game = resolveCard(game, cardId, used);
-  selected = null;
   const refilled = game.roomsCleared > before.roomsCleared && game.room.length > 0;   // a new card lies in its place
   if (refilled) clearCopies();
   const art = skeletonArt(card);
@@ -191,7 +216,6 @@ function play(cardId, { mode = null, asked = false } = {}) {
 function newRun() {
   clearCopies();
   game = createGame();
-  selected = null;
   sheathed = toggled = false;
   confirmRestart = false;
   seats = [];
@@ -213,9 +237,10 @@ window.addEventListener("pointerdown", e => {
 }, true);
 app.addEventListener("pointerdown", e => {
   const id = e.target.closest("[data-card]")?.dataset.card;
+  if (armed && id !== armed.id) disarm();
   const unseen = covered || performance.now() - dialogClosedAt < UNSEEN_MS
     || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
-  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
+  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY, at: performance.now() });
 });
 window.addEventListener("pointercancel", e => { presses.delete(e.pointerId); });
 // Cards act when the finger lifts, with no wait for the browser's click. Up to SWIPE_PX of slip is still a tap.
@@ -223,15 +248,15 @@ window.addEventListener("pointerup", e => {
   const press = presses.get(e.pointerId);
   presses.delete(e.pointerId);
   if (!press || dialogId) return;
-  const { id, x, y } = press;
+  const { id, x, y, at } = press;
   const dx = e.clientX - x, dy = e.clientY - y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id);
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id, { at });
   const monster = "♠♣".includes(id[0]);
-  if (monster && Math.abs(dx) > Math.abs(dy)) play(id, { mode: dx > 0 ? "weapon" : "bare" });
+  if (monster && Math.abs(dx) > Math.abs(dy)) play(id, { mode: dx > 0 ? "weapon" : "bare", at });
   else if (!monster && -dy > Math.abs(dx)) play(id);
 });
 
-const closeDialog = () => { selected = null; showRules = false; confirmRestart = false; render(); };
+const closeDialog = () => { showRules = false; confirmRestart = false; render(); };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
 const ACTIONS = {
   "weapon-btn": () => { sheathed = !sheathed; toggled = true; render(); },
@@ -239,12 +264,11 @@ const ACTIONS = {
   "rules-btn": () => { showRules = true; render(); },
   "restart-btn": () => { if (untouched()) return newRun(); confirmRestart = true; render(); },
   "confirm-restart": newRun, "play-again": newRun,
-  "cancel-action": closeDialog, "close-rules": closeDialog, "keep-playing": closeDialog,
-  "action-overlay": closeDialog, "rules-overlay": closeDialog, "confirm-overlay": closeDialog   // the dimmed backdrop
+  "close-rules": closeDialog, "keep-playing": closeDialog,
+  "rules-overlay": closeDialog, "confirm-overlay": closeDialog   // the dimmed backdrop
 };
 app.addEventListener("click", e => {
   const button = e.target.closest("button");
-  if (button?.dataset.mode) return play(selected, { mode: button.dataset.mode, asked: true });
   if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card) : undefined;   // keyboard and screen readers
   ACTIONS[button ? button.id : e.target.id]?.();
 });

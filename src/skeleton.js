@@ -18,6 +18,21 @@ export function skeletonArt(card) {
   return TIER_NAMES[card.rank] ? { kind: "tier", rank: card.rank } : null;
 }
 
+// The key frames of a fight that is played at speed, from its frames already shortened to fit. Each clip keeps the time
+// it had, and so does the moment of the blow, so the effects (fx-timing.js) still land on it.
+export function keyFrames(frames, keys, hit) {
+  const out = [];
+  for (const clip of new Set(frames.map((f) => f.clip))) {
+    const all = frames.filter((f) => f.clip === clip);
+    const picks = keys?.[clip];
+    if (!picks) { out.push(...all); continue; }
+    const sum = (list) => list.reduce((ms, f) => ms + f.ms, 0);
+    const before = clip === "attack" ? sum(all.slice(0, hit)) : sum(all) / picks.length;
+    picks.forEach((i, k) => out.push({ ...all[i], ms: k === 0 ? before : (sum(all) - before) / (picks.length - 1) }));
+  }
+  return out;
+}
+
 // Which animations a higher-tier skeleton plays after a fight, chosen like the grunt's: it attacks when
 // it deals damage, then dies, with the full collapse for big moments (the fight that ends the room or the
 // dungeon) and the short death otherwise. If the hero falls, it only attacks.
