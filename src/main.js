@@ -149,7 +149,8 @@ app.addEventListener("click", e => {
   if (performance.now() - dialogOpenedAt < SETTLE_MS) e.stopPropagation();
 }, true);
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { disarm(); document.querySelector("#close-rules, #keep-playing")?.click(); }
+  if (e.key === "Escape" || e.key === "Tab") disarm();
+  if (e.key === "Escape") document.querySelector("#close-rules, #keep-playing")?.click();
   if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
 });
 
@@ -183,7 +184,7 @@ const clearCopies = () => { dropGruntFights(); dropTierFights(); };
 // Play a card at once. A monster is struck with the weapon or fought barehanded; only a fight that would
 // kill the player waits for a second tap. The game state moves on immediately, and the skeleton's attack and
 // death then play on a copy of its card that ignores the pointer, so input is never blocked.
-function play(cardId, { mode = null } = {}) {
+function play(cardId, { mode = null, at = performance.now() } = {}) {
   const card = game.room.find(c => c.id === cardId);
   if (!card || game.status !== "playing") return;
   if (!isMonster(card)) {
@@ -196,7 +197,7 @@ function play(cardId, { mode = null } = {}) {
     return;
   }
   const used = (mode ?? tapMode(game, card, sheathed)) === "weapon" && canStrike(game, card) ? "weapon" : "bare";
-  const answer = tapAnswer(game, card, used, armed, performance.now());
+  const answer = tapAnswer(game, card, used, armed, at);
   if (answer === "arm") arm(card, used);
   if (answer !== "play") return;
   disarm();
@@ -239,7 +240,7 @@ app.addEventListener("pointerdown", e => {
   if (armed && id !== armed.id) disarm();
   const unseen = covered || performance.now() - dialogClosedAt < UNSEEN_MS
     || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
-  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
+  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY, at: performance.now() });
 });
 window.addEventListener("pointercancel", e => { presses.delete(e.pointerId); });
 // Cards act when the finger lifts, with no wait for the browser's click. Up to SWIPE_PX of slip is still a tap.
@@ -247,11 +248,11 @@ window.addEventListener("pointerup", e => {
   const press = presses.get(e.pointerId);
   presses.delete(e.pointerId);
   if (!press || dialogId) return;
-  const { id, x, y } = press;
+  const { id, x, y, at } = press;
   const dx = e.clientX - x, dy = e.clientY - y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id);
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id, { at });
   const monster = "♠♣".includes(id[0]);
-  if (monster && Math.abs(dx) > Math.abs(dy)) play(id, { mode: dx > 0 ? "weapon" : "bare" });
+  if (monster && Math.abs(dx) > Math.abs(dy)) play(id, { mode: dx > 0 ? "weapon" : "bare", at });
   else if (!monster && -dy > Math.abs(dx)) play(id);
 });
 

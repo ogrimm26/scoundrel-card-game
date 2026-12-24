@@ -103,11 +103,13 @@ html body .playing-card .card-center>*{flex:none}
 #app .cost .gothic{height:calc(12px*2)}
 #app .cost:is(.hurts,.heals,.deadly) .gothic{margin-left:16px}
 #app .cost:is(.hurts,.heals,.deadly):before,#app .cost.heals:after{content:"";position:absolute;left:24px;top:50%;width:10px;height:4px;margin-top:-2px;background:currentColor;box-shadow:2px 2px 0 var(--ink)}
-#app .cost.deadly:before{left:38px}
-#app .cost.deadly .px-icon{margin:-4px 0}   /* the skull stands on the numerals' line */
+#app .cost.deadly:before{left:34px}
+#app .cost.deadly .gothic{margin-left:12px}
+/* The skull glows in the number's own colour, and stands on its line. */
+#app .cost.deadly .px-icon{margin:-4px 0;background:url("./assets/ui/skull_ember.png") 0 0/100% 100%}
 #app .cost.heals:after{width:4px;height:10px;left:27px;margin-top:-5px;box-shadow:none}
-#app .cost.hurts{color:var(--bone-light)}
-#app .cost.deadly,#app .cost.heals{color:var(--ember)}
+#app .cost:is(.hurts,.heals){color:var(--bone-light)}
+#app .cost.deadly{color:var(--ember)}   /* on a card's foot, this colour means death and nothing else */
 html body .playing-card .card-center{bottom:22px}
 
 /* A fight that would kill you takes a second tap. The first wakes the skull: it hops, and the card has a rim of its own

@@ -15,8 +15,10 @@
   /* An odd number of art pixels across, so the crest, arch and foot have a true middle. */
   #app .room-cards.room-cards{grid-template-columns:repeat(var(--cols),calc(max(round(down,calc(var(--card-h)/1.4 - 2px),4px),min(calc(var(--card-min) - 2px),round(down,calc(var(--share) - 2px),4px))) + 2px))}
 }
+/* Short phones: a hair lower, so the heads clear the crest. */
+@media(max-height:660px) and (orientation:portrait){.playing-card{--lift:8px}}
 /* The alcove is drawn for cards up to 222px wide. */
-@media(orientation:portrait) and (min-height:1340px){#app .room-table.room-table{--card-max:310px}}
+@media(orientation:portrait) and (min-height:1200px){#app .room-table.room-table{--card-max:310px}}
 
 .suit-spade{--frame:url("./assets/cards/frame_spade.png");--crest:url("./assets/cards/crest_spade.png");--foot:url("./assets/cards/foot_spade.png");--arch:url("./assets/cards/arch_spade.png");--jamb:url("./assets/cards/jamb_spade.png");--pool:url("./assets/cards/pool_spade.png");--floor:url("./assets/cards/floor_spade.png");--back:#2b1a38;--shade:#1d1129;--face:#3a2347}
 .suit-club{--frame:url("./assets/cards/frame_club.png");--crest:url("./assets/cards/crest_club.png");--foot:url("./assets/cards/foot_club.png");--arch:url("./assets/cards/arch_club.png");--jamb:url("./assets/cards/jamb_club.png");--pool:url("./assets/cards/pool_club.png");--floor:url("./assets/cards/floor_club.png");--back:#1c2436;--shade:#121826;--face:#283249}
