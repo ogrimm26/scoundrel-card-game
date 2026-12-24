@@ -16,6 +16,7 @@ import * as browserStore from "./store.js";
 export const STATS_KEY = "scoundrel.stats";
 export const IDLE_MS = 60_000;
 export const DECK_SIZE = 44;
+const RECORD_AFTER = 3;   // losses before one can be "your closest yet"
 
 const COUNTS = ["won", "lost", "left", "ms", "slain", "blocked", "healed", "streak", "bestStreak", "bestHealth"];
 const whole = (n) => Number.isFinite(n) && n > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n)) : 0;
@@ -40,7 +41,8 @@ export const loadStats = (store = browserStore) => parseStats(store.read(STATS_K
 const add = (o, key) => { o[key] = (o[key] ?? 0) + 1; };
 
 export function createRecord({ store = browserStore, now = () => performance.now() } = {}) {
-  let run = null;      // { moves, ms, unsaved: { ms, slain, blocked, healed } }
+  let run = null;      // { moves, ms, slain, blocked, unsaved: { ms, slain, blocked, healed } }
+  let ended = null;    // what the end screen says of the run that has just ended
   let mark = null;     // when the clock was last read; null while it stands still
 
   const nothing = () => ({ ms: 0, slain: 0, blocked: 0, healed: 0 });
@@ -64,14 +66,19 @@ export function createRecord({ store = browserStore, now = () => performance.now
     store.write(STATS_KEY, JSON.stringify(stats));
   }
 
+  const end = (records) => { ended = { ms: run.ms, slain: run.slain, blocked: run.blocked, records }; };
+
   return {
+    // The run that has just ended: its time, its fights, and which of your records it beat. Null while one is played.
+    ended: () => ended,
     // A new run was dealt. counted is false for the lesson. A run left halfway is given up.
     start(counted = true) {
       if (run?.moves) {
         clock();
         save((s) => { s.left += 1; s.streak = 0; });
       }
-      run = counted ? { moves: 0, ms: 0, unsaved: nothing() } : null;
+      run = counted ? { moves: 0, ms: 0, slain: 0, blocked: 0, unsaved: nothing() } : null;
+      ended = null;
       if (mark !== null) mark = now();
     },
     touch: clock,
@@ -86,12 +93,16 @@ export function createRecord({ store = browserStore, now = () => performance.now
       const { cardId, mode } = after.lastAction ?? {};
       const card = after.actionsThisRoom === 0 && after.fledLastRoom ? null : before.room.find((c) => c.id === cardId);
       if (card && isMonster(card) && after.status !== "lost") {   // what kills you is not slain
+        const blocked = card.rank - damageFrom(before, card, mode);
+        run.slain += 1;
+        run.blocked += blocked;
         run.unsaved.slain += 1;
-        run.unsaved.blocked += card.rank - damageFrom(before, card, mode);
+        run.unsaved.blocked += blocked;
       }
       if (card && isPotion(card)) run.unsaved.healed += after.health - before.health;
       if (after.status === "won") {
         save((s) => {
+          end({ first: !s.won, health: s.won > 0 && after.health > s.bestHealth, quick: s.fastest !== null && Math.floor(run.ms) < s.fastest });
           s.won += 1;
           s.streak += 1;
           s.bestStreak = Math.max(s.bestStreak, s.streak);
@@ -101,6 +112,7 @@ export function createRecord({ store = browserStore, now = () => performance.now
         run = null;
       } else if (after.status === "lost") {
         save((s) => {
+          end({ closest: s.lost >= RECORD_AFTER && remainingCards(after) < closestFall(s) });
           s.lost += 1;
           s.streak = 0;
           add(s.falls, remainingCards(after));

@@ -133,3 +133,9 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - [Kaiko-Roku — Pixel Art Tutorial 3](https://kaikoroku.wixsite.com/kaiko-roku/pixel-art-tutorial-3): a head/body/arms layered idle, progressive pixel offsets, and in-between cleanup.
 - [AnimSchool — Breathing Life into Idle Animations](https://blog.animschool.edu/2024/06/14/breathing-life-into-idle-animations/): base loop, body-driven overlap, secondary motion, and variation across several loops.
 - [Adafruit — Sprite Animation Fundamentals](https://learn.adafruit.com/makecode-arcade-pixel-animation/sprite-animation-fundamentals): idle as a reusable game animation cycle, from breathing/blinking to more expressive fidgets.
+
+## The end of a run
+
+- Both endings show the same castle, so the picture tells you which one you got: sunlit, its gate open, for a win; black under a blood moon, with the skeleton that killed you before it, for a loss. The words under it stay short.
+- The three figures are ones that differ between runs. A figure that beats all your runs so far is gold, and the line says which record it is.
+- The castle is drawn by `tools/ui/end_scene.py`; what the screen says is in `src/end.js`.

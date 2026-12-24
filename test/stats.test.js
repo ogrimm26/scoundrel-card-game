@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, resolveCard, fleeRoom, isMonster } from "../src/game.js";
 import { createRecord, parseStats, loadStats, percent, duration, nemesis, closestFall, typicalFall, fallSteps, winRate, runsOf, STATS_KEY, IDLE_MS } from "../src/stats.js";
+import { endSummary, clockFace } from "../src/end.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const at = (room, extra = {}) => ({ ...createGame(), deck: [], room, ...extra });
@@ -170,4 +171,44 @@ test("figures read plainly", () => {
   const steps = fallSteps({ falls: { 44: 1, 41: 1, 40: 1, 1: 4 } });
   assert.equal(steps.length, 11);
   assert.deepEqual([steps[0].n, steps[1].n, steps[10].n], [2, 1, 4]);
+});
+
+test("the end screen hears of the run that ended, and which records it beat", () => {
+  const memory = new Map();
+  const store = { read: (k) => memory.get(k) ?? null, write: (k, v) => { memory.set(k, v); } };
+  let t = 0;
+  const record = createRecord({ store, now: () => t });
+  const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
+  const finish = (health, foe, ms, deck = []) => {
+    const before = { ...createGame(), room: [card("♠", foe)], deck, health, actionsThisRoom: 1 };
+    record.start();
+    assert.equal(record.ended(), null);
+    record.resume();
+    t += ms;
+    record.move(before, resolveCard(before, `♠-${foe}`, "bare"));
+    return record.ended();
+  };
+  assert.deepEqual(finish(10, 4, 30_000), { ms: 30_000, slain: 1, blocked: 0, records: { first: true, health: false, quick: false } });
+  assert.deepEqual(finish(10, 4, 30_000).records, { first: false, health: false, quick: false });
+  assert.deepEqual(finish(12, 4, 20_000).records, { first: false, health: true, quick: true });
+  const filler = Array.from({ length: 9 }, (_, i) => card("♥", i + 2));
+  for (let i = 0; i < 3; i += 1) assert.equal(finish(3, 9, 5_000, filler).records.closest, false);
+  assert.equal(finish(3, 9, 5_000, filler.slice(0, 4)).records.closest, true);
+  assert.equal(finish(3, 9, 5_000, filler.slice(0, 4)).records.closest, false);
+});
+
+test("the end screen names the killer and shows three figures", () => {
+  const run = { ms: 281_000, slain: 8, blocked: 14, records: {} };
+  const lost = resolveCard({ ...createGame(), room: [{ suit: "♠", rank: 13, id: "♠-13" }], health: 5 }, "♠-13", "bare");
+  const loss = endSummary(lost, run);
+  assert.equal(loss.killer.rank, 13);
+  assert.equal(loss.line, "Slain by the K♠.");
+  assert.deepEqual(loss.figures.map((f) => `${f.label} ${f.value}`), ["Cards left 41", "Slain 8", "Time 4:41"]);
+  const win = (records) => endSummary({ ...createGame(), status: "won", health: 7 }, { ...run, records });
+  assert.equal(win({}).line, "All 44 cards cleared.");
+  assert.equal(win({ health: true }).line, "Your healthiest win yet.");
+  assert.deepEqual(win({ health: true }).figures.map((f) => Boolean(f.best)), [true, false, false]);
+  assert.equal(win({ health: true, quick: true }).line, "Your best win yet.");
+  assert.deepEqual([clockFace(281_999), clockFace(59_000), clockFace(6_600_000)], [
+    { label: "Time", value: "4:41" }, { label: "Time", value: "0:59" }, { label: "Minutes", value: "110" }]);
 });

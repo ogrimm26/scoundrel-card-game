@@ -9,6 +9,7 @@ import { lastKill, strikeLimit, tapMode, damageFrom, healingFrom } from "./arms.
 import { skeletonArt } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
 import { weaponIcon } from "./weapon-view.js";
+import { endSummary } from "./end.js";
 
 // Text with its suits drawn as the cards' own pixel pips: the text font has none, and a phone would
 // fall back to its emoji.
@@ -189,17 +190,21 @@ export function confirmRestartMarkup() {
     </div>`);
 }
 
-export function endModalMarkup(game) {
+// The end of a run: the same castle in the sun, or in darkness with the skeleton that killed you before it. run: what the record says of it (stats.js: ended).
+export function endModalMarkup(game, run) {
   const won = game.status === "won";
-  const stat = (label, value) => `<div class="end-stat"><b>${gothicText(String(value))}</b><span>${label}</span></div>`;
-  return modal("end-overlay", won ? "You made it out" : "The dungeon wins", `<span class="end-emblem">${icon(won ? "flee" : "skull")}</span>
-    <h2>${won ? "You made it out" : "The dungeon wins"}</h2>
-    <p class="modal-copy">${won ? "Against all odds, you survived all 44 cards." : "Your adventure ends here. Every run teaches you something."}</p>
-    <div class="end-stats">${stat("Health", game.health)}${stat("Rooms", game.roomsCleared)}${stat("Cards left", remainingCards(game))}</div>
+  const { killer, line, figures } = endSummary(game, run);
+  const tile = ({ label, value, best }) => `<div class="end-stat${best ? " best" : ""}"><b aria-hidden="true">${gothicText(value)}</b><span><span class="sr">${value} </span>${label}</span></div>`;
+  const title = won ? "You made it out" : "The dungeon wins";
+  const art = skeletonArt(killer);
+  return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-view"></i>${art ? art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank) : ""}</div>
+    <div><h2>${title}</h2>
+    <p class="modal-copy">${rich(line)}</p>
+    <div class="end-stats">${figures.map(tile).join("")}</div>
     <div class="choice-list two">
       <button class="px-btn" id="end-stats">${icon("stats")}<span>Stats</span></button>
       <button class="px-btn primary" id="play-again">${icon("restart")}<span>Play again</span></button>
-    </div>`, { cls: `end-modal ${won ? "won" : "lost"}` });
+    </div></div>`, { cls: `end-modal run-end ${won ? "won" : "lost"}` });
 }
 
 export const statsModalMarkup = (body) => modal("stats-overlay", "Stats", body, { close: "close-stats", cls: "stats-modal" });

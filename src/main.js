@@ -22,6 +22,7 @@ import { createRecord } from "./stats.js";
 import { statsMarkup } from "./stats-view.js";
 import { LESSON, GOAL, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
 import "./tutorial.css";
+import "./end.css";
 import "./atmosphere.css";   // last, over ui.css and cards.css
 
 const record = createRecord();   // what the Stats page counts
@@ -121,7 +122,7 @@ function render() {
     : showStats ? statsModalMarkup(statsMarkup())
     : showRules ? rulesModalMarkup(game)
     : lesson !== null && !step ? lessonDoneMarkup() : confirmRestart ? confirmRestartMarkup()
-    : game.status !== "playing" ? endModalMarkup(game) : "");
+    : game.status !== "playing" ? endModalMarkup(game, record.ended()) : "");
   wakeWeapons(app);
   point(step);
   openDialog();
