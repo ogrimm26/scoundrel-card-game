@@ -78,10 +78,10 @@ html body:before,html body:after{display:none}
 
 /* ---- the room: cards straight on the scene, two by two on a phone, four in a row when wide ----
    --card-h is the largest height that fits the space left, kept even so 2x pixels stay whole.
-   --flame is the room the card's flame needs above it.
+   --flame is the room the card's flame needs above it. The alcove art is drawn for cards up to 222px wide, 310 tall.
    --card-min is the narrowest card that holds the 48px art with its longest reach, blade out and shaken. Where a
    short phone leaves less height, the card stays this wide (if two fit) and only gets less tall. */
-#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:30vh;--card-min:138px;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:min(30vh,310px);--card-min:138px;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
 #app .room-table:before,#app .room-table:after{display:none}
 #app .room-cards{--fit:min(calc((100cqh - 10px)/var(--rows) - var(--flame)),calc((100cqw - 16px - var(--gap)*(var(--cols) - 1))/var(--cols)*1.4),var(--card-max));
   --card-h:var(--fit);height:100%;min-height:0;display:grid;justify-content:center;align-content:end;gap:var(--flame) var(--gap);padding:var(--flame) 0 10px;
@@ -207,7 +207,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .end-stat span{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
 
 /* Short upright phones: tighter gaps so the cards keep their size. */
-@media(max-height:700px) and (orientation:portrait){
+@media(max-height:800px) and (orientation:portrait){
   #app .room-table{--flame:26px}
 }
 
@@ -218,6 +218,8 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
   #app .game-shell{padding:0 12px 12px}
   #app .hud{max-width:760px;grid-template-columns:minmax(0,auto) minmax(0,1fr);column-gap:16px}
   #app .hp,#app .arms{grid-column:1}
+  #app .arms{grid-template-columns:auto auto minmax(102px,1fr) 60px}
+  #app .px-topbar{align-items:flex-start}
   #app .arms{grid-row:2}
   #app .narration{grid-row:1/3;grid-column:2;-webkit-line-clamp:4}
 }

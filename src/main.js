@@ -29,6 +29,7 @@ let lesson = tutorialOn() ? 0 : null;   // the lesson's step, or null in a real 
 let game = lesson === null ? createGame() : tutorialGame();
 let armed = null;       // the deadly fight that has had its first tap: { id, mode, at, card, foot }
 let showMenu = false;
+let lessonAsked = false;   // the tutorial was switched on in this menu, so closing it deals the lesson
 let showRules = false;
 let showStats = false;
 let confirmRestart = false;
@@ -272,7 +273,7 @@ function newRun() {
   game = lesson === null ? createGame() : tutorialGame();
   record.start(lesson === null);
   sheathed = toggled = false;
-  confirmRestart = showStats = showMenu = false;
+  confirmRestart = showStats = showMenu = lessonAsked = false;
   seats = [];
   render();
 }
@@ -312,7 +313,7 @@ window.addEventListener("pointerup", e => {
 });
 
 const closeDialog = () => {
-  const lessonNext = showMenu && tutorialOn() && untouched();
+  const lessonNext = lessonAsked && lesson === null && tutorialOn() && untouched();
   showMenu = showRules = showStats = confirmRestart = false;
   if (lessonNext) newRun(); else render();
 };
@@ -330,7 +331,7 @@ const ACTIONS = {
     render();
   },
   "skip-lesson": () => { if (performance.now() - stepAt > SKIP_GUARD_MS) { setTutorialOn(false); newRun(); } },
-  "menu-btn": () => { showMenu = true; render(); },
+  "menu-btn": () => { if (performance.now() - dialogClosedAt < SETTLE_MS) return; showMenu = true; render(); },
   "close-menu": closeDialog, "menu-overlay": closeDialog,
   "stats-btn": () => { record.save(); showMenu = false; showStats = true; render(); },
   "end-stats": () => { showStats = true; render(); },
@@ -338,6 +339,7 @@ const ACTIONS = {
   "tutorial-switch": () => {
     const on = !tutorialOn();
     setTutorialOn(on);
+    lessonAsked = on;
     setSwitch(document.getElementById("tutorial-switch"), on, tutorialText(on, untouched()));
   },
   "buzz-switch": () => {

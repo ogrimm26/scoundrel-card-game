@@ -37,6 +37,15 @@
 #app .menu-overlay{display:grid;place-items:start end;align-content:start;gap:6px;
   padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 8px}
 #app .menu{width:min(100%,300px);padding:0 4px}
+/* Held sideways, the button sits a little lower, and a phone gets the rows in two columns beside it. */
+@media(orientation:landscape){#app .menu-overlay{padding-top:calc(6px + env(safe-area-inset-top))}}
+@media(orientation:landscape) and (max-height:520px){
+  #app .menu-overlay{grid-template-columns:minmax(0,1fr) 48px}
+  #app #close-menu{grid-area:1/2}
+  #app .menu.menu{grid-area:1/1;width:min(100%,560px)}
+  #app .menu ul{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}
+  #app .menu.menu li:nth-child(2){border-top:0}
+}
 #app .menu ul{list-style:none;margin:0;padding:0}
 #app .menu li+li{border-top:2px solid #5a3c2c}
 #app .menu li button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:8px 0;border:0;background:none;color:var(--bone);text-align:left;
@@ -53,4 +62,5 @@
 #app .end-modal .choice-list.two{grid-template-columns:auto minmax(0,1fr)}
 
 /* The narrowest phones: the count goes under the title. */
-@media(max-width:347px){#app .px-topbar{height:44px}#app .wordmark{display:grid;gap:2px;margin-top:0}#app .place{top:0}}
+@media(max-width:347px){#app .px-topbar{height:44px}#app .wordmark{display:grid;gap:2px;margin-top:0}#app .place{top:0}
+  #app .arms{grid-template-columns:auto auto minmax(0,1fr) 48px}#app #flee-btn{width:48px}#app .arms .hud-label:nth-child(3),#app .reach{margin-left:8px}}

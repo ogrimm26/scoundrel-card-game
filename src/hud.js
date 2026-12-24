@@ -72,7 +72,7 @@ export function tapLabel(game, card, sheathed) {
 
 function reachMarkup(game, sheathed) {
   const limit = strikeLimit(game);
-  if (limit === null || sheathed) return "<b>Barehanded</b>";
+  if (limit === null || sheathed) return "<b>Bare hands</b>";
   if (limit === Infinity) return "<b>Any monster</b>";
   if (limit < 2) return "<b>Nothing more</b>";
   return `<b>${gothicText(rankLabel(limit))}<span>${limit === 2 ? "only" : "or lower"}</span></b>`;
@@ -156,9 +156,9 @@ export const buzzText = (on) => on ? "On. A short buzz for each move." : "Off.";
 // phones that can vibrate, and null elsewhere.
 export function menuMarkup({ tutorial, buzz = null }) {
   const go = (id, picture, name) => `<li><button id="${id}">${icon(picture)}<b>${name}</b></button></li>`;
-  return `<div class="overlay px-overlay menu-overlay" id="menu-overlay">
+  return `<div class="overlay px-overlay menu-overlay" id="menu-overlay" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="px-btn icon-only" id="close-menu" aria-label="Close the menu">${icon("close")}</button>
-    <div class="panel menu" role="dialog" aria-modal="true" aria-label="Menu"><ul>
+    <div class="panel menu"><ul>
       ${go("stats-btn", "stats", "Stats")}
       ${go("rules-btn", "book", "How to play")}
       ${go("restart-btn", "restart", "New run")}
