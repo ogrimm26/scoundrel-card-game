@@ -7,12 +7,15 @@ import { skeletonArt, tierClips } from "./skeleton.js";
 import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
-import { icon, topbarMarkup, hudMarkup, costMarkup, tapLabel, fightModalMarkup, rulesModalMarkup, confirmRestartMarkup, endModalMarkup } from "./hud.js";
+import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, fightModalMarkup, rulesModalMarkup, confirmRestartMarkup, endModalMarkup } from "./hud.js";
 import { canStrike, damageFrom, tapMode } from "./arms.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
 import { captureFx, playFx } from "./fx.js";
+import { weaponArt } from "./weapon.js";
+import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
+import "./cards.css";
 
 let game = createGame();
 let selected = null;
@@ -38,8 +41,7 @@ function cardArt(card) {
       <rect x="3" y="13" width="10" height="2" fill="#292a25"/>
     </svg>`;
   }
-  if (isPotion(card)) return potionCardArt(card);
-  return `<span class="card-art plain-weapon">${icon("sword")}</span>`;
+  return potionCardArt(card);
 }
 
 function cardMarkup(card, index) {
@@ -48,9 +50,10 @@ function cardMarkup(card, index) {
   const tone = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
   const disabled = game.status !== "playing";
   const skeleton = skeletonArt(card);
+  const weapon = weaponArt(card);
   const cornerTop = `<span class="corner">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
   const cornerBottom = `<span class="corner bottom">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
-  const open = `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton ? " skeleton-card" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}`;
+  const open = `<button class="playing-card ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}`;
   if (skeleton) {
     // Skeleton monsters: the pixel card frame, the animated skeleton centred, gothic indexes.
     const art = skeleton.kind === "grunt" ? gruntArt(skeleton.weapon) : tierArt(skeleton.rank);
@@ -60,6 +63,7 @@ function cardMarkup(card, index) {
     ${cornerBottom}
   </button>`;
   }
+  if (weapon) return `${open}${cornerTop}<span class="card-center">${weaponCardArt(card)}</span>${cornerBottom}</button>`;
   return `${open}
     ${cornerTop}
     ${cardArt(card)}
@@ -99,6 +103,7 @@ function render() {
   show(part("hud"), hudMarkup(game, canFlee, sheathed, toggled));
   show(part("dialog"), selected ? actionModal() : showRules ? rulesModalMarkup(game) : confirmRestart ? confirmRestartMarkup()
     : game.status !== "playing" ? endModalMarkup(game) : "");
+  wakeWeapons(app);
   openDialog();
   updateScene(game);
   playFx(game, fxBefore);

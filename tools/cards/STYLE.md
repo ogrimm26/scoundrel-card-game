@@ -1,0 +1,40 @@
+# The look: a gilded reliquary
+
+Every card is a small shrine: an ebony frame with aged-gold corners, a jewel for its suit on the top rail, and a
+gothic stone alcove in the suit's own dusk tint with a pool of light behind the figure. The dock, dialogs, buttons
+and the weapons' fittings are made of the same gold, so the whole screen reads as one crafted object.
+
+## Colours (dark to light)
+
+| Ramp | Colours | Used for |
+| --- | --- | --- |
+| Gold | `2e1c20 5a3c2c 8e6a34 cba352 f6e3a4` | corners, crests, rims, hilts. Fittings only, never a fill |
+| Ebony | `1b0f22 211527 2f1f38 453050` | card frames, panel mouldings. `1b0f22` is the shared ink outline |
+| Spade face, jewel | `1d1129 2b1a38 3a2347 4a2f5a 5d3f70`, `4b2c86 a874f0 dcc6ff` | the Dusk violet, amethyst |
+| Club face, jewel | `121826 1c2436 283249 37445f 4a5b78`, `1f4f4c 4a9a86 a9dfc4` | slate, verdigris |
+| Heart face, jewel | `261020 36182f 482140 5c2d50 733d62`, `74283b c8424f f2907f` | plum, ruby |
+| Diamond face, jewel | `161330 221d43 302a58 403a70 514b86`, `3b5488 7fa9dc dff0ff` | indigo, ice |
+| Steel | `2f3a5e 52668f 97aecd dfebf8`, glint `fffaf0` | blades |
+| Oak | `4a2a2c 7d4a38 b27a50` | spear shafts |
+
+`a874f0` is the enchanted violet: only the blades of 6 and 10 and the spade's jewel use it.
+
+## Rules
+
+1. Colour comes from a ramp above or the skeletons' palette. Steps are hard: no blur, opacity or smooth gradients.
+2. Everything sits on whole art pixels at 2x. Card widths are an odd number of art pixels, so centred parts have a middle.
+3. Light comes from the upper left: lit edges face up and left on every corner, including mirrored ones.
+4. Ornament lives on the frame, crest, foot and arcade. The wall behind the figure and the rank stays quiet, at least
+   two steps darker than the figure. Potions and weapons get the darker pool, because glass, gold and the violet glow
+   sink into the lightest tone.
+5. A suit is told by four things together: jewel shape, corner stones, arch shape and wall tint.
+6. A higher rank only adds details to a weapon. Its silhouette never changes.
+7. The violet flame burns on monsters only.
+
+## Making the art
+
+    python3 -I tools/cards/make_cards.py src/assets/cards
+    python3 -I tools/weapons/export.py .
+    python3 -I tools/ui/ui_kit.py src/assets/ui PREVIEW_DIR
+
+Each checks its colours; the weapon export also looks for stray pixels. `src/cards.css` puts the layers together.

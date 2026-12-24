@@ -1,0 +1,14 @@
+/* Weapon cards (diamonds 2 to 10): the skeleton card's pixel frame and Dusk violet face, with the weapon
+   floating in the same 48px art box. --a scales the sprite (2 on desktop, 1 on phones, set by skeleton.css). */
+.playing-card.weapon-card.weapon .corner{color:#f2907f;--gothic-shadow:#1d1024}
+.weapon-art{position:relative;display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));image-rendering:pixelated}
+.weapon-shadow,.weapon-float,.weapon-sprite{position:absolute;inset:0;display:block;image-rendering:pixelated}
+.weapon-shadow{background:0 0/calc(96px*var(--a)) 100% no-repeat;animation:weapon-shadow var(--wf-dur,1.5s) step-end var(--wf-delay,0s) infinite}
+.weapon-float{animation:weapon-float var(--wf-dur,1.5s) step-end var(--wf-delay,0s) infinite}
+.weapon-sprite{background:0 0/100% 100% no-repeat}
+@keyframes weapon-float{0%{transform:none}60%{transform:translateY(calc(-1px*var(--a)))}}
+@keyframes weapon-shadow{0%{background-position-x:0}60%{background-position-x:calc(-48px*var(--a))}}
+/* HUD icon: a 16px cell of the icon sheet at --wi (default 2) */
+.weapon-icon{--wi:2;display:inline-block;width:calc(16px*var(--wi));height:calc(16px*var(--wi));background-repeat:no-repeat;
+  background-size:calc(64px*var(--wi)) calc(32px*var(--wi));background-position:calc(-16px*var(--wi)*var(--wi-x)) calc(-16px*var(--wi)*var(--wi-y));image-rendering:pixelated}
+@media(prefers-reduced-motion:reduce){.weapon-shadow,.weapon-float{animation:none}}
