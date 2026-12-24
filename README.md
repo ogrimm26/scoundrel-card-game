@@ -52,3 +52,7 @@ npm run build
 ## Credits
 
 Scoundrel was designed by Zach Gage and Kurt Bieg. This is an independent implementation. Text is set in Jersey 10 and Jacquard 12 (SIL Open Font License, see `src/assets/fonts`).
+
+## Copyright
+
+Copyright (c) 2026 ogrimm26. All rights reserved. The code is here to look at, not to reuse: see [COPYRIGHT.md](COPYRIGHT.md).
