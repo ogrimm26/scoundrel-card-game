@@ -8,7 +8,7 @@ import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
 import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
-  statsModalMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText } from "./hud.js";
+  statsModalMarkup, menuMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
 import { vibrate, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
@@ -28,6 +28,7 @@ const record = createRecord();   // what the Stats page counts
 let lesson = tutorialOn() ? 0 : null;   // the lesson's step, or null in a real run
 let game = lesson === null ? createGame() : tutorialGame();
 let armed = null;       // the deadly fight that has had its first tap: { id, mode, at, card, foot }
+let showMenu = false;
 let showRules = false;
 let showStats = false;
 let confirmRestart = false;
@@ -115,8 +116,9 @@ function render() {
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
   show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL)));
-  show(part("dialog"), showStats ? statsModalMarkup(statsMarkup())
-    : showRules ? rulesModalMarkup(game, { tutorial: { on: tutorialOn(), now: untouched() }, buzz: hapticsUsable() ? hapticsEnabled() : null })
+  show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, buzz: hapticsUsable() ? hapticsEnabled() : null })
+    : showStats ? statsModalMarkup(statsMarkup())
+    : showRules ? rulesModalMarkup(game)
     : lesson !== null && !step ? lessonDoneMarkup() : confirmRestart ? confirmRestartMarkup()
     : game.status !== "playing" ? endModalMarkup(game) : "");
   wakeWeapons(app);
@@ -160,11 +162,12 @@ function openDialog() {
 }
 app.addEventListener("click", e => {
   if (e.detail === 0 || !e.target.closest(".overlay")) return;
+  if (dialogId === "menu-overlay" && e.target.closest(".menu")) return;   // the menu opens away from the finger
   if (performance.now() - dialogOpenedAt < SETTLE_MS) e.stopPropagation();
 }, true);
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" || e.key === "Tab") disarm();
-  if (e.key === "Escape") document.querySelector("#close-rules, #close-stats, #keep-playing")?.click();
+  if (e.key === "Escape") document.querySelector("#close-menu, #close-rules, #close-stats, #keep-playing")?.click();
   if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
 });
 
@@ -269,7 +272,7 @@ function newRun() {
   game = lesson === null ? createGame() : tutorialGame();
   record.start(lesson === null);
   sheathed = toggled = false;
-  confirmRestart = showStats = false;
+  confirmRestart = showStats = showMenu = false;
   seats = [];
   render();
 }
@@ -309,8 +312,8 @@ window.addEventListener("pointerup", e => {
 });
 
 const closeDialog = () => {
-  const lessonNext = showRules && tutorialOn() && untouched();
-  showRules = showStats = confirmRestart = false;
+  const lessonNext = showMenu && tutorialOn() && untouched();
+  showMenu = showRules = showStats = confirmRestart = false;
   if (lessonNext) newRun(); else render();
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
@@ -327,9 +330,11 @@ const ACTIONS = {
     render();
   },
   "skip-lesson": () => { if (performance.now() - stepAt > SKIP_GUARD_MS) { setTutorialOn(false); newRun(); } },
-  "stats-btn": () => { record.save(); showStats = true; render(); },
+  "menu-btn": () => { showMenu = true; render(); },
+  "close-menu": closeDialog, "menu-overlay": closeDialog,
+  "stats-btn": () => { record.save(); showMenu = false; showStats = true; render(); },
   "end-stats": () => { showStats = true; render(); },
-  "rules-btn": () => { showRules = true; render(); },
+  "rules-btn": () => { showMenu = false; showRules = true; render(); },
   "tutorial-switch": () => {
     const on = !tutorialOn();
     setTutorialOn(on);
@@ -341,7 +346,7 @@ const ACTIONS = {
     setSwitch(document.getElementById("buzz-switch"), on, buzzText(on));
     if (on) vibrate([30]);
   },
-  "restart-btn": () => { if (untouched()) return newRun(); confirmRestart = true; render(); },
+  "restart-btn": () => { if (untouched()) return newRun(); showMenu = false; confirmRestart = true; render(); },
   "confirm-restart": newRun, "play-again": newRun, "first-run": newRun,
   "close-rules": closeDialog, "close-stats": closeDialog, "stats-overlay": closeDialog, "keep-playing": closeDialog,
   "rules-overlay": closeDialog, "confirm-overlay": closeDialog   // the dimmed backdrop

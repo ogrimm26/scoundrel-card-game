@@ -8,8 +8,10 @@
 #app .room-cards .pointer{top:-36px}
 #app :is(.socket,.px-btn).pointed{position:relative}
 #app .px-btn.pointed{outline-offset:0}
-#app .arms:has(.socket.pointed) .hud-label:first-child{visibility:hidden}
+#app .arms:has(.socket.pointed) .hud-label:first-child,#app .arms:has(#flee-btn.pointed) .flee-label{visibility:hidden}
 #app .narration .say{display:none}
+/* The lesson's own words are enough on an upright phone: the dock's line gives its height to the cards. */
+@media(orientation:portrait) and (max-height:800px){#app:has(.lesson) .narration{display:none}}
 #app .pointer.hop{animation:pointer-hop .32s step-end,pointer-bob .8s step-end .32s infinite}
 @keyframes pointer-bob{50%{transform:translateY(4px)}}
 @keyframes pointer-hop{0%{transform:translateY(-8px)}25%{transform:translateY(4px)}50%{transform:translateY(-6px)}75%{transform:translateY(2px)}}

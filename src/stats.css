@@ -1,4 +1,4 @@
-/* The Stats page, and the switches in How to play. In the dock's metal and the cards' colours. */
+/* The Stats page, and the menu. In the dock's metal and the cards' colours. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 #app .stats-content{position:relative;max-height:min(72vh,600px);max-height:min(72vh,100dvh - 104px,600px);overflow:auto;overscroll-behavior:contain;padding:0 4px 0 0;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
@@ -33,13 +33,18 @@
 #app .rules-content{max-height:min(66vh,100dvh - 104px,560px)}
 #app .px-overlay{overflow:auto;place-items:safe center}
 
-/* ---- switches ---- */
-#app .rules-content li.switch-row{display:block;padding:0}
-#app .switch-row button{display:grid;grid-template-columns:32px minmax(0,1fr) 44px;gap:10px;align-items:center;width:100%;min-height:56px;padding:8px 0;border:0;background:none;color:var(--bone);text-align:left;
-  font:400 var(--text)/1.15 "Jersey 10",sans-serif;cursor:pointer;touch-action:manipulation}
-#app .switch-row .px-icon{align-self:start}
-#app .switch-row small{display:block;font-size:inherit}
-#app .switch-row button:focus-visible{outline:2px solid var(--bone-light)}
+/* ---- the menu: it drops from its button, which turns into its close button ---- */
+#app .menu-overlay{display:grid;place-items:start end;align-content:start;gap:6px;
+  padding:calc(4px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) 8px}
+#app .menu{width:min(100%,300px);padding:0 4px}
+#app .menu ul{list-style:none;margin:0;padding:0}
+#app .menu li+li{border-top:2px solid #5a3c2c}
+#app .menu li button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:8px 0;border:0;background:none;color:var(--bone);text-align:left;
+  font:400 var(--text)/1.1 "Jersey 10",sans-serif;cursor:pointer;touch-action:manipulation}
+#app .menu li button.pressed{background:var(--dusk)}
+#app .menu li button:focus-visible{outline:2px solid var(--bone-light)}
+#app .menu b{display:block;font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light)}
+#app .menu small{display:block;font-size:inherit;margin-top:2px}
 #app .px-switch{width:44px;height:24px;background:url("./assets/ui/switch.png") 0 0/88px 24px no-repeat;image-rendering:pixelated}
 #app [aria-checked="true"] .px-switch{background-position-x:-44px}
 
@@ -47,5 +52,5 @@
 #app .end-modal .end-stats{margin-bottom:0}
 #app .end-modal .choice-list.two{grid-template-columns:auto minmax(0,1fr)}
 
-/* The narrowest phones: three buttons beside the title. */
-@media(max-width:347px){#app .px-topbar{padding:6px 4px 0 6px;gap:4px}#app .px-topbar .top-actions{gap:2px}}
+/* The narrowest phones: the count goes under the title. */
+@media(max-width:347px){#app .px-topbar{height:44px}#app .wordmark{display:grid;gap:2px;margin-top:0}#app .place{top:0}}

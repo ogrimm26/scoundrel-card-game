@@ -18,7 +18,7 @@ export const rich = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, 
   `<span class="card-name${suit === "♥" || suit === "♦" ? " red" : ""}">${rank}${SUIT_PIPS[suit]}</span>`);
 
 // Icons in src/assets/ui/icons_16.png, left to right.
-export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz"];
+export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu"];
 export const icon = (name, extra = "") => {
   const i = ICONS.indexOf(name);
   if (i < 0) throw new Error(`No UI icon "${name}"`);
@@ -80,7 +80,7 @@ function reachMarkup(game, sheathed) {
 
 // The weapon and its last kill share one frame, and beside it stands what that leaves it able to strike.
 // Tapping the weapon puts it away or draws it again, to fight barehanded and spare it.
-export function armsMarkup(game, sheathed) {
+export function armsMarkup(game, sheathed, canFlee) {
   const w = game.weapon;
   const kill = lastKill(game);
   const spoken = !w ? "No weapon. You fight barehanded."
@@ -90,21 +90,23 @@ export function armsMarkup(game, sheathed) {
     ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${weaponIcon(w, sheathed)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
     : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
   return `<div class="arms" role="group" aria-label="${spoken}">
-    <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span>
+    <span class="hud-label">Weapon</span><span class="hud-label">Its last kill</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">Flee</span>
     ${socket}
     <span class="socket slain${kill ? "" : " empty"}">${kill ? faceMarkup(kill) : icon("skull", "ghost")}</span>
     <span class="reach">${reachMarkup(game, sheathed)}</span>
+    <button id="flee-btn" class="px-btn" aria-label="Flee" ${canFlee ? "" : "disabled"}>${icon("flee")}</button>
   </div>`;
 }
 
 // One line under the weapon: what to do in the first room, a warning when there is one, or the latest event.
+// It has a single line on a phone, about 47 characters, so that the cards get the height.
 export function narration(game, sheathed, toggled = false) {
   if (game.status !== "playing") return game.log[0];
-  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return "Clear three of the four cards. Each shows what a tap costs you.";
-  if (game.fledLastRoom && game.actionsThisRoom === 0) return "You fled the last room. You must face this one.";
+  if (game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom) return "Clear three of four. Each shows its cost.";
+  if (game.fledLastRoom && game.actionsThisRoom === 0) return "You fled once. You must face this room.";
   if (game.deck.length === 0 && game.actionsThisRoom === 0) return "The last cards. Clear them all to get out.";
   if (sheathed && toggled) return "Weapon put away. Tap it to draw it again.";
-  if (game.lastAction?.cardId === game.weapon?.id && game.weapon) return `You hold the ${cardName(game.weapon)}. Tap it to put it away and fight barehanded.`;
+  if (game.lastAction?.cardId === game.weapon?.id && game.weapon) return `You hold the ${cardName(game.weapon)}. Tap it to fight barehanded.`;
   return game.log[0];
 }
 
@@ -112,9 +114,8 @@ export function narration(game, sheathed, toggled = false) {
 export function hudMarkup(game, canFlee, sheathed, toggled, say = null) {
   return `<section class="hud panel" aria-label="Your adventurer">
     ${healthMarkup(game)}
-    ${armsMarkup(game, sheathed)}
+    ${armsMarkup(game, sheathed, canFlee)}
     <p class="narration" role="status">${say ?? rich(narration(game, sheathed, toggled))}</p>
-    <button id="flee-btn" class="px-btn" ${canFlee ? "" : "disabled"}>${icon("flee")}<span>Flee</span></button>
   </section>`;
 }
 
@@ -122,11 +123,9 @@ export function topbarMarkup(game) {
   const left = remainingCards(game);
   return `<header class="topbar px-topbar">
     <div class="wordmark"><i class="wordmark-art" role="img" aria-label="Scoundrel"></i>
-      <span class="place">Room ${game.roomsCleared + (game.status === "won" ? 0 : 1)} <i>·</i> ${left} card${left === 1 ? "" : "s"} left</span></div>
+      <span class="place">Room ${game.roomsCleared + (game.status === "won" ? 0 : 1)} <i>·</i> ${left}<span class="wide-only"> card${left === 1 ? "" : "s"}</span> left</span></div>
     <div class="top-actions">
-      <button class="px-btn icon-only" id="stats-btn" aria-label="Stats" title="Stats">${icon("stats")}</button>
-      <button class="px-btn icon-only" id="rules-btn" aria-label="How to play" title="How to play">${icon("book")}</button>
-      <button class="px-btn icon-only" id="restart-btn" aria-label="New run" title="New run">${icon("restart")}</button>
+      <button class="px-btn icon-only" id="menu-btn" aria-label="Menu" title="Menu" aria-haspopup="dialog">${icon("menu")}</button>
     </div>
   </header>`;
 }
@@ -144,27 +143,39 @@ export function lessonMarkup(step) {
 export const lessonLine = (step, goal) => `<span class="goal">${goal}</span><span class="say">${rich(step.say)}</span>`;
 
 // A switch as a whole row, so it is easy to hit. setSwitch() turns it in place, so the list keeps its scroll.
-const switchRow = (id, picture, name, on, text) => `<li class="switch-row"><button id="${id}" role="switch" aria-checked="${on}">${icon(picture)}<span><b>${name}</b><small>${text}</small></span><i class="px-switch" aria-hidden="true"></i></button></li>`;
+const switchRow = (id, picture, name, on, text) => `<li><button id="${id}" role="switch" aria-checked="${on}">${icon(picture)}<span><b>${name}</b><small>${text}</small></span><i class="px-switch" aria-hidden="true"></i></button></li>`;
 export function setSwitch(button, on, text) {
   button.setAttribute("aria-checked", String(on));
   button.querySelector("small").textContent = text;
 }
-export const tutorialText = (on, now) => !on ? "Off. Turn it on for a short lesson, one tap at a time."
+export const tutorialText = (on, now) => !on ? "Off. A short lesson, one tap at a time."
   : now ? "On. The lesson starts when you close this." : "On. The lesson starts with your next run.";
 export const buzzText = (on) => on ? "On. A short buzz for each move." : "Off.";
 
-// options: tutorial { on, now }, and buzz (true or false) only on phones that can vibrate.
-export function rulesModalMarkup(game, { tutorial, buzz = null }) {
+// The menu drops from its button, and the button closes it again. tutorial is { on, now }; buzz is true or false on
+// phones that can vibrate, and null elsewhere.
+export function menuMarkup({ tutorial, buzz = null }) {
+  const go = (id, picture, name) => `<li><button id="${id}">${icon(picture)}<b>${name}</b></button></li>`;
+  return `<div class="overlay px-overlay menu-overlay" id="menu-overlay">
+    <button class="px-btn icon-only" id="close-menu" aria-label="Close the menu">${icon("close")}</button>
+    <div class="panel menu" role="dialog" aria-modal="true" aria-label="Menu"><ul>
+      ${go("stats-btn", "stats", "Stats")}
+      ${go("rules-btn", "book", "How to play")}
+      ${go("restart-btn", "restart", "New run")}
+      ${switchRow("tutorial-switch", "sword", "Tutorial start", tutorial.on, tutorialText(tutorial.on, tutorial.now))}
+      ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
+    </ul></div></div>`;
+}
+
+export function rulesModalMarkup(game) {
   const rule = (name, picture, text) => `<li>${picture ? icon(picture) : "<i></i>"}<p><b>${name}</b> ${text}</p></li>`;
   return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content">
-    ${switchRow("tutorial-switch", "book", "Tutorial start", tutorial.on, tutorialText(tutorial.on, tutorial.now))}
     ${rule("The room", "cards", "Four cards are dealt. Clear any three, in any order. The fourth stays for the next room.")}
     ${rule("Monsters", "skull", "Spades and clubs. Brace barehanded and take their full rank as damage, or strike with a weapon. J is 11, Q 12, K 13 and A 14.")}
     ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last kill: after a 7, that is 6 or lower. A new weapon can strike anything.")}
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
     ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
-    ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
     ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
     ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
 }

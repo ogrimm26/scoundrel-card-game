@@ -1,5 +1,5 @@
 // The tutorial start: a short lesson on the real screen, dealt so that every rule comes up in turn. Each step
-// asks for one tap and only that tap plays. It is off unless the player turns it on under How to play, and it
+// asks for one tap and only that tap plays. It is off unless the player turns it on in the menu, and it
 // turns itself off once it is finished or skipped. Pure, except for the one switch it keeps.
 import { createGame, createDeck, shuffle } from "./game.js";
 import { read, write } from "./store.js";

@@ -31,7 +31,7 @@ npm run build
 - `src/main.js`: browser UI and interaction flow.
 - `src/hud.js`, `src/ui.css`, `src/arms.js`, `src/seats.js`: the phone-first screen: top bar, cards in fixed places, the dock with health, weapon and its last kill, and the dialogs. Sprites in `src/assets/ui` come from `tools/ui/ui_kit.py`.
 - `src/stats.js`, `src/stats-view.js`, `src/stats.css`, `src/store.js`: the Stats page. The top of `stats.js` says what counts as a win, a loss and a given-up run, and how time is kept. The numbers live in this browser's storage (`scoundrel.stats`).
-- `src/tutorial.js`, `src/tutorial.css`: the tutorial start, a dealt lesson of eleven taps. It is off until it is switched on in How to play, and none of it counts in the stats.
+- `src/tutorial.js`, `src/tutorial.css`: the tutorial start, a dealt lesson of eleven taps. It is off until it is switched on in the menu, and none of it counts in the stats.
 - `src/scene*.js`, `src/scene.css`: the five dungeon scenes behind the cards, in a wide and a tall version, drawn by `tools/backgrounds`. `FIGHTS_PER_SCENE` in `src/scene.js` sets how often the scene changes.
 - `src/light.js`, `src/atmosphere.js`, `src/atmosphere.css`: the light over those scenes. Each room has its own colour, set in `LOOKS` in `src/light.js`, with sparks, dust and water. Low health and an ace in the room change it. It draws on one canvas behind the cards and never holds up a tap.
 - `src/style.css`: the base card styles (`ui.css` replaces most of the rest).
