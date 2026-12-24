@@ -1,4 +1,4 @@
-import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
+import { createGame, resolveCard, fleeRoom, canFlee, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { fightClips } from "./grunt.js";
 import { gruntFrame, gruntArt } from "./grunt-view.js";
@@ -110,7 +110,6 @@ function show(el, html) {
 function render() {
   disarm();
   const fxBefore = captureFx();
-  const canFlee = game.room.length === 4 && !game.fledLastRoom && game.status === "playing";
   const before = seats;
   rememberFocus();
   seats = seatCards(before, game.room);
@@ -119,7 +118,7 @@ function render() {
   const step = LESSON[lesson];
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
-  show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL)));
+  show(part("hud"), hudMarkup(game, canFlee(game) && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL)));
   show(part("dialog"), showMenu ? menuMarkup({ tutorial: { on: tutorialOn(), now: untouched() }, sound: soundSupported() ? soundEnabled() : null, buzz: hapticsUsable() ? hapticsEnabled() : null })
     : showStats ? statsModalMarkup(statsMarkup())
     : showRules ? rulesModalMarkup(game)

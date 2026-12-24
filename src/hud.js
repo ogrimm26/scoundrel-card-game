@@ -179,7 +179,7 @@ export function rulesModalMarkup(game) {
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
     ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
-    ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
+    ${rule("Winning", "", "Clear the whole dungeon with health to spare. Your score is the health you have left, plus your last card if that is a potion and you end on 20. If you fall, the last blow and every monster still ahead count against you.")}
     ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
 }
 
