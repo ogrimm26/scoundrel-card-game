@@ -50,12 +50,21 @@
 #app .menu li+li{border-top:2px solid #5a3c2c}
 #app .menu li button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:8px 0;border:0;background:none;color:var(--bone);text-align:left;
   font:400 var(--text)/1.1 "Jersey 10",sans-serif;cursor:pointer;touch-action:manipulation}
+#app .menu li button{position:relative}
 #app .menu li button.pressed{background:var(--dusk)}
+@media(hover:hover){#app .menu li button:hover .px-icon{transform:translateX(2px)}#app .menu li button:hover b{color:#fffaf0}}
+/* It rolls down from its button in the same three frames as a dialog, on one rod. */
+#app .menu{position:relative;animation:roll-down .12s step-end}
+#app .menu:after{content:"";position:absolute;left:-10px;right:-10px;bottom:0;height:14px;visibility:hidden;pointer-events:none;border:solid transparent;border-width:14px 12px 0;border-image:url("./assets/ui/rods.png") 7 6/14px 12px stretch;box-sizing:border-box;image-rendering:pixelated;animation:roll-rod .16s step-end}
+@keyframes roll-down{0%{clip-path:inset(-10px -20px 72%)}33.3%{clip-path:inset(-10px -20px 24%)}66.6%{clip-path:inset(-10px -20px -20px)}}
+@keyframes roll-rod{0%{visibility:visible;bottom:72%}25%{visibility:visible;bottom:24%}50%{visibility:visible;bottom:-14px}75%{visibility:visible;bottom:-10px}}
+@media(prefers-reduced-motion:reduce){#app .menu,#app .menu:after{animation:none}}
 #app .menu li button:focus-visible{outline:2px solid var(--bone-light)}
 #app .menu b{display:block;font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light)}
 #app .menu small{display:block;font-size:inherit;margin-top:2px}
-#app .px-switch{width:44px;height:24px;background:url("./assets/ui/switch.png") 0 0/88px 24px no-repeat;image-rendering:pixelated}
-#app [aria-checked="true"] .px-switch{background-position-x:-44px}
+#app .px-switch{width:44px;height:24px;background:url("./assets/ui/switch.png") 0 0/176px 24px no-repeat;image-rendering:pixelated;transition:background-position-x .12s steps(3,start)}   /* four frames: the knob clicks over */
+#app [aria-checked="true"] .px-switch{background-position-x:-132px}
+@media(prefers-reduced-motion:reduce){#app .px-switch{transition:none}}
 
 #app .end-modal .choice-list{width:100%}
 #app .end-modal .end-stats{margin-bottom:0}

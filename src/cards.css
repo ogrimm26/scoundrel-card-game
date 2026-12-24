@@ -4,10 +4,10 @@
    :before is the alcove (five layers, no element needed), :after the crest and the foot; both lie under the
    index and the figure. round() keeps every centred piece on the 2px grid; browsers without it centre to the nearest
    CSS pixel instead. --lift is how far the figure and its step stand above the middle, to leave the foot free. */
-:root{--mid:50%;--mid15:calc(50% - 15px)}
+:root{--mid:50%;--mid15:calc(50% - 15px);--mid11:calc(50% - 11px)}
 .playing-card{--lift:10px;--step:calc(50% + 88px - var(--lift));--art-x:calc(50% - 48px);--art-y:max(-2px,calc(50% - 48px - var(--lift)))}
 @supports(width:round(down,1px,2px)){
-  :root{--mid:round(down,50%,2px);--mid15:round(down,calc(50% - 15px),2px)}
+  :root{--mid:round(down,50%,2px);--mid15:round(down,calc(50% - 15px),2px);--mid11:round(down,calc(50% - 11px),2px)}
   .playing-card{--step:round(down,calc(50% + 88px - var(--lift)),2px);--art-x:round(down,calc(50% - 48px),2px);--art-y:max(-2px,round(down,calc(50% - 48px - var(--lift)),2px))}
   /* The price stands in the arcade under the step, on the card's own pixel grid. */
   #app .room-cards .cost{left:var(--mid);bottom:auto;top:min(calc(100% - 28px),round(down,calc(50% + 58px - var(--lift)),2px));transform:translateX(round(down,-50%,2px))}
@@ -50,8 +50,28 @@ html body .playing-card .grunt-gem{display:none}
 html body .playing-card.playing-card.playing-card .card-center{inset:var(--art-y) auto auto var(--art-x);width:96px;height:96px}
 html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 
-/* An empty seat: the same frame, gone dark, round the open scene. */
-#app .seat{border:14px solid transparent;border-image:url("./assets/cards/frame_seat.png") 12/24px stretch;image-rendering:pixelated}
+/* Light on the metal. .card-shine covers the frame (and 8px under it, see the hover below) and never takes a tap.
+   :after is a star on the crest's jewel, once in a while and out of step with the other cards; :before is a band of light
+   that crosses the frame, and only the frame, when a mouse or the keyboard comes to the card; b is only lit when armed. */
+.card-shine{position:absolute;inset:-14px -14px -22px;pointer-events:none;image-rendering:pixelated}
+.card-shine:before,.card-shine:after,.card-shine b{content:"";position:absolute;visibility:hidden}
+.card-shine:after{left:var(--mid11);top:-4px;width:22px;height:22px;background:url("./assets/cards/twinkle.png") 0 0/110px 22px no-repeat;
+  animation:gem-twinkle calc(5.3s + var(--i,0)*.7s) step-end calc(var(--i,0)*-1.9s - .4s) infinite}
+@keyframes gem-twinkle{0%{visibility:visible;background-position-x:0}1.2%{background-position-x:-22px}2.4%{background-position-x:-44px}4%{background-position-x:-66px}5.2%{background-position-x:-88px}6.4%,to{visibility:hidden}}
+.card-shine:before{inset:0 0 8px;padding:14px;background:url("./assets/cards/sheen.png") -192px 0/192px 320px no-repeat;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+@keyframes frame-sheen{0%{visibility:visible;background-position-x:-140px}14%{background-position-x:-100px}28%{background-position-x:-60px}42%{background-position-x:-20px}56%{background-position-x:20px}70%{background-position-x:60px}84%{background-position-x:100px}to{visibility:hidden}}
+@keyframes gem-glint{0%{visibility:visible;background-position-x:0}20%{background-position-x:-22px}40%{background-position-x:-44px}60%{background-position-x:-66px}80%{background-position-x:-88px}to{visibility:hidden}}
+
+/* An empty seat: the same frame gone dark, round the open scene. Spiders have been at its corners. */
+#app .seat{position:relative;overflow:hidden;border:14px solid transparent;border-image:url("./assets/cards/frame_seat.png") 12/24px stretch;image-rendering:pixelated}
+#app .seat:before{content:"";position:absolute;inset:0;background:url("./assets/cards/seat_web.png") 0 0/62px 62px no-repeat}
+#app .part:nth-child(2n) .seat:before{transform:scaleX(-1)}
+#app .part:nth-child(3n) .seat:before{transform:scaleY(-1)}
+/* A place left empty for a while gets a visitor on a thread. */
+#app .part:nth-child(2n) .seat:after{content:"";position:absolute;left:16px;top:0;width:18px;height:120px;transform:translateY(-120px);animation:spider 12s step-end 1s infinite;
+  background:url("./assets/cards/spider.png") 0 100%/18px 14px no-repeat,linear-gradient(#2f1f38 0 0) 8px 0/2px 106px no-repeat}
+@keyframes spider{12%{transform:translateY(-104px)}13%{transform:translateY(-88px)}14%{transform:translateY(-70px)}15%{transform:translateY(-52px)}16%{transform:translateY(-38px)}17%{transform:translateY(-32px)}18%{transform:translateY(-36px)}38%{transform:translateY(-34px)}40%{transform:translateY(-36px)}52%{transform:translateY(-24px)}53%{transform:translateY(-28px)}74%{transform:translateY(-50px)}75%{transform:translateY(-74px)}76%{transform:translateY(-98px)}77%,to{transform:translateY(-120px)}}
 
 /* ---- the dock in the same metal: art from tools/ui/ui_kit.py ---- */
 /* Brass corners reach 10px along the rim, deeper than the 5px border they are drawn on. */
@@ -67,10 +87,25 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 @supports(width:round(down,1px,2px)){#app .hp-pips{justify-content:center}#app .pip{flex:0 0 round(down,calc((100% - 50px)/20),2px)}}
 /* The weapon in hand and its last kill stand before their own cards' walls. */
 #app .weapon-slot:not(.sheathed,.empty) .weapon-icon{background-color:#302a58;box-shadow:0 0 0 4px #302a58,0 4px 0 4px #302a58,0 -4px 0 4px #302a58}
+#app .weapon-slot .weapon-icon{margin-right:-2px}   /* so that a 10 fits beside it, whole pixels from the rim */
 #app .portrait:is(.suit-spade,.suit-club){background:var(--face)}
 #app .rules-content li{border-top-color:#5a3c2c}
-/* the arrival title is the same panel */
-#scene-title{border-image:url("./assets/ui/panel.png") 10 fill/20px stretch}
+
+/* A mouse or the keyboard comes to a card: it rises off the table, light crosses its frame and its jewel flashes. */
+@keyframes card-rise{0%{transform:translateY(-4px);box-shadow:4px 8px 0 var(--void),0 0 0 2px var(--void)}35%{transform:translateY(-8px);box-shadow:4px 12px 0 var(--void),0 0 0 2px var(--void)}70%,to{transform:translateY(-6px);box-shadow:4px 10px 0 var(--void),0 0 0 2px var(--void)}}
+#app .playing-card:focus-visible{outline:2px solid var(--bone-light);outline-offset:4px}
+#app .playing-card.playing-card:focus-visible:not(:disabled,.pressed,.armed){animation:card-rise .12s step-end both}
+#app .playing-card:focus-visible:not(.armed) .card-shine:before{animation:frame-sheen .3s step-end both}
+#app .playing-card:focus-visible:not(.armed) .card-shine:after{animation:gem-glint .3s step-end .12s both}
+@media(hover:hover){
+  #app .playing-card.playing-card:hover:not(:disabled,.pressed,.armed){animation:card-rise .12s step-end both}
+  #app .playing-card:hover:not(:disabled,.armed) .card-shine:before{animation:frame-sheen .3s step-end both}
+  #app .playing-card:hover:not(:disabled,.armed) .card-shine:after{animation:gem-glint .3s step-end .12s both}
+  /* Its lower edge leaves the pointer behind as it rises: the shine still holds it, or the card would hop for ever. */
+  #app .playing-card:hover:not(:disabled) .card-shine{pointer-events:auto}
+}
 
 /* The rank stays on top where a small card pushes the figure under it. */
 html body .playing-card.playing-card.playing-card .corner{z-index:2}
+@media(prefers-reduced-motion:reduce){.card-shine:before,.card-shine:after,#app .seat:after{animation:none!important}
+  #app .playing-card.playing-card:is(:hover,:focus-visible):not(:disabled,.pressed){animation:none}}

@@ -1,10 +1,16 @@
 import { planEffects } from "./fx-plan.js";
-import { textBitmap, bitmapSvg } from "./gothic.js";
+import { textBitmap } from "./gothic.js";
 import { fightShots, fightTimes, blowKind } from "./fight.js";
 import { skipFights } from "./fight-view.js";
-import { weaponKind } from "./weapon.js";
+import { weaponKind, hasRunes, flightPath, wearLevel, tallyMarks, EQUIP_FRAMES, EQUIP_FRAME_MS, ICON_ROWS } from "./weapon.js";
+import { ICON_ORDER } from "./weapon-data.js";
+import { heartsFor, pipFillsAt, burstRow, stopperRow, BOIL_MS, HEART_FRAMES, HEART_FRAME_MS } from "./potion.js";
+import { POTION_POPS } from "./potion-view.js";
+import { strikeLimit } from "./arms.js";
+import { leanWidth } from "./seats.js";
 import { playSound, soundLead, stopSounds, prepareSounds } from "./sound.js";
 import { screenFlash, hitFlash, ringFlash, findMonsterGhost, skipFlashes } from "./fx-flash.js";
+import { hash, bonesOf, throwOf, tossPath, BONE, BONE_PX, BONE_TURNS, BONE_KINDS, numberScale, numberTones, runsPath, burnFrames, shatterGlass, rimMap } from "./fight-bits.js";
 import { moveBeats } from "./feel.js";
 import { feel, hurryVibration, stopVibration } from "./haptics.js";
 import { LOW_HEALTH } from "./light.js";
@@ -48,7 +54,6 @@ const puffFrame = (k) => grid(11, (x, y) => {
 });
 
 export const SPRITES = {
-  heart: [".kk.kk.", "kwrkrrk", "krrrrrk", "krrrrrk", ".krrrk.", "..krk..", "...k..."],
   spark: [
     ["w"],
     [".i.", "iwi", ".i."],
@@ -56,18 +61,14 @@ export const SPRITES = {
     ["..l..", ".....", "l...l", ".....", "..l.."],
     ["l...l", ".....", ".....", ".....", "l...l"]
   ],
-  arc: [
-    ["...iiiii...", ".ii.....ii.", "i.........i"],
-    ["...lllll...", ".ll.....ll.", "l.........l"],
-    ["...p.p.p...", ".p.......p.", "..........."]
-  ],
-  // A crack across the blade: bone with an ink edge, then fading to dust.
+  // The nick a kill leaves in the blade's edge: a short white cut across it, thrown open, and two crumbs of steel.
   crack: [
-    ["kb.......", ".kb......", "..kbb....", "....kb...", ".....kbb.", "...kb....", "....kbb..", "......kb.", ".......kb"],
-    ["u........", ".u.......", "..uu.....", "....u....", ".....uu..", "...u.....", "....uu...", "......u..", ".......u."]
+    ["w......", ".w.....", "..ww...", "...ww..", "....ww.", ".....ww", "......w"],
+    ["i......", ".......", ".iw....", "...w...", "....wi.", ".......", "......i"],
+    [".......", "l......", ".......", ".......", ".......", "......l", "......."]
   ],
   puff: [puffFrame(0), puffFrame(1), puffFrame(2)],
-  // A small soul with two ink eyes and a wavy tail rises from a beaten skeleton.
+  // One of the small souls that the tyrant kept, let go with his own (freeSoul).
   soul: [
     [".iii.", "iwiwi", "ikiki", "iiiii", ".iii.", "..ii.", ".ii..", "..i.."],
     [".iii.", "iwiwi", "ikiki", "iiiii", ".iii.", ".ii..", "..ii.", "...i."],
@@ -94,11 +95,15 @@ export function signedBitmap(sign, n) {
   return SIGNS[sign].map((row, y) => [...[...row].map((c) => c === "#"), false, ...digits[y]]);
 }
 
-// The big flashes: three frames of 96x96 art pixels, over a card's frame. Your own strike on a skeleton by what you
-// hold, a potion bursting, and a new weapon catching the light.
-const popSheet = (name) => new URL(`./assets/fx/${name}.png`, import.meta.url).href;
-const POPS = Object.fromEntries(["cut_fist", "cut_dagger", "cut_sword", "cut_spear", "cut_greatsword", "splash", "gleam"].map((name) => [name, popSheet(name)]));
-const CUT_MS = 40;
+// The big flashes, over a card's frame: square frames in one row. Your own strike on a skeleton by what you hold
+// (tools/fx/strikes.py; six frames, the greatsword's wider than the card).
+const fxSheet = (name) => new URL(`./assets/fx/${name}.png`, import.meta.url).href;
+const pops = (names, size, frames, ms) => names.map((name) => [name, { src: fxSheet(name), size, frames, ms }]);
+const POPS = Object.fromEntries([...pops(["cut_fist", "cut_dagger", "cut_sword", "cut_spear"], 96, 6, 34), ...pops(["cut_greatsword"], 128, 6, 36)]);
+const CUT_MS = 40;                        // one more look at a skeleton that your tap has just struck down
+// What flies off a beaten skeleton (tools/fx/bits.py): its bones, its soul by rank, and the last light on its frame.
+const BONES = fxSheet("bones"), GLINTS = fxSheet("glints");
+const SOULS = { soul: { src: fxSheet("soul"), w: 17, h: 20, ms: 66 }, elite: { src: fxSheet("soul_elite"), w: 17, h: 22, ms: 70 }, ace: { src: fxSheet("soul_ace"), w: 29, h: 32, ms: 90 } };
 
 // ---------- the layer, timers and skipping ----------
 let layer = null;
@@ -120,7 +125,15 @@ const snap = (v) => Math.round(v / P) * P;
 // Before the first move: the strike sheets are fetched and unpacked, and the sounds are made while nothing else happens.
 export function warmFx() {
   prepareSounds();
-  if (typeof Image !== "undefined") [...Object.values(POPS), new URL("./assets/ui/end_scene.png", import.meta.url).href].forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); });
+  safe(warmItems);
+  if (typeof Image !== "undefined") [...Object.values(POPS), ...Object.values(SOULS), { src: BONES }, { src: GLINTS }].forEach(({ src }) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); });
+  // What is worked out once for this screen: the red edge and the burning of a card, a piece at a time while nothing else happens.
+  if (typeof document === "undefined" || reducedMotion()) return;
+  const card = () => { const el = document.querySelector("[data-card]"); return [rectOf(el), artPx(el)]; };
+  const todo = [() => rimSheet(true), () => rimSheet(false), ...[8, 6, 5, 4].map((steps) => () => burnOf(...card(), steps))];
+  const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 200));
+  const next = () => { const fn = todo.shift(); if (fn) { safe(fn); idle(next); } };
+  setTimeout(() => idle(next), 800);
 }
 
 function getLayer() {
@@ -286,15 +299,6 @@ const healthEl = () => document.querySelector("[data-fx-health]") || document.qu
 const healthTextEl = () => document.querySelector("[data-fx-health-text]") || document.querySelector("[data-fx-health] .hp-num") || document.querySelector(".gothic-health");
 const pipEls = () => [...document.querySelectorAll("[data-fx-health] .pip")];
 const socketEl = () => document.querySelector("[data-fx-weapon]") || document.querySelector(".weapon-slot");
-// The weapon itself inside the socket (its icon and rank), never the socket's frame.
-const weaponParts = () => {
-  const s = socketEl();
-  if (!s) return [];
-  const parts = [...s.querySelectorAll(".px-icon:not(.ghost), .index, .weapon-icon:not(.ghost)")];
-  if (parts.length) return parts;
-  const mini = s.querySelector(".mini-card");
-  return mini ? [mini] : [];
-};
 const shellEl = () => document.querySelector(".game-shell") || document.querySelector("#app");
 const centre = (r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 // Where a card is, or was before this move.
@@ -302,15 +306,8 @@ let spots = new Map();
 const cardSpot = (id) => rectOf(cardEl(id)) ?? spots.get(id)?.rect;
 const cardEl = (id) => document.querySelector(`[data-card="${CSS.escape(id)}"]`);
 const overlap = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-const unionRect = (els) => {
-  const rs = els.map(rectOf).filter(Boolean);
-  if (!rs.length) return null;
-  const left = Math.min(...rs.map((r) => r.left)), top = Math.min(...rs.map((r) => r.top));
-  const right = Math.max(...rs.map((r) => r.right)), bottom = Math.max(...rs.map((r) => r.bottom));
-  return { left, top, right, bottom, width: right - left, height: bottom - top };
-};
 
-// Called just before the page is redrawn: where every card and the weapon socket are now.
+// Called just before the page is redrawn: where every card is now.
 export function captureFx() {
   steady();
   const cards = new Map();
@@ -319,27 +316,29 @@ export function captureFx() {
     document.querySelectorAll("[data-card]").forEach((el) => {
       cards.set(el.dataset.card, { rect: el.getBoundingClientRect(), html: el.outerHTML });
     });
-    const slot = socketEl();
-    const parts = weaponParts();
-    return { cards, socket: slot ? { rect: slot.getBoundingClientRect(), html: parts.map((p) => p.outerHTML).join(""),
-      partsRect: unionRect(parts), filled: parts.length > 0 && !slot.classList.contains("empty") } : null };
+    return { cards };
   } catch (err) {
     console.error("fx", err);
     return { cards };
   }
 }
 
-function ghostCard(saved) {
-  if (!saved) return null;
+// A copy of a card (or of its saved markup) that the game never takes for the card itself.
+function cardCopy(card) {
   const t = document.createElement("template");
-  t.innerHTML = saved.html.trim();
-  const g = t.content.firstElementChild;
+  if (typeof card === "string") t.innerHTML = card.trim();
+  const g = typeof card === "string" ? t.content.firstElementChild : card.cloneNode(true);
   if (!g) return null;
   g.removeAttribute("data-card");
   g.removeAttribute("disabled");
-  g.classList.remove("selected", "pressed");
+  g.classList.remove("selected", "pressed", "armed", "pointed");
   g.classList.add("fx-ghost");
   g.tabIndex = -1;
+  return g;
+}
+function ghostCard(saved) {
+  const g = saved ? cardCopy(saved.html) : null;
+  if (!g) return null;
   place(g, saved.rect);
   getLayer().appendChild(g);
   return g;
@@ -364,15 +363,15 @@ function healthPoint(value, max) {
 
 // ---------- the effects ----------
 // The screen shake moves the page, the effect layers and every fight copy together, so nothing drawn on
-// top tears away. Strength grows with the damage (1-3 art px), and a big hit holds its first jolt for
-// an extra frame (a short hit-stop).
-// sweep: the tyrant's blade drags the whole screen along with it, dead level.
-function shake(strength = 1, stop = false, sweep = false) {
+// top tears away. Strength grows with the damage (1-4 art px), and a big hit holds its first jolt for
+// an extra frame (a short hit-stop). It swings level, one axis at a time and in whole art px, so it is never a smear.
+// sweep: the tyrant's blade drags the whole screen along with it. fall: the last blow, and then the floor.
+function shake(strength = 1, stop = false, sweep = false, fall = false) {
   if (reducedMotion()) return;
-  const s = P * strength;
-  const path = sweep ? [[-s, 0], [-s, 0], [-s, 0], [s - P, 0], [-P * 2, 0], [P, 0], [0, 0]]
-    : [[s, 0], ...(stop ? [[s, 0]] : []), [-s, P], [P, -P], [0, 0]];
-  const kf = path.map(([x, y]) => ({ transform: x || y ? `translate(${x}px,${y}px)` : "none" }));
+  const s = strength;
+  const path = sweep ? [-s, -s, -s, s - 1, s - 1, -2, 1, 0] : s > 2 ? [s, s, -s, s - 1, 1 - s, 1, 0] : s > 1 ? [s, ...(stop ? [s] : []), -s, 1, 0] : [1, -1, 0];
+  const steps = [...path.map((x) => [x, 0]), ...(fall ? [[0, 4], [0, 4], [0, -2], [0, 1], [0, 0]] : [])];
+  const kf = steps.map(([x, y]) => ({ transform: x || y ? `translate(${x * P}px,${y * P}px)` : "none" }));
   const ghosts = [...document.querySelectorAll(".grunt-ghost")];
   [shellEl(), layer, document.getElementById("fx-flash"), ...ghosts].forEach((el) => {
     const a = frames(el, kf, 30, { fill: "none" });
@@ -387,35 +386,100 @@ export function steady() {
   shakes.clear();
 }
 
+// The red at the screen's edge (fight-bits.js: rimMap): three frames, each shallower than the last, drawn once for a
+// screen's size at one dot to an art pixel.
+const rimSheets = new Map();
+function rimSheet(heavy) {
+  const w = Math.ceil(window.innerWidth / P), h = Math.ceil(window.innerHeight / P), key = `${w}x${h}${heavy}`;
+  if (rimSheets.has(key)) return rimSheets.get(key);
+  if (rimSheets.size > 3) rimSheets.clear();              // the phone was turned
+  const tones = [C.blood, C.crimson, C.scarlet].map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+  const list = (heavy ? [24, 15, 8] : [12, 7]).map((deep) => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h, className: "fx-rim" });
+    const g = canvas.getContext("2d"), img = g.createImageData(w, h);
+    rimMap(w, h, deep).forEach((tone, i) => { if (tone) { const [r, gr, b] = tones[tone - 1]; img.data[i * 4] = r; img.data[i * 4 + 1] = gr; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = 255; } });
+    g.putImageData(img, 0, 0);
+    return canvas;
+  });
+  rimSheets.set(key, list);
+  return list;
+}
+
 // It is gone before your own strike lands (ms), so red never lies over what you do. blade: the tyrant's sword goes
-// past the card to the screen's edge, so for its first moment the frame is only the rim, not the dither over the point.
+// past the card to the screen's edge, so for its first moment the frame is only the thin rim, not the teeth over the point.
 function vignette(heavy = false, ms = 240, blade = false) {
   if (reducedMotion()) return;
   const last = Math.max(60, Math.min(heavy ? 240 : 120, ms));
-  const el = add("", 0, 0, `fx-vignette fx-stale${heavy ? " heavy" : ""}${blade ? " rim" : ""}`);
-  if (blade) later(Math.min(80, last / 2), () => el.classList.remove("rim"));
+  const list = rimSheet(heavy);
+  const el = add("", 0, 0, "fx-vignette fx-stale");
+  const order = blade ? [list.at(-1), ...list] : list;
+  order.forEach((canvas, i) => later((last * i) / order.length, () => el.replaceChildren(canvas)));
   removeAfter(el, last);
 }
 
-// A gothic number over the health ("-5" crimson, "+4" ember, "+0" ash). It lands with
-// the blow, white, and bounces into its colour; from 8 damage up it is half as big again.
-function floatNumber(sign, amount) {
-  const anchor = rectOf(healthTextEl()) || rectOf(healthEl());
-  if (!anchor) return;
-  layer?.querySelectorAll(".fx-number").forEach((el) => el.remove());      // two at once can't be read
-  const bitmap = signedBitmap(sign, amount);
-  const big = sign === "-" && amount >= 8 && !reducedMotion() ? 3 : 2;      // CSS px to an art pixel
-  const w = (bitmap[0].length + 1) * big, h = 12 * big;
-  const panel = rectOf(healthTextEl()?.closest(".hud, .panel")) || anchor;
-  const y = Math.max(P * 2, panel.top - h - P * 2);
-  const el = add(bitmapSvg(bitmap, "gothic fx-number-svg"), anchor.left + anchor.width / 2 - w / 2, y, `fx-number${big > 2 ? " big" : ""}`);
-  const color = sign === "-" ? C.scarlet : amount ? C.ember : C.ash;
-  if (reducedMotion()) { el.style.color = color; removeAfter(el, 400); return; }
-  // White as it lands, thrown up a step too far, then it settles and holds.
-  const up = (k) => `translateY(${-P * k}px)`;
-  frames(el, [{ color: C.white, transform: "none" }, { color: C.white, transform: up(5) }, ...Array(8).fill({ color, transform: up(3) })], 45);
-  removeAfter(el, 450);
+// The blow that kills you breaks the picture like glass: stars of cracks at the screen's edge, in two jumps, with a few of
+// their panes gone red, until the end screen covers them. Ember at the heart of each, then scarlet, over an ink edge.
+function shatter(ms) {
+  if (reducedMotion()) return;
+  const w = Math.ceil(window.innerWidth / P), h = Math.ceil(window.innerHeight / P);
+  const { lines, panes } = shatterGlass(w, h, Math.round(Math.min(w, h) * 0.42));
+  const draw = (upTo) => {
+    let ink = "", red = "", hot = "";
+    for (const [[x0, y0], [x1, y1], near] of lines) {
+      if (near > upTo) break;
+      const long = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1), thick = near ? 1 : 2;
+      for (let k = 0; k <= long; k++) {
+        const x = Math.round(x0 + ((x1 - x0) * k) / long), y = Math.round(y0 + ((y1 - y0) * k) / long);
+        const dot = `M${x} ${y}h${thick}v${thick}h${-thick}z`;
+        ink += `M${x} ${y}h${thick + 1}v${thick + 1}h${-thick - 1}z`;
+        if (!near && k < 5) hot += dot; else red += dot;
+      }
+    }
+    const glass = upTo < 1 ? "" : panes.map((p) => `M${p.map((c) => c.join(" ")).join("L")}z`).join("");
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w * P}" height="${h * P}" shape-rendering="crispEdges"><path fill="${C.blood}" d="${glass}"/><path fill="${C.ink}" d="${ink}"/><path fill="${C.scarlet}" d="${red}"/><path fill="${C.ember}" d="${hot}"/></svg>`;
+  };
+  const el = add(draw(0), 0, 0, "fx-shatter fx-stale");
+  later(45, () => { el.innerHTML = draw(1); });
+  removeAfter(el, ms);
 }
+
+// A gothic number, cut like the health pips: ember above, scarlet below, lit along its upper edges, in a thick ink edge.
+// What a blow took ("-5") jumps out of the price at the foot of the card you fought (at, its middle): white and a size too
+// big, thrown up, then it settles, and drops away. From 8 damage up it is half as big again, and shakes. A potion's "+4"
+// or "+0" is ember or ash, and with no place of its own it stands small over the health.
+const NUMBER_MS = 45;
+function numberSvg(bitmap, scale, [warm, face, light, shade]) {
+  const t = numberTones(bitmap, scale);
+  const paint = (rows, fill) => `<path fill="${fill}" d="${runsPath(rows)}"/>`;
+  return `<svg viewBox="0 0 ${t.w} ${t.h}" width="${t.w * P}" height="${t.h * P}" shape-rendering="crispEdges" style="margin:${-Math.round(t.h / 2) * P}px 0 0 ${-Math.round(t.w / 2) * P}px">`
+    + `${paint(t.edge, C.ink)}${paint(t.face, face)}${paint(t.warm, warm)}${paint(t.shade, shade)}${paint(t.light, light)}</svg>`;
+}
+function floatNumber(sign, amount, at = null, brief = false) {
+  const anchor = rectOf(healthTextEl()) || rectOf(healthEl());
+  if (!anchor && !at) return;
+  layer?.querySelectorAll(".fx-number").forEach((el) => el.remove());      // two at once can't be read
+  const bitmap = signedBitmap(sign, amount), hurt = sign === "-";
+  const scale = at ? numberScale(hurt ? amount : Math.min(amount, 5), bitmap[0].length, at.width / P) : 1;
+  const tones = hurt ? [C.ember, C.scarlet, C.ivory, C.blood] : amount ? [C.ivory, C.ember, C.white, C.scarlet] : [C.lilac, C.lavender, C.white, C.ash];
+  const panel = at ? null : rectOf(healthTextEl()?.closest(".hud, .panel")) || anchor;
+  const x = at ? at.x : anchor.left + anchor.width / 2, y = at ? at.y : Math.max(P * 12, panel.top - P * 9);
+  const settled = numberSvg(bitmap, scale, tones);
+  const el = add(settled, x, y + (scale > 2 ? P * 5 : 0), "fx-number");
+  if (reducedMotion()) { removeAfter(el, 600); return; }
+  const white = [C.white, C.white, C.white, C.lilac];
+  el.innerHTML = numberSvg(bitmap, at ? scale + 1 : scale, white);
+  later(NUMBER_MS, () => { el.innerHTML = numberSvg(bitmap, scale, white); });
+  later(NUMBER_MS * 2, () => { el.innerHTML = settled; });
+  const heavy = hurt && amount >= 8;
+  const to = (dx, dy) => ({ transform: `translate(${dx * P}px,${dy * P}px)` });
+  // brief: a new card already lies here, with a price of its own, so it is gone with the old card.
+  const path = [to(0, 0), to(0, -7), to(0, -5), ...(heavy ? [to(-1, -2), to(1, 0), to(-1, 1)] : [to(0, -2), to(0, 1)]), ...Array(brief ? 0 : heavy ? 9 : 6).fill(to(0, 0)), to(0, -2), to(0, 4), to(0, 14)].slice(brief && heavy ? 1 : 0);
+  frames(el, path, NUMBER_MS);
+  removeAfter(el, path.length * NUMBER_MS);
+}
+
+// The foot of a card, where its price stood: that is what the blow took.
+const footOf = (r) => (r ? { x: r.left + r.width / 2, y: r.top + Math.min(r.height - P * 20, r.height / 2 + P * 34), width: r.width } : null);
 
 // The boxes of the health that changed: one per pip, or one stretch of a plain bar.
 function healthBoxes(lo, hi, max) {
@@ -427,16 +491,16 @@ function healthBoxes(lo, hi, max) {
   return [{ left: bar.left + per * lo, top: bar.top, width: per * (hi - lo), height: bar.height }];
 }
 
-// Lost health: the pips you are about to lose turn scarlet at the tap. As the blow lands they flash white, then
-// go out right to left, 20 ms apart.
+// Lost health: the pips you are about to lose stay lit until the blow lands. Then all of them flash white at once, turn
+// ember, and go out from right to left, 20 ms apart, each throwing a splinter that falls off the bar.
 function doomHealth(from, to, max, ms) {
   if (!ms) return;
   healthBoxes(to, from, max).forEach((r) => {
     const el = add("", r.left, r.top, "fx-pip fx-doomed");
     place(el, r);
-    el.style.background = C.scarlet;
   });
 }
+const PIP_MS = 20;
 function loseHealth(from, to, max) {
   layer?.querySelectorAll(".fx-doomed").forEach((el) => el.remove());
   const motion = !reducedMotion();
@@ -444,79 +508,154 @@ function loseHealth(from, to, max) {
   boxes.forEach((r, i) => {
     const el = add("", r.left, r.top, "fx-pip");
     place(el, r);
-    const list = [{ background: motion ? C.white : C.wine }];
-    const out = motion ? 2 + (boxes.length - 1 - i) : 1;
-    for (let k = 1; k < out; k++) list.push({ background: C.wine });
-    frames(el, list, motion ? 20 : 120);
-    removeAfter(el, list.length * (motion ? 20 : 120));
+    if (!motion) { el.style.background = C.wine; removeAfter(el, 120); return; }
+    const up = `translateY(${-P}px)`, last = boxes.length - 1 - i;       // it stands up out of the bar as it is struck
+    frames(el, [...Array(3).fill({ background: C.white, transform: up }), ...Array(2).fill({ background: C.ember, transform: "none" }),
+      ...Array(last + 1).fill({ background: C.crimson, transform: "none" }), { background: C.wine, transform: "none" }], PIP_MS);
+    removeAfter(el, (last + 7) * PIP_MS);
+    if (last < 12) later((last + 6) * PIP_MS, () => splinter(r, i));
   });
 }
+// A splinter of a pip: hops off the bar and falls past the panel's rows.
+function splinter(r, i) {
+  const el = add("", r.left + (i % 3) * P, r.top + P * 2, "fx-mote");
+  const tall = 2 + (hash(i, 4) % 3);
+  Object.assign(el.style, { width: `${P * (1 + (i % 2))}px`, height: `${P * tall}px`, background: `linear-gradient(${C.ember} 0 ${P}px,${C.scarlet} 0)` });
+  const path = tossPath({ vx: (hash(i, 2) % 5 - 2) * 0.6, vy: -2.4 - (hash(i, 6) % 3) * 0.5 }, 99, 9);
+  frames(el, path.map(({ x, y }) => ({ transform: `translate(${x * P}px,${y * P}px)` })), 34);
+  removeAfter(el, path.length * 34);
+}
 
-// Gained health: the pips stay dark until the hearts arrive, then each pops white and is full, left to right.
-function gainHealth(from, to, max, arrive) {
-  if (reducedMotion()) return;
-  healthBoxes(from, to, max).forEach((r, i) => {
+// Gained health: the pips stay dark until the hearts arrive, then each pops white, a pixel too big, and is full, left to
+// right. Then a shimmer runs along them, or along the whole bar with stars on it when you are whole again.
+function gainHealth(from, to, max, hearts) {
+  if (reducedMotion() || !hearts.length) return;
+  const at = (i) => pipFillsAt(hearts, i), last = at(to - 1), full = to >= max;
+  const run = healthBoxes(full ? 0 : from, to, max), step = full ? 9 : 14, start = last + 60;
+  run.slice(full ? from : 0).forEach((r, i) => {
     const el = add("", r.left, r.top, "fx-pip fx-stale");
     place(el, r);
     el.style.background = C.ink;
-    later(arrive + i * 10, () => { el.style.background = C.white; removeAfter(el, 40); });
+    const pop = { background: C.white, boxShadow: `0 0 0 ${P}px ${C.white}` }, warm = { background: C.ember, boxShadow: "none" };
+    frames(el, [pop, pop, warm], 24, { delay: at(from + i) });
+    removeAfter(el, at(from + i) + 72);
+  });
+  run.forEach((r, i) => {
+    const el = add("", r.left, r.top, "fx-pip fx-stale fx-shimmer");
+    place(el, r);
+    frames(el, [{ visibility: "visible" }], 42, { delay: start + i * step });
+    removeAfter(el, start + i * step + 42);
+    if (full && i % 4 === 1) later(start + i * step, () => { if (el.isConnected) flipbook(SPRITES.spark, r.left + r.width / 2, i % 8 === 1 ? r.top : r.bottom, 45); });
   });
 }
 
-// Six outlined heart motes fly from the potion to the end of the health in three frames.
-const HEART_MS = 40;
-function heartMotes(fromRect, to, max) {
-  const end = healthPoint(to, max);
-  if (!end || !fromRect || reducedMotion()) return 0;
-  const start = centre(fromRect);
-  const half = 7 * P / 2;
-  for (let k = 0; k < 6; k++) {
-    const sx = start.x + (k - 2.5) * P * 5;
-    const sy = start.y + (k % 2 ? P * 3 : -P * 3);
-    const el = add(spriteSvg(SPRITES.heart), sx - half, sy - half);
-    const dx = end.x - sx, dy = end.y - sy;
-    const bow = (k % 2 ? 1 : -1) * P * 6;
-    const at = (f, b = 0) => ({ transform: `translate(${snap(dx * f + b)}px, ${snap(dy * f)}px)` });
-    frames(el, [at(0), at(0.45, bow), at(0.85, bow / 2)], HEART_MS);
-    removeAfter(el, 3 * HEART_MS);
-  }
-  return 3 * HEART_MS;
+// The dock's own heart takes a beat as the hearts reach it, and two for a big potion.
+function swellHeart(ms, big) {
+  const heart = document.querySelector("[data-fx-health] .hp-heart");
+  if (!heart || reducedMotion()) return;
+  later(ms, () => {
+    if (!heart.isConnected) return;
+    const beats = big ? [0, 1, 1, 2, 3, 0, 1, 2, 3, 4] : [0, 1, 1, 2, 3, 4];
+    frames(heart, [{ visibility: "hidden" }], beats.length * 34, { fill: "none" });
+    playSheet("swell", centre(rectOf(heart)), { list: beats, ms: 34 });
+  });
 }
 
-// A card crumbles from the bottom up along a ragged edge in whole art pixels, throwing off specks in
-// its own colours and its frame's. Hurried (after a tap) it takes 4 frames instead of 8.
+// ---------- the sheets of the potions and weapons (tools/potions/heal.py, tools/weapons/flight.py) ----------
+// Longer and of other sizes than the big flashes above. name: [a cell's side in art pixels, frames in a row, rows]
+const ITEMS = { burst: [96, 6, 4], stopper: [16, 4, 3], hearts: [16, 6, 1], swell: [25, 5, 1], fizzle: [64, 8, 1],
+  blade: [24, 22, 4], clank: [64, 6, 2], ward: [96, 6, 1] };
+const SPIN = 64, SPINS = {};                // each weapon's flight has a sheet of its own
+for (let rank = 2; rank <= 10; rank++) SPINS[rank] = fxSheet(`spin_${String(rank).padStart(2, "0")}`);
+const ITEM_URLS = Object.fromEntries(Object.keys(ITEMS).map((name) => [name, fxSheet(name)]));
+const warmed = [];                          // kept, so the browser keeps the unpacked pictures too
+function warmItems() {
+  if (warmed.length || typeof Image === "undefined") return;
+  [...Object.values(ITEM_URLS), ...Object.values(SPINS), ...Object.values(POTION_POPS)].forEach((src) => {
+    const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); warmed.push(im);
+  });
+}
+// An element that shows one cell of a sheet, its middle on a point; cellAt() is the keyframe for another.
+function sheetEl(url, size, cols, rows, c, cls = "") {
+  const el = add("", c.x - size * P / 2, c.y - size * P / 2, `fx-sheet ${cls}`);
+  Object.assign(el.style, { width: `${size * P}px`, height: `${size * P}px`, backgroundImage: `url("${url}")`, backgroundSize: `${size * P * cols}px ${size * P * rows}px` });
+  return el;
+}
+const cellAt = (size, k, row = 0) => ({ backgroundPosition: `${-size * P * k}px ${-size * P * row}px` });
+function playSheet(name, c, { row = 0, list = null, ms = 40, cls = "" } = {}) {
+  if (reducedMotion()) return null;
+  const [size, cols, rows] = ITEMS[name], cells = list ?? Array.from({ length: cols }, (_, k) => k);
+  const el = sheetEl(ITEM_URLS[name], size, cols, rows, c, cls);
+  frames(el, cells.map((k) => cellAt(size, k, row)), ms);
+  removeAfter(el, cells.length * ms);
+  return el;
+}
+
+// The hearts burst out of the flask with the splash, then stream along a curve to the pips they fill, each with two specks
+// behind it. Returns the plan they keep (potion.js), which the pips fill by.
+function heartMotes(c, rank, from, to, max) {
+  if (!c || !healthPoint(to, max) || reducedMotion()) return [];
+  const hearts = heartsFor(rank, from, to), ends = hearts.map((h) => healthPoint(h.pip + 1, max));   // all read before anything is drawn
+  const [size, cols] = ITEMS.hearts, look = [0, 1, 1, 1, 2, 2, 3], along = [0, 0, 0.1, 0.3, 0.56, 0.82, 1];
+  const mix = (list, i) => { const lo = Math.floor(i), b = list[lo + 1] ?? list[lo]; return list[lo] + (b - list[lo]) * (i - lo); };
+  hearts.forEach(({ delay }, i) => {
+    const end = ends[i], n = hearts.length;
+    const turn = Math.PI * 2 * ((i * 5) % n) / n, far = P * (13 + (hash(i, rank) % 3) * 5);
+    const out = { x: c.x + Math.cos(turn) * far, y: c.y + Math.sin(turn) * far * 0.8 - P * 4 };
+    const bow = { x: out.x + (end.x - out.x) * 0.35 + Math.cos(turn) * P * 30, y: Math.min(out.y, end.y) + (end.y - out.y) * 0.25 };
+    const at = (k) => {
+      const t = mix(along, k), u = 1 - t, burst = Math.min(1, 0.55 + k * 0.45);
+      const go = (v) => u * u * (c[v] + (out[v] - c[v]) * burst) + 2 * u * t * bow[v] + t * t * end[v];
+      return `translate(${snap(go("x") - c.x)}px,${snap(go("y") - c.y)}px)`;
+    };
+    for (const back of [1.1, 0.6, 0]) {       // its trail first, so that it lies under it
+      const el = sheetEl(ITEM_URLS.hearts, size, cols, 1, c, "fx-waiting");
+      frames(el, look.map((cell, k) => ({ visibility: k < back ? "hidden" : "visible", transform: at(Math.max(0, k - back)), ...cellAt(size, back > 1 ? 5 : back ? 4 : cell) })),
+        HEART_FRAME_MS, { delay: BOIL_MS + delay });
+      removeAfter(el, BOIL_MS + delay + HEART_FRAMES * HEART_FRAME_MS);
+    }
+  });
+  return hearts;
+}
+
+// A card burns away from the bottom up in whole art pixels (fight-bits.js: burnFrames): the paper chars, a ragged edge of
+// white heat and ember eats it, ash is left hanging for a moment, and specks in its own colours and its frame's rise
+// off the fire. Hurried (after a tap) it takes 4 frames instead of 8. glow: the edge's three colours.
 const DUST = {
   potion: [C.scarlet, C.ember, C.dusk, C.plum, C.ink, C.lilac],
   ash: [C.ash, C.dust, C.mauve, C.dusk, C.ink],
-  bone: [C.bone, C.ivory, C.lilac, C.dusk, C.plum, C.ink]
+  weapon: ["#7fa9dc", "#dff0ff", "#cba352", "#3b5488", "#f6e3a4", "#302a58"]   // the diamond's ice and the frame's gold
 };
-const hash = (a, b) => ((a * 73856093) ^ (b * 19349663)) >>> 0;
-function crumble(el, r, colors, { delay = 0, steps = 8, frameMs = 30, drift = -1, unit = P, specks = 5 } = {}) {
-  const W = Math.round(r.width), H = Math.round(r.height);
-  const tooth = unit * 3;
-  const edge = (y, s) => {
-    const pts = ["0px 0px", `${W}px 0px`];
-    for (let x = W, i = 0; x > 0; x -= tooth, i++) {
-      const yy = Math.max(0, y - (hash(i, s) % 4) * unit);
-      pts.push(`${x}px ${yy}px`, `${Math.max(0, x - tooth)}px ${yy}px`);
-    }
-    return `polygon(${pts.join(",")})`;
-  };
-  const rows = Array.from({ length: steps + 1 }, (_, s) => Math.round((H * (1 - s / steps)) / unit) * unit);
-  const list = rows.map((y, s) => ({ clipPath: s === 0 ? "none" : edge(y, s), opacity: s === steps ? 0 : 1 }));
-  later(delay, () => frames(el, list, frameMs));
+// The edge it burns along, from the heat to the char: fire, but a potion goes in its own red, and a wasted one is cold ash.
+const FIRE = [C.ivory, C.ember, C.wine];
+const EDGES = new Map([[DUST.potion, [C.ember, C.scarlet, C.blood]], [DUST.ash, [C.lilac, C.ash, C.ink]],
+  [DUST.weapon, ["#dff0ff", "#7fa9dc", "#3b5488"]]]);
+const BURN_CELL = 2;                                       // art px to a cell of the fire's edge
+const BLEED = { top: 9, bottom: 4 };                       // the flame and the crest stand out over the card, the foot under it
+const burnOf = (r, unit, steps) => burnFrames(Math.ceil(r.width / (unit * BURN_CELL)), Math.ceil(r.height / (unit * BURN_CELL)), steps, BLEED);
+function crumble(el, r, colors, { delay = 0, steps = 8, frameMs = 30, drift = -1, unit = P, specks = 5, glow = EDGES.get(colors) ?? FIRE } = {}) {
+  const cell = unit * BURN_CELL, cols = Math.ceil(r.width / cell), rows = Math.ceil(r.height / cell);
+  const list = burnOf(r, unit, steps);
+  const clip = ({ left }) => `path("${runsPath(left, cell, -cell, -BLEED.top * cell) || "M0 0z"}")`;
+  const fire = add("", 0, 0, "fx-fire");
+  place(fire, r);
+  const draw = ({ rim, ember, char, ash }) => `<svg viewBox="0 0 ${cols} ${rows}" width="${cols * cell}" height="${rows * cell}" shape-rendering="crispEdges">`
+    + [[char, glow[2]], [ember, glow[1]], [rim, glow[0]], [ash, C.dust]].map(([on, fill]) => `<path fill="${fill}" d="${runsPath(on)}"/>`).join("") + "</svg>";
   for (let s = 1; s <= steps; s++) {
-    later(delay + (s - 1) * frameMs, () => {
-      const y = r.top + rows[s];
-      for (let k = 0; k < specks; k++) {
-        const jitter = ((hash(k, s) % 9) - 4) * unit * 2;
-        const x = r.left + ((k + 0.5) / specks) * r.width + jitter;
-        const big = hash(s, k) % 4 === 0;
-        speck(x, y, colors[(s * 3 + k) % colors.length], big ? unit * 2 : unit, (k - (specks - 1) / 2) * unit * 2,
-          drift * unit * (3 + hash(k + 1, s) % 4), hash(k, s + 7) % 2 ? 30 : 0);
+    later(delay + (s - 1) * frameMs, () => {               // the card and the fire on its edge change in the same breath
+      if (!el.isConnected) { fire.remove(); return; }      // a new card has been dealt over it
+      el.style.clipPath = clip(list[s]);
+      if (s === steps) el.style.visibility = "hidden";
+      fire.innerHTML = draw(list[s]);
+      const edge = list[s].edge;
+      for (let k = 0; k < specks && edge.length; k++) {
+        const [cx, cy] = edge[hash(k, s) % edge.length];
+        speck(r.left + (cx + 0.5) * cell, r.top + cy * cell, colors[(s * 3 + k) % colors.length], hash(s, k) % 3 === 0 ? unit * 2 : unit,
+          ((hash(k, s + 3) % 9) - 4) * unit * 1.5, drift * unit * (7 + hash(k + 1, s) % 9), hash(k, s + 7) % 2 ? 30 : 0);
       }
     });
   }
+  removeAfter(fire, delay + (steps + 0.5) * frameMs);
 }
 
 // One speck: thrown out and up (or down), then falls, then gone. Four whole frames.
@@ -528,16 +667,39 @@ function speck(x, y, color, size, dx, dy, delay = 0) {
   removeAfter(el, delay + 240);
 }
 
-// Potion and wasted-potion cards: the flask flashes for one frame, then the card crumbles.
-function dustOut(saved, kind = "potion") {
+// Potion and wasted-potion cards. A good one: the stopper flies, it boils over and bursts, and its card crumbles behind it.
+// One that does nothing goes flat and grey, coughs, and gives up. Returns the point it bursts from.
+function dustOut(saved, kind = "potion", rank = 2) {
   const g = ghostCard(saved);
-  if (!g) return;
-  if (reducedMotion()) { removeAfter(g, 120); return; }
-  const sprite = g.querySelector(".potion-sprite") || g;
-  hitFlash(sprite, { color: kind === "ash" ? "lavender" : "white", blinks: 1 });
-  if (kind === "potion") pop("splash", centre(rectOf(sprite)));
-  crumble(g, saved.rect, DUST[kind] || DUST.potion, { delay: 40, steps: 6, drift: kind === "ash" ? 1 : -1, unit: artPx(g) });
-  removeAfter(g, 40 + 7 * 30);
+  if (!g) return null;
+  if (reducedMotion()) { removeAfter(g, 120); return null; }
+  const sprite = g.querySelector(".potion-sprite"), r = rectOf(sprite) ?? saved.rect;
+  const box = { x: r.left + r.width / 2, y: r.top + r.height / 2 }, unit = artPx(g);
+  if (kind === "ash") {
+    if (sprite) {
+      Object.assign(sprite.style, { animation: "none", backgroundImage: `url("${POTION_POPS[rank]}")`, backgroundSize: "400% 100%" });
+      frames(sprite, [2, 2, 3].map((k) => ({ backgroundPosition: `${-r.width * k}px 0px` })), 45);
+    }
+    playSheet("fizzle", { x: box.x, y: box.y - P * 5 }, { ms: 54 });
+    crumble(g, saved.rect, DUST.ash, { delay: 150, steps: 6, drift: 1, unit });
+    removeAfter(g, 150 + 7 * 30);
+    return null;
+  }
+  // The flask and all that comes out of it stand on their own: a new card may be dealt over this one at once.
+  if (sprite) sprite.style.visibility = "hidden";
+  const flask = sheetEl(POTION_POPS[rank], 48, 4, 1, box);
+  frames(flask, [cellAt(48, 0), cellAt(48, 1)], BOIL_MS / 2);
+  removeAfter(flask, BOIL_MS);
+  const stopper = sheetEl(ITEM_URLS.stopper, ...ITEMS.stopper, { x: box.x, y: box.y - P * (rank === 10 ? 16 : 14) });
+  frames(stopper, [[2, -8], [5, -18], [9, -26], [13, -31], [17, -33], [21, -32], [25, -28], [29, -21], [33, -11], [37, 3]]
+    .map(([x, y], k) => ({ transform: `translate(${x * P}px,${y * P}px)`, ...cellAt(ITEMS.stopper[0], k % 4, stopperRow(rank)) })), 30);
+  removeAfter(stopper, 300);
+  const c = { x: box.x, y: box.y + P * 6 };
+  later(BOIL_MS, () => playSheet("burst", c, { row: burstRow(rank), ms: 44 }));
+  frames(g, [{ transform: "none" }, { transform: "none" }, { transform: `translateY(${P * (rank >= 8 ? 2 : 1)}px)` }, { transform: "none" }], BOIL_MS / 2);
+  crumble(g, saved.rect, DUST.potion, { delay: BOIL_MS + 40, steps: 6, unit });
+  removeAfter(g, BOIL_MS + 40 + 7 * 30);
+  return c;
 }
 
 // A copy of a monster's fight copy for the effects layer, without the classes the game reads or
@@ -556,38 +718,88 @@ function cleanCopy(ghost) {
 // One of the big flashes, centred on a point.
 function pop(name, c) {
   if (reducedMotion()) return;
-  const size = 96 * P;
+  const { src, size: px, frames: n, ms } = POPS[name], size = px * P;
   const el = add("", c.x - size / 2, c.y - size / 2, "fx-pop");
-  Object.assign(el.style, { width: `${size}px`, height: `${size}px`, backgroundImage: `url("${POPS[name]}")`, backgroundSize: `${size * 3}px ${size}px` });
-  frames(el, [0, 1, 2].map((k) => ({ backgroundPosition: `${-size * k}px 0px` })), CUT_MS);
-  removeAfter(el, CUT_MS * 3);
+  Object.assign(el.style, { width: `${size}px`, height: `${size}px`, backgroundImage: `url("${src}")`, backgroundSize: `${size * n}px ${size}px` });
+  frames(el, Array.from({ length: n }, (_, k) => ({ backgroundPosition: `${-size * k}px 0px` })), ms);
+  removeAfter(el, ms * n);
 }
 
-// Bone chips thrown out from the wound on all sides, and a few sparks of the strike itself.
-function chips(c, count, unit) {
-  for (let k = 0; k < count; k++) {
-    const a = (k + 0.5 + (hash(k, 3) % 5) / 10) / count * Math.PI * 2, far = unit * (16 + hash(k, 5) % 14);
-    const x = Math.cos(a), y = Math.sin(a) * 0.8, near = unit * 10;
-    speck(c.x + x * near, c.y + y * near, k % 4 === 3 ? C.ember : DUST.bone[k % 2], unit * (k % 3 === 0 ? 3 : k % 3), x * far, y * far);
+// Its bones fly out from the wound, turning, fall in an arc, bounce once on the step it stood on, and are gone; and with
+// them a few sparks of the strike itself. How many, and which, by rank (fight-bits.js). ground: where they land.
+const BONE_MS = 33;
+function chips(c, rank, unit, ground = c.y + unit * 21) {
+  const kinds = bonesOf(rank), heavy = rank >= 10, size = BONE_PX * unit;
+  kinds.forEach((kind, k) => {
+    const el = add("", c.x - size / 2, c.y - size / 2, "fx-bone");
+    Object.assign(el.style, { width: `${size}px`, height: `${size}px`, backgroundImage: `url("${BONES}")`, backgroundSize: `${size * BONE_TURNS}px ${size * BONE_KINDS}px` });
+    const path = tossPath(throwOf(k, kinds.length, heavy), Math.round((ground - c.y) / unit) + (hash(k, 7) % 5) - 3);
+    frames(el, path.map(({ x, y, turn }) => ({ transform: `translate(${x * unit}px,${y * unit}px)`, backgroundPosition: `${-size * turn}px ${-size * BONE[kind]}px` })), BONE_MS);
+    removeAfter(el, path.length * BONE_MS);
+  });
+  const sparks = heavy ? 8 : 5;
+  for (let k = 0; k < sparks; k++) {
+    const a = ((k + 0.5 + (hash(k, 3) % 5) / 10) / sparks) * Math.PI * 2, far = unit * (20 + hash(k, 5) % 16);
+    const x = Math.cos(a), y = Math.sin(a) * 0.8, near = unit * 12;
+    speck(c.x + x * near, c.y + y * near, k % 3 ? C.ember : C.ivory, unit * (1 + (k % 2)), x * far, y * far);
   }
 }
 
+// The soul it was bound with slips out, sways up with a smile and pops into sparkles; an elite's has horns. The tyrant's
+// is a king's, the one thing in the game besides his flame that is the enchanted violet, and it lets four small ones go.
+function freeSoul(x, y, rank) {
+  const { src, w, h, ms } = SOULS[rank === 14 ? "ace" : rank >= 10 ? "elite" : "soul"], n = 7, rise = rank === 14 ? 8 : 5;
+  const el = add("", x - (w * P) / 2, y - (h * P) / 2, "fx-soul");
+  Object.assign(el.style, { width: `${w * P}px`, height: `${h * P}px`, backgroundImage: `url("${src}")`, backgroundSize: `${w * P * n}px 100%` });
+  const sway = [0, 2, -2, 1, 1, 1, 1], up = [0, 1, 2, 3, 3.4, 3.4, 3.4];
+  frames(el, sway.map((dx, k) => ({ backgroundPosition: `${-w * P * k}px 0px`, transform: `translate(${dx * P}px,${-Math.round(up[k] * rise) * P}px)` })), ms);
+  removeAfter(el, n * ms);
+  if (rank < 14) return;
+  [[-1, 26, 12], [1, 28, 4], [-1, 16, -14], [1, 18, -18]].forEach(([side, dx, dy], k) => later(ms * (1 + k * 0.5), () => {
+    const small = flipbook(SPRITES.soul, x + side * P * 8, y + P * 6, 110);
+    frames(small, [0.3, 0.7, 1].map((f) => ({ transform: `translate(${Math.round(side * dx * f) * P}px,${Math.round((dy - 14) * f) * P}px)` })), 110);
+  }));
+}
+
+// As the card catches fire, its gold and its jewel catch the light once more: a glint on each corner and one on the crest.
+const JEWELS = ["spade", "club", "heart", "diamond"];
+function lastGlint(r, suit) {
+  const cell = 9 * P, far = P * 5;
+  [[r.left + far, r.top + far, 0], [r.right - far, r.bottom - far, 0], [r.right - far, r.top + far, 30], [r.left + far, r.bottom - far, 30], [r.left + r.width / 2, r.top + P, 15]].forEach(([x, y, wait], k) => {
+    later(wait, () => {
+      const el = add("", x - cell / 2, y - cell / 2, "fx-glint");
+      const row = k === 4 ? 1 + JEWELS.indexOf(suit) : 0;
+      Object.assign(el.style, { width: `${cell}px`, height: `${cell}px`, backgroundImage: `url("${GLINTS}")`, backgroundSize: "400% 500%" });
+      frames(el, [0, 1, 2, 3].map((i) => ({ backgroundPosition: `${-cell * i}px ${-cell * row}px` })), 34);
+      removeAfter(el, 4 * 34);
+    });
+  });
+}
+// What a monster's card leaves in the air: the gold of its frame, its jewel, its wall, and bone.
+const SUIT_DUST = {
+  spade: ["#f6e3a4", "#dcc6ff", C.ember, "#5d3f70", "#cba352", C.bone, C.ember],
+  club: ["#f6e3a4", "#a9dfc4", C.ember, "#4a5b78", "#cba352", C.bone, "#4a9a86"]
+};
+
 // A beaten skeleton. On the killing blow it goes white at full stretch (that frame is drawn in its sheet) while your
-// strike crosses it: a cut in the shape of your weapon, or a burst for bare hands. It falls, and then the card
-// crumbles into bone and violet specks and a small soul rises. Normally that starts as the skeleton's own fall
+// strike crosses it: a cut in the shape of your weapon, or a burst for bare hands, and its bones fly. It falls, and then
+// the card burns away in its suit's colours and the soul rises. Normally that starts as the skeleton's own fall
 // ends (its copy gets "leaving"); a tap starts it at once, twice as fast. If the game removes the copy first (a new
-// room), the card bursts into specks where it stood.
+// room), the card bursts into bones where it stood.
 function defeat(e, saved, weapon, blow, quick) {
   const ghost = findMonsterGhost();
   const rect = saved.cards.get(e.cardId)?.rect;
   if (!ghost || !rect || reducedMotion()) return;
   ghost.removeAttribute("disabled");                // a copy made while a dialog was open would be dimmed
+  const elite = e.rank >= 10, boss = e.rank === 14, suit = ghost.classList.contains("suit-club") ? "club" : "spade";
   beat(blow, () => {
     const c = centre(rectOf(ghost.querySelector(".grunt-sprite")) ?? rect);
-    const mid = c.x ? c : centre(rect);
+    const mid = c.x ? c : centre(rect), unit = artPx(ghost);
+    if (elite || weapon === "greatsword") ringFlash(mid, boss ? "lilac" : "ember", { from: 16, to: 32, steps: 5, frameMs: 34, thick: 3, rays: false });
+    if (boss) ringFlash(mid, "white", { from: 24, to: 56, steps: 5, frameMs: 40, thick: 4, rays: false, delay: 60 });
     pop(`cut_${weapon ?? "fist"}`, mid);
-    chips(mid, e.rank >= 10 ? 14 : 9, artPx(ghost));
-    if (e.rank >= 10) later(1, () => shake(1));       // once everything dealt in this move has been measured
+    chips(mid, e.rank, unit);
+    if (elite) later(1, () => shake(boss ? 3 : 2, boss));       // once everything dealt in this move has been measured
   });
   let done = false;
   const unit = artPx(ghost);
@@ -597,32 +809,28 @@ function defeat(e, saved, weapon, blow, quick) {
     done = true;
     stop();
     // The game removes its own copy when it likes (at once on a tap, or as a fast room-ending fight
-    // ends), so the crumble runs on a clean copy of it on the effects layer, which no tap can hit,
-    // and the game's copy is hidden. If the game cleared it for another reason, the card bursts into specks.
+    // ends), so the fire runs on a clean copy of it on the effects layer, which no tap can hit,
+    // and the game's copy is hidden. If the game cleared it for another reason, the card bursts into bones.
     // A fast fight's copy the game has just dropped still shows its last frame, so it stands in.
     const copy = ghost.isConnected || quick ? cleanCopy(ghost) : null;
+    const c = centre(rect);
     if (copy && quick) {
-      // A new card already lies here: the pile goes in one cut and a handful of dust, or its body would mix with the old one's.
+      // A new card already lies here: the pile goes in one cut, or its body would mix with the old one's, and only the
+      // soul is left, on its way up and out over the card's top edge.
       copy.classList.add("fx-fell");
       removeAfter(copy, hurried ? CUT_MS : 10);
-      later(hurried ? CUT_MS : 10, () => chips({ x: rect.left + rect.width / 2, y: rect.top + rect.height * 0.55 }, 12, unit));
+      later(hurried ? CUT_MS : 10, () => freeSoul(c.x, rect.top + rect.height * 0.2, e.rank));
       return;
     }
     if (copy) {
       if (hurried) copy.classList.add("fx-fell");
       if (ghost.isConnected) ghost.style.visibility = "hidden";
       // Hurried, it is still white from your strike: one more frame of that, or nobody would see it hit.
-      crumble(copy, rect, DUST.bone, hurried ? { delay: CUT_MS, steps: 4, unit } : { unit });
+      crumble(copy, rect, SUIT_DUST[suit], hurried ? { delay: CUT_MS, steps: 4, unit } : { unit });
+      lastGlint(rect, suit);
       removeAfter(copy, (hurried ? 4 * 30 + CUT_MS : 8 * 30) + 30);
-    } else {
-      for (let k = 0; k < 12; k++) {
-        speck(rect.left + rect.width * ((k + 0.5) / 12), rect.top + rect.height * (0.45 + (k % 3) * 0.12),
-          DUST.bone[k % DUST.bone.length], k % 4 ? unit : unit * 2, (k - 5.5) * unit * 2, -unit * (3 + (k % 4) * 2));
-      }
-    }
-    const c = centre(rect);
-    const soul = flipbook(SPRITES.soul, c.x, rect.top + rect.height * 0.35, 100);
-    frames(soul, [0, 1, 2].map((k) => ({ transform: `translateY(${-P * 4 * k}px)` })), 100);
+    } else chips({ x: c.x, y: rect.top + rect.height * 0.55 }, Math.min(e.rank, 9), unit);
+    later(hurried ? CUT_MS * 2 : 0, () => freeSoul(c.x, rect.top + rect.height * 0.42, e.rank));   // not under the strike
   };
   const watch = new MutationObserver(() => safe(() => { if (!ghost.isConnected || ghost.classList.contains("leaving")) exit(false); }));
   watch.observe(ghost, { attributes: true, attributeFilter: ["class"] });
@@ -640,148 +848,299 @@ function outline(r) {
   removeAfter(el, 160);
 }
 
-// The new weapon: a flat card shape flies to the socket in two frames (no scaled art), the old weapon
-// drops out in dust, and on landing the blade flashes ember, the socket's outline steps out and a
-// glint crosses the blade.
-const EQUIP_LAND_MS = 80;
-function equip(saved, oldSocket) {
-  const sock = rectOf(socketEl());
-  if (!sock || !saved) return 0;
-  const motion = !reducedMotion();
-  if (motion && oldSocket?.filled && oldSocket.html && oldSocket.partsRect) {
-    const r = oldSocket.partsRect;
-    const old = add(oldSocket.html, r.left, r.top, "fx-old-weapon");
-    place(old, r);
-    frames(old, [0, 1, 2].map((k) => ({ transform: `translateY(${P * 3 * k}px)` })), 50);
-    removeAfter(old, 150);
-    for (let k = 0; k < 6; k++) later(50 + k * 15, () => speck(r.left + r.width * (0.1 + k * 0.16), r.bottom, k % 2 ? C.dust : C.ash, P, (k - 2.5) * P, P * 6));
-  }
-  if (motion) {
-    const from = saved.rect, to = sock;
-    const box = add("", from.left, from.top, "fx-flyer");
-    const at = (f) => ({ left: `${snap(from.left + (to.left - from.left) * f)}px`, top: `${snap(from.top + (to.top - from.top) * f)}px`,
-      width: `${snap(from.width + (to.width - from.width) * f)}px`, height: `${snap(from.height + (to.height - from.height) * f)}px` });
-    place(box, from);
-    frames(box, [at(0), at(0.55)], EQUIP_LAND_MS / 2);
-    removeAfter(box, EQUIP_LAND_MS);
-  }
-  later(motion ? EQUIP_LAND_MS : 0, () => {
-    const slot = rectOf(socketEl()) || sock;
-    if (!motion) outline(slot);
-    weaponParts().forEach((p) => hitFlash(p, { color: "ember", blinks: 1 }));
-    glint(unionRect(weaponParts()));
-    const blade = unionRect(weaponParts());
-    if (blade) pop("gleam", centre(blade));
+// The new weapon leaps off its card white-hot and spins through the air to the socket, drawn smaller with every turn, with
+// two shapes of itself in the air behind it; its card dissolves meanwhile. It lands with a clank: the socket gives, sparks
+// fly, light runs up the blade, and the weapon that lay there is knocked out and falls off the dock.
+const EQUIP_LAND_MS = EQUIP_FRAMES * EQUIP_FRAME_MS;
+const iconEl = () => socketEl()?.querySelector(".weapon-icon") ?? null;
+const hideBlade = { backgroundPosition: "-999px 0px" };          // the wall behind it stays
+const FLASH = [0, 1, 2, 3, 4, 5, 6, 7], AWAY = [8, 9, 10, 11, 12, 13], TUMBLE = 14;   // the columns of blade.png
+// The blade in the socket, drawn over its icon from that sheet: only the blade ever lights up, never the wall behind it.
+function bladeEl(kind, cls = "") {
+  const icon = iconEl(), r = rectOf(icon), [size, cols, rows] = ITEMS.blade;
+  if (!r || !kind) return null;
+  const el = sheetEl(ITEM_URLS.blade, size, cols, rows, centre(r), cls);
+  Object.assign(el.style, { left: `${r.left + r.width / 2 - size * P / 2}px`, top: `${r.top + r.height / 2 - size * P / 2}px` });
+  return el;
+}
+const bladeAt = (kind, k) => cellAt(ITEMS.blade[0], k, ICON_ORDER.indexOf(kind));
+function flashBlade(kind, list, ms = 32) {
+  const el = bladeEl(kind);
+  if (!el) return null;
+  frames(el, list.map((k) => bladeAt(kind, k)), ms);
+  removeAfter(el, list.length * ms);
+  return el;
+}
+// The socket is knocked aside, and what lies over it goes with it. Measured first, moved after.
+function jolt(els, path, ms = 30) {
+  els.filter(Boolean).forEach((el) => {
+    const a = frames(el, path.map(([x, y]) => ({ transform: x || y ? `translate(${x * P}px,${y * P}px)` : "none" })), ms, { fill: "none" });
+    if (a) { shakes.add(a); a.addEventListener?.("finish", () => shakes.delete(a)); }
   });
-  return motion ? EQUIP_LAND_MS : 0;
 }
 
-// A staircase glint, two art pixels wide, sweeps across the blade in five whole steps.
-function glint(r) {
-  if (!r || reducedMotion()) return;
-  const box = add("", r.left, r.top, "fx-socket-glint");
-  place(box, { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) });
-  const hPx = Math.ceil(r.height / P);
-  let rects = "";
-  for (let y = 0; y < hPx; y++) {
-    const x = Math.floor((hPx - y) / 2);
-    rects += `<rect x="${x}" y="${y}" width="2" height="1" fill="${C.white}"/><rect x="${x + 2}" y="${y}" width="1" height="1" fill="${C.lilac}"/>`;
+function equip(weapon, saved, old) {
+  const icon = iconEl();
+  if (!icon || !saved) return;
+  if (reducedMotion()) { outline(rectOf(socketEl())); return; }
+  const g = ghostCard(saved), art = g?.querySelector(".weapon-art");
+  const from = centre(rectOf(art) ?? saved.rect), to = centre(rectOf(icon));
+  if (art) art.style.visibility = "hidden";
+  if (g) {
+    crumble(g, saved.rect, DUST.weapon, { delay: EQUIP_FRAME_MS * 2, steps: 5, frameMs: 28, unit: artPx(g) });
+    removeAfter(g, EQUIP_FRAME_MS * 2 + 6 * 28);
   }
-  const bandW = Math.ceil(hPx / 2) + 3;
-  box.innerHTML = `<svg viewBox="0 0 ${bandW} ${hPx}" width="${bandW * P}" height="${hPx * P}" shape-rendering="crispEdges">${rects}</svg>`;
-  const per = Math.ceil((r.width + bandW * P) / 5 / P) * P;
-  frames(box.firstElementChild, Array.from({ length: 6 }, (_, k) => ({ transform: `translateX(${-bandW * P + per * k}px)` })), 40);
-  removeAfter(box, 240);
+  frames(icon, [hideBlade], EQUIP_LAND_MS, { fill: "none", stale: true });
+  const rest = old ? bladeEl(weaponKind(old.rank), "fx-old-weapon fx-stale") : null;      // it lies there until it is hit
+  if (rest) frames(rest, [bladeAt(weaponKind(old.rank), TUMBLE)], EQUIP_LAND_MS);
+  const flying = [rest];
+  for (const back of [1, 0.5, 0]) {
+    const path = flightPath(from, to, back), el = sheetEl(SPINS[weapon.rank], SPIN, EQUIP_FRAMES, 3, from, "fx-flyer fx-stale");
+    flying.push(el);
+    frames(el, path.map(({ x, y }, k) => ({ visibility: back && k < 2 ? "hidden" : "visible", transform: `translate(${snap(x - from.x)}px,${snap(y - from.y)}px)`,
+      ...cellAt(SPIN, back ? Math.max(0, k - 1) : k, back * 2) })), EQUIP_FRAME_MS);
+    if (back) continue;
+    const dust = hasRunes(weapon.rank) ? ["#dcc6ff", "#a874f0"] : ["#dff0ff", "#7fa9dc"];     // it sheds light as it goes
+    path.slice(2, 7).forEach(({ x, y }, k) => later((k + 2) * EQUIP_FRAME_MS, () => { if (el.isConnected) speck(x + (k % 2 ? 10 : -12), y, dust[k % 2], P * (k % 2 ? 1 : 2), (k - 2) * P, P * 8); }));
+  }
+  beat(EQUIP_LAND_MS, () => {
+    flying.forEach((el) => el?.remove());
+    if (lastGame?.weapon?.id === weapon.id) landed(weaponKind(weapon.rank), old ? weaponKind(old.rank) : null);
+  });
+}
+function landed(kind, old) {
+  const slot = socketEl(), icon = iconEl();
+  if (!icon) return;
+  const c = centre(rectOf(icon)), dock = rectOf(slot.closest(".hud, .panel") ?? slot), heavy = { dagger: 1, greatsword: 3 }[kind] ?? 2;
+  playSheet("clank", c, { ms: 34 });
+  const blade = flashBlade(kind, FLASH);
+  slot.querySelectorAll(".index").forEach((p) => hitFlash(p, { color: "white", blinks: 1 }));
+  jolt([slot, blade], [[0, heavy], [0, heavy], [0, -1], [0, 0]]);
+  if (!old) return;
+  // Up, over and down onto the dock's edge, once more into the air, and off the screen.
+  const floor = (dock.bottom - c.y) / P - 8;
+  const path = [[3, -9], [8, -19], [13, -25], [18, -27], [23, -24], [27, -14], [31, 2], [35, floor], [39, floor - 9], [43, floor - 13], [47, floor - 9], [51, floor + 5], [54, floor + 24], [57, floor + 48]];
+  const el = sheetEl(ITEM_URLS.blade, ...ITEMS.blade, c, "fx-old-weapon");
+  frames(el, path.map(([x, y], k) => ({ transform: `translate(${snap(x * P)}px,${snap(y * P)}px)`, ...bladeAt(old, TUMBLE + (k + 1) % 8) })), 32);
+  removeAfter(el, path.length * 32);
+  later(7 * 32, () => [-2, 0, 2].forEach((k) => speck(c.x + (35 + k * 2) * P, c.y + (floor + 7) * P, k ? "#cba352" : C.white, P, k * P * 3, -P * (k ? 4 : 7))));
 }
 
-// The weapon took the whole blow: an arc over the blade, a spark, the socket outline, an ember flash.
-function block() {
-  const sock = rectOf(socketEl());
-  if (!sock) return;
-  if (reducedMotion()) { outline(sock); return; }
-  const blade = unionRect(weaponParts()) || sock;
-  const c = centre(blade);
-  ringFlash(c, "white", { from: 5, to: 14, steps: 4, frameMs: 40 });
-  flipbook(SPRITES.arc, c.x, blade.top + P * 3, 60);
-  flipbook(SPRITES.spark, c.x, c.y, 40);
-  weaponParts().forEach((p) => hitFlash(p, { color: "ember", blinks: 1 }));
+// The weapon took the whole blow. A gilded shield flashes up where it is turned, as if on a coat of arms, and in the socket
+// two blades' light crosses in a hard ring; the blade rings white twice, and the blow drives it back a little.
+function block(cardId) {
+  const slot = socketEl(), icon = iconEl();
+  if (!icon) return;
+  if (reducedMotion()) { outline(rectOf(slot)); return; }
+  const card = spots.get(cardId)?.rect;
+  if (card) { const c = centre(card); playSheet("ward", { x: c.x, y: c.y - P * 4 }, { list: [0, 1, 1, 2, 2, 3, 3, 4, 5], ms: 28 }); }
+  playSheet("clank", centre(rectOf(icon)), { row: 1, ms: 36 });
+  const blade = flashBlade(weaponKind(lastGame.weapon.rank), [0, 1, 0, 1, 6, 7], 36);
+  jolt([slot, blade], [[-2, 1], [-2, 1], [1, 0], [0, 0]]);
 }
 
-// Each kill leaves a small tally mark on the weapon socket's bottom edge (cosmetic only), up to four.
-// The count moves on at once, so a tap still leaves the mark; only the crack waits for the blow.
+// Each kill leaves a notch on the socket's rim and wears the blade a little, only for show: a nick in its edge, more after
+// the third and the fifth, and when it can strike nothing more the light goes out of it. The count moves on at once, so a
+// tap still leaves the mark; only the spark waits for the blow.
 function countKill(id) {
   if (wear.weaponId !== id) { wear.weaponId = id; wear.kills = 0; }
   wear.kills += 1;
   applyWear();
 }
 
-function weaponKillFlash() {
+const spent = () => !!lastGame?.weapon && strikeLimit(lastGame) < 2;
+// after: the weapon has just rung with a block, so its notch is cut a moment later.
+function weaponKillFlash(after = 0) {
   if (reducedMotion()) return;
   applyWear(true);
-  const blade = unionRect(weaponParts());
-  if (blade) flipbook(SPRITES.crack, blade.left + blade.width / 2, blade.top + blade.height / 2, 60);
+  later(after, () => {
+    const icon = iconEl(), mark = socketEl()?.querySelector(".fx-wear .new");
+    // A blow that also hurt is shaking the screen, this layer with it: measure from the layer, or it counts twice.
+    const by = rectOf(getLayer());
+    if (mark) { const m = centre(rectOf(mark)); flipbook(SPRITES.spark, m.x - by.left, m.y - by.top - P, 36); }
+    if (!icon) return;
+    const r = rectOf(icon), x = r.left - by.left + 11 * P, y = r.top - by.top + 6 * P;     // about where the nicks are
+    flipbook(SPRITES.crack, x, y, 44);
+    [["#dfebf8", 5, -4], ["#97aecd", 7, 1]].forEach(([colour, dx, dy], i) => speck(x, y, colour, P, dx * P, dy * P, i * 20));
+  });
+  if (spent()) later(after + 120, () => { if (spent()) slideBlade(true); });
+}
+
+// Put away, the blade slides into the dark with the light running down it, and clicks home; drawn, it comes back out and
+// catches the light at its tip.
+function slideBlade(away) {
+  const icon = iconEl(), kind = weaponKind(lastGame?.weapon?.rank), el = icon && !reducedMotion() ? bladeEl(kind, "fx-stale") : null;
+  if (!el) return;
+  const list = away ? AWAY : [...AWAY.slice(0, 5).reverse(), 6, 7], ms = 28;
+  frames(icon, [hideBlade], list.length * ms, { fill: "none", stale: true });
+  frames(el, list.map((k) => bladeAt(kind, k)), ms);
+  removeAfter(el, list.length * ms);
 }
 
 export function wearMarks(kills) {
-  return Array.from({ length: Math.min(kills, 4) }, (_, i) => i);
+  return tallyMarks(kills).map((_, i) => i);
 }
 
+const GOLD = { hi: "#f6e3a4", lit: "#cba352" };                 // the frames' own (tools/cards/STYLE.md)
 function applyWear(fresh = false) {
   const host = socketEl();
   if (!host) return;
   host.querySelector(":scope > .fx-wear")?.remove();
-  const marks = wearMarks(wear.kills);
-  if (!marks.length || host.classList.contains("empty")) return;
-  const w = Math.round(host.offsetWidth), h = Math.round(host.offsetHeight);
-  const look = getComputedStyle(host);
-  const edge = parseFloat(look.borderBottomWidth) || P * 3;
-  const y = Math.round(h - edge / 2 - P);
-  const x0 = Math.round(parseFloat(look.borderLeftWidth) || P * 3) + P;
-  let rects = "";
-  marks.forEach((i) => {
-    const fill = fresh && i === marks.length - 1 ? C.ember : C.bone;
-    rects += `<rect x="${x0 + i * P * 3}" y="${y}" width="${P * 2}" height="${P * 2}" fill="${fill}"/>`;
-  });
+  if (!wear.weaponId || host.classList.contains("empty")) { wear.away = false; return; }
+  // Drawn or put away since the last look, and still the same weapon.
+  const away = host.classList.contains("sheathed");
+  if (wear.awayOf === wear.weaponId && away !== wear.away) slideBlade(away);
+  wear.away = away; wear.awayOf = wear.weaponId;
+  if (!away) host.querySelector(".weapon-icon")?.style.setProperty("--wi-y", spent() ? ICON_ROWS.spent : ICON_ROWS.worn[wearLevel(wear.kills)]);
+  const marks = tallyMarks(wear.kills);
+  if (!marks.length) return;
+  // Strokes cut into the socket's lower rim, in art pixels: bone where the light falls in, gold at the foot, ink beside them.
+  const look = getComputedStyle(host), edge = (side) => Math.round(parseFloat(look[`border${side}Width`]) || 0);
+  const w = Math.round(host.offsetWidth / P), h = Math.round(host.offsetHeight / P), x0 = 5, y0 = h - 6;
+  const px = (x, y, fill, tall = 1) => `<rect x="${x}" y="${y}" width="1" height="${tall}" fill="${fill}"/>`;
+  const strokes = marks.map(({ x, across }, i) => {
+    const hot = fresh && i === marks.length - 1, tone = (c) => hot ? C.white : c;
+    const line = across
+      ? Array.from({ length: 12 }, (_, k) => px(x0 + x + k, y0 + 3 - Math.floor(k / 4), tone(k > 7 ? GOLD.hi : GOLD.lit))).join("")
+      : px(x0 + x + 1, y0, C.ink, 5) + px(x0 + x, y0, tone(C.ivory)) + px(x0 + x, y0 + 1, tone(C.bone), 3) + px(x0 + x, y0 + 4, tone(GOLD.hi));
+    return `<g${i === marks.length - 1 ? ' class="new"' : ""}>${line}</g>`;
+  }).join("");
   const el = document.createElement("span");
   el.className = "fx-wear";
   el.setAttribute("aria-hidden", "true");
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges">${rects}</svg>`;
+  Object.assign(el.style, { left: `${-edge("Left")}px`, top: `${-edge("Top")}px` });
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="${w * P}" height="${h * P}" shape-rendering="crispEdges">${strokes}</svg>`;
   host.appendChild(el);
-  if (fresh) later(160, () => { if (el.isConnected) applyWear(false); });
+  if (fresh) later(170, () => { if (el.isConnected) applyWear(false); });
 }
 
-// New cards are dealt face down and turned over fast: a card back drops in, narrows to an edge in two
-// whole-pixel frames, and the real card appears. The whole room is down within about 120 ms. The real
-// card keeps its full size the whole time (only invisible), so a tap on it is never lost. A crumbling
-// potion copy still in that seat is cleared first. (A room-ending fight's copy is left alone: the game
-// plays it quickly over the new card.)
+// A card in the hand: it can be seen from every side as it turns. No side is ever squeezed. A card half turned away is a
+// narrower card (its frame and alcove are made of parts, so they fit any width) with an emblem drawn narrow, and edge on
+// it is a bar of lit gold. All sides lie in one box, hidden, and a turn shows them one at a time.
+const FACES = ["front", "slant"];                                           // one element, wide and narrow
+function inHand(r, card) {
+  const box = add("", r.left, r.top, "fx-hand fx-stale");
+  const width = Math.round(r.width), half = leanWidth(width);
+  place(box, { left: r.left, top: r.top, width, height: Math.round(r.height) });
+  const centred = (w) => ({ left: `${(width - w) / 2}px`, width: `${w}px` });
+  const side = (cls, w = width) => {
+    const el = Object.assign(document.createElement("div"), { className: cls });
+    if (w !== width) Object.assign(el.style, centred(w));
+    return box.appendChild(el);
+  };
+  return { box, face: box.appendChild(cardCopy(card)), full: centred(width), narrow: centred(half),
+    sides: { trail: side("fx-trail"), back: side("fx-back"), lean: side("fx-back lean", half), edge: side("fx-edge", 7 * P) } };
+}
+
+// steps: [side, x, y, trail] for each frame: which side shows, how far from its seat, and whether it streaks.
+function turn({ box, face, full, narrow, sides }, steps, frameMs, opts) {
+  const seen = (yes) => ({ visibility: yes ? "visible" : "hidden" });
+  frames(box, steps.map(([, x, y]) => ({ transform: `translate(${snap(x)}px,${snap(y)}px)` })), frameMs, opts);
+  frames(face, [...steps.map(([side]) => ({ ...seen(FACES.includes(side)), ...(side === "front" ? full : narrow) })), { ...seen(false), ...narrow }], frameMs, opts);
+  Object.entries(sides).forEach(([name, el]) =>
+    frames(el, [...steps.map(([side, , , trail]) => seen(side === name || (trail && name === "trail"))), seen(false)], frameMs, opts));
+}
+
+// One of the sheets for the cards, played once: its class (fx.css), the width of a frame in CSS px, and how many.
+const DUST_SHEET = ["fx-dust", 52, 4], FLARE_SHEET = ["fx-flare", 90, 6], STAR_SHEET = ["fx-twinkle", 22, 5];
+function play([cls, w, n], x, y, frameMs, more = "") {
+  const el = add("", x, y, cls + more);
+  frames(el, Array.from({ length: n }, (_, k) => ({ backgroundPositionX: `${-w * k}px` })), frameMs);
+  removeAfter(el, n * frameMs);
+  return el;
+}
+
+// Dust thrown out at both feet of a card that has just come down, or behind one that bolts.
+function kickDust(r, { left = true, right = true } = {}) {
+  if (left) play(DUST_SHEET, r.left - P * 19, r.bottom - P * 12, 40);
+  if (right) play(DUST_SHEET, r.right - P * 7, r.bottom - P * 12, 40, " right");
+}
+
+// Light slides over a face as it opens.
+function sheen(r, delay) {
+  const el = add("", r.left, r.top, "fx-sheen fx-stale");
+  place(el, { left: r.left, top: r.top, width: Math.round(r.width), height: Math.round(r.height) });
+  const from = -P * 89, way = r.width - from - P * 20, n = 5;
+  frames(el, Array.from({ length: n }, (_, k) => ({ visibility: "visible", backgroundPositionX: `${snap(from + way * (k + 1) / (n + 1))}px` })), 30, { delay });
+  removeAfter(el, delay + n * 30);
+}
+
+// New cards are dealt one after another, clack, clack, clack: each falls face down from the deck behind the top bar in
+// two streaked frames, lands a step too low in a puff of dust, and is turned over past its bright edge while light slides
+// across it. One card is down and readable after 180 ms, a whole room after 315. The real card lies there at its full
+// size from the start, only unseen, so a tap turns the room up at once (stale) and finds it.
+// under: the seat over which a fight at speed is still playing. The new card just lies there beneath it, and the others
+// drop in from close by, or their backs would fly across the blow.
+const DEAL_MS = 30, DEAL_LAND = 2 * DEAL_MS, DEAL_GAP_MS = 45, FLEE_DEAL_MS = 165;
+const isAce = (id) => id.endsWith("-14");
+const faceDown = new Map();                // cards still on their backs -> when they will have been turned over
 function deal(ids, under = null, after = 0) {
+  faceDown.clear();
   if (reducedMotion()) return;
-  ids.forEach((id, i) => {
-    const el = cardEl(id);
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    let wait = after;
-    getLayer().querySelectorAll(":scope > .fx-ghost:not(.fx-flee)").forEach((g) => {
-      if (!overlap(g.getBoundingClientRect(), r)) return;
-      // One your tap has just struck down is seen white for a moment first, and this card waits for it.
-      if (g.classList.contains("fx-fell")) { wait = CUT_MS; removeAfter(g, CUT_MS); } else g.remove();
+  const deck = window.innerWidth / 2, t0 = performance.now();
+  const seats = ids.map((id) => ({ id, el: cardEl(id), r: rectOf(cardEl(id)) })).filter(({ el }) => el);   // all read before anything is drawn
+  const left = [...getLayer().querySelectorAll(":scope > .fx-ghost")].map((g) => ({ g, at: rectOf(g) }));
+  let nth = 0;
+  seats.forEach(({ id, el, r }) => {
+    const ace = isAce(id);
+    if (under && overlap(under, r)) { if (ace) later(QUICK_FIGHT_MS, () => aceFlare(id, r)); return; }
+    let delay = after + nth++ * DEAL_GAP_MS;
+    left.filter(({ at }) => overlap(at, r)).forEach(({ g }) => {
+      // What is left of the last card goes as the new one comes down on it. One your tap has just struck down is seen
+      // white for a moment first, and this card waits for it.
+      if (g.classList.contains("fx-fell")) delay += CUT_MS;
+      g.classList.add("fx-stale");
+      removeAfter(g, delay + DEAL_MS);
     });
-    // A fight at speed is still playing over this seat: the new card just lies there under it, or its back would hide the blow.
-    if (under && overlap(under, r)) return;
-    const delay = wait + i * 20;
-    const back = add("", r.left, r.top, "fx-back fx-stale");
-    place(back, { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) });
-    back.style.visibility = "hidden";
-    const q = snap(r.width / 4);
-    frames(back, [
-      { visibility: "visible", transform: `translateY(${-P * 4}px)`, clipPath: "inset(0 0 0 0)" },
-      { visibility: "visible", transform: "none", clipPath: `inset(0 ${q}px 0 ${q}px)` },
-      { visibility: "hidden" }
-    ], 30, { delay, stale: true });
-    removeAfter(back, delay + 90);
-    frames(el, [{ opacity: 0 }, { opacity: 0 }, { opacity: 1 }], 30, { delay, fill: "backwards", stale: true });
+    const dx = under ? 0 : (deck - r.left - r.width / 2) * 0.7, dy = under ? -P * 40 : -(r.top + r.height * 0.7);
+    const heavy = ace ? [["back", 0, P * 4], ["back", 0, P * 3]] : [["back", 0, P * 2]];
+    const steps = [["back", dx * 0.5, dy * 0.5, true], ["back", dx * 0.14, dy * 0.14, true], ...heavy,
+      ["lean", 0, -P * 2], ["edge", 0, -P * 3], ["slant", 0, -P]];
+    const up = steps.length * DEAL_MS, shown = t0 + delay + up;
+    faceDown.set(id, shown);
+    const unseen = frames(el, [{ opacity: 0 }], delay + up + DEAL_GAP_MS, { fill: "none", stale: true });
+    // Each card is taken up as the one before it lands, not all of them in the frame of the tap.
+    later(Math.max(0, delay - DEAL_GAP_MS), () => {
+      if (faceDown.get(id) !== shown) return;                               // a tap has turned the room up
+      const wait = t0 + delay - performance.now();
+      const hand = inHand(r, el);
+      turn(hand, steps, DEAL_MS, { delay: wait, stale: true });
+      removeAfter(hand.box, wait + up + DEAL_MS);
+      sheen(r, wait + up);
+      // Started together with its hand, so the one is gone as the other shows.
+      frames(el, [...steps.map(() => ({ opacity: 0 })), { opacity: 1 }], DEAL_MS, { delay: wait, fill: "backwards", stale: true });
+      unseen?.cancel();
+    });
+    later(delay + DEAL_LAND, () => {
+      kickDust(r);
+      if (!ace) return;
+      shake(1);                                                             // an ace comes down hard, and the dust goes further
+      later(DEAL_MS * 2, () => kickDust({ left: r.left - P * 12, right: r.right + P * 12, bottom: r.bottom }));
+    });
+    later(delay + up, () => {
+      if (cardEl(id) !== el) return;                                        // a tap has already played it
+      if (ace) aceFlare(id, r);
+      // The figure comes down a beat after its card.
+      frames(el.querySelector(".card-center"), [{ transform: `translateY(${-P * 2}px)` }, { transform: `translateY(${P}px)` }, { transform: "none" }], DEAL_MS, { fill: "none" });
+    });
   });
+}
+
+// An ace is turned up: the flame on its crest leaps.
+function aceFlare(id, r) {
+  if (cardEl(id)) play(FLARE_SHEET, r.left + r.width / 2 - P * 22.5, r.top - P * 48, 50);
+}
+
+// A finger on a card that still lies face down turns the room up (skipFx), but must not play what it could not see.
+let blind = false;
+export const tapWasBlind = () => blind;
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (e) => {
+    const id = e.target?.closest?.("[data-card]")?.dataset.card;
+    blind = !!id && (faceDown.get(id) ?? 0) > performance.now();
+    faceDown.clear();
+  }, true);
+  window.addEventListener("keydown", () => faceDown.clear(), true);
 }
 
 // Cards that stay in the room slide to their new place instead of jumping (fixed seats make this rare).
@@ -794,39 +1153,131 @@ function slideSurvivors(prev, next, saved) {
     const here = el.getBoundingClientRect();
     const dx = before.rect.left - here.left, dy = before.rect.top - here.top;
     if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-    frames(el, [{ transform: `translate(${snap(dx)}px, ${snap(dy)}px)` }, { transform: `translate(${snap(dx / 2)}px, ${snap(dy / 2)}px)` }, { transform: "none" }], 40, { fill: "none", stale: true });
+    // Fast at first, a step past its place, and back.
+    const at = (f) => ({ transform: `translate(${snap(dx * f)}px, ${snap(dy * f)}px)` }), over = (d) => -Math.sign(snap(d)) * P;
+    frames(el, [at(1), at(0.35), { transform: `translate(${over(dx)}px, ${over(dy)}px)` }, { transform: "none" }], DEAL_MS, { fill: "none", stale: true });
   });
 }
 
-// Fleeing: the room sinks in three steps, each card leaving a puff of smoke.
+// Fleeing: the room bolts. Every card starts at once, a step the wrong way; then, from the left, they turn their backs and
+// are swept off past the left edge, streaking, with dust where they stood. The last is away as the first new card lands.
+const FLEE_MS = 25, FLEE_GAP_MS = 18;
 function flee(ids, saved) {
-  ids.forEach((id, i) => {
-    const s = saved.cards.get(id);
-    const g = ghostCard(s);
-    if (!g) return;
-    g.classList.add("fx-flee");             // the new cards are dealt into the same seats: keep these
-    if (reducedMotion()) { removeAfter(g, 100); return; }
-    frames(g, [0, 1, 2, 3].map((k) => ({ transform: `translateY(${P * 6 * k}px)`, opacity: k === 3 ? 0 : 1 })), 40, { delay: i * 15, fill: "both" });
-    removeAfter(g, 160 + i * 15);
-    later(i * 15 + 40, () => flipbook(SPRITES.puff, s.rect.left + s.rect.width / 2, s.rect.bottom - P * 4, 60));
+  const cards = ids.map((id) => saved.cards.get(id)).filter(Boolean);
+  if (reducedMotion()) { cards.forEach((s) => { const g = ghostCard(s); if (g) removeAfter(g, 100); }); return; }
+  [...cards].sort((a, b) => a.rect.left - b.rect.left || a.rect.top - b.rect.top).forEach((s, i) => {
+    const r = s.rect, way = -(r.right + P * 10);
+    const steps = [["front", P * 3, 0], ["slant", P * 4, -P * 2], ["edge", way * 0.03, -P * 3],
+      ["lean", way * 0.16, -P * 2], ["back", way * 0.46, -P, true], ["back", way * 0.84, 0, true]];
+    const delay = i * FLEE_GAP_MS;
+    const hand = inHand(r, s.html);
+    hand.box.classList.add("bolts");
+    turn(hand, steps, FLEE_MS, { delay, fill: "both", stale: true });
+    removeAfter(hand.box, delay + steps.length * FLEE_MS);
+    later(delay + 2 * FLEE_MS, () => kickDust(r, { left: false }));
   });
 }
 
-function particles(kind) {
+// A room is cleared: light runs from the crest of the card you carry on, down both sides of its frame, and meets in the
+// jewel at its foot, and the count of rooms hops as it ticks over.
+const RUN_STEPS = 9, RUN_MS = 34;
+function roomClear(prev, game, saved) {
+  if (reducedMotion() || lastGame !== game) return;
+  const place0 = document.querySelector(".place");
+  frames(place0, [[-3, C.white], [-2, "#f6e3a4"], [1, "#f6e3a4"], [0, "#f6e3a4"], [0, "#f6e3a4"]].map(([y, color]) => ({ transform: `translateY(${P * y}px)`, color })), 50, { fill: "none" });
+  const carried = prev?.room.find((c) => game.room.some((d) => d.id === c.id));
+  const r = carried && cardEl(carried.id) && saved.cards.get(carried.id)?.rect;   // it lies where it lay, and the page may be shaking now
+  if (!r) return;
+  const w = Math.round(r.width), h = Math.round(r.height), a = P * 2, mid = w / 2;
+  const el = add(`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges" fill="none" stroke-width="${P * 2}">${
+    [`M${mid} ${a}H${w - a}V${h - a}H${mid}`, `M${mid} ${a}H${a}V${h - a}H${mid}`].map((d) => `<path d="${d}" stroke="#f6e3a4"/><path d="${d}" stroke="${C.white}"/>`).join("")}</svg>`, r.left, r.top, "fx-runner fx-stale");
+  place(el, r);
+  const long = w + h, per = long / RUN_STEPS;
+  el.querySelectorAll("path").forEach((path, i) => {
+    const tail = i % 2 ? per * 0.6 : per * 2;                             // a white head on a gold tail
+    path.style.strokeDasharray = `${tail} ${long * 3}`;
+    frames(path, Array.from({ length: RUN_STEPS + 1 }, (_, k) => ({ strokeDashoffset: `${tail - per * (k + 1)}` })), RUN_MS);
+  });
+  const star = (at, x, y) => later(Math.round(at / per) * RUN_MS, () => { if (el.isConnected) play(STAR_SHEET, r.left + x - P * 5.5, r.top + y - P * 5.5, 40); });
+  [mid, mid + h].forEach((at, i) => [P * 4, w - P * 4].forEach((x) => star(at, x, i ? h - P * 4 : P * 4)));   // the corner stones, as it passes
+  star(long, mid, h - P * 3.5);
+  removeAfter(el, (RUN_STEPS + 1) * RUN_MS);
+}
+
+// The finger lifts off a card: four gold brackets spring from its corners, whatever the tap then does.
+let touched = null;
+function bracket(r) {
+  if (reducedMotion()) return;
+  const el = add("<i></i><i></i><i></i><i></i>", r.left, r.top, "fx-bracket");
+  const at = (d) => ({ left: `${r.left - d * P}px`, top: `${r.top - d * P}px`, width: `${r.width + d * P * 2}px`, height: `${r.height + d * P * 2}px` });
+  Object.assign(el.style, at(1));
+  [3, 5, 6].forEach((d, k) => later((k + 1) * 28, () => { Object.assign(el.style, at(d)); if (k) el.classList.add("cool"); }));
+  removeAfter(el, 4 * 28);
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("pointerdown", (e) => {
+    const card = e.target?.closest?.("[data-card]:not(:disabled)");
+    touched = card && !blind && e.button === 0 ? { card, r: card.getBoundingClientRect() } : null;
+  }, true);
+  window.addEventListener("pointerup", () => {
+    const was = touched;
+    touched = null;
+    if (was?.card.isConnected) safe(() => bracket(was.r));
+  }, true);
+}
+
+// Getting out alive. Chunky confetti in the gold of the cards and the lilac of the dark you leave is shot up from both
+// lower corners of the castle's picture, tumbles over it and drifts down, and is gone before it reaches the words; a few
+// embers follow it up. It lies over the dialog and takes no taps.
+const CONFETTI = ["#f6e3a4", C.lilac, "#cba352", C.white, C.ember, "#f6e3a4", C.lavender];
+const PAPER = ["inset(0 0 0 0)", `inset(0 0 ${P}px 0)`, "inset(0 0 0 0)", `inset(0 ${P}px 0 0)`];   // a square, seen flat and on edge
+function celebrate() {
+  if (reducedMotion()) return;
+  const W = window.innerWidth, H = window.innerHeight, n = 24;
+  const view = rectOf(document.querySelector(".end-scene")) ?? { left: W / 2 - 180, right: W / 2 + 180, bottom: H / 2 };
+  for (let k = 0; k < 56; k++) {
+    const right = k % 2, side = right ? 1 : -1, r = (i) => (hash(k + 1, i) % 100) / 100;
+    const size = P * [4, 2, 3, 2, 3][k % 5];
+    // thrown up and mostly outwards; the air soon takes the speed out of it, and it falls no faster than paper
+    let x = right ? view.right - P * 4 : view.left + P * 2, y = view.bottom - P * 4;
+    let vx = side * (r(1) * 14 - 10.5) * P, vy = -(12 + r(2) * 19) * P * Math.max(0.6, Math.min(1.2, view.bottom / 380));
+    const el = add("", x, y, "fx-mote", getFront());
+    Object.assign(el.style, { width: `${size}px`, height: `${size}px`, background: CONFETTI[k % CONFETTI.length] });
+    const x0 = x, y0 = y, path = [];
+    for (let j = 0; j < n; j++) {
+      path.push({ transform: `translate(${snap(x - x0)}px,${snap(y - y0)}px)`, clipPath: PAPER[(j + k) % 4] });
+      x += vx + (vy > 0 ? (((j >> 1) + k) % 2 ? P : -P) : 0); y += vy;
+      vx *= 0.88; vy = Math.min(P * (3 + r(3) * 2), vy * 0.86 + P * 0.9);
+    }
+    frames(el, path, 50, { delay: (k >> 1) % 4 * 25, fill: "both" });
+    removeAfter(el, n * 50 + 75);
+  }
+  for (let k = 0; k < 14; k++) {
+    const x = ((k * 37) % 100) / 100 * W, steps = 12 + (k * 7) % 8;
+    later(300 + (k * 53) % 700, () => {
+      const el = add("", x, H * (0.6 + ((k * 13) % 40) / 100), "fx-mote", getFront());
+      Object.assign(el.style, { width: `${k % 4 ? P : P * 2}px`, height: `${k % 4 ? P : P * 2}px`, background: CONFETTI[(k * 3) % CONFETTI.length] });
+      frames(el, Array.from({ length: steps }, (_, j) => ({ transform: `translate(${(j % 4 < 2 ? 1 : -1) * (k % 2 ? P : 0)}px,${-P * (3 + k % 3) * j}px)` })), 70);
+      removeAfter(el, steps * 70);
+    });
+  }
+}
+
+// You have burned out: ash sinks over the end screen, rocking from side to side, broad flakes near and dust behind, and a
+// few that still glow and go out on the way.
+function ashfall() {
   if (reducedMotion()) return;
   const W = window.innerWidth, H = window.innerHeight;
-  const count = kind === "win" ? 30 : 22;
-  const colors = kind === "win" ? [C.lilac, C.lavender, C.white, C.lilac, C.plum] : [C.ash, C.dust, C.mauve];
-  for (let k = 0; k < count; k++) {
-    const x = ((k * 37) % 100) / 100 * W;
-    const delay = (k * 53) % 600;
-    const n = 10 + ((k * 7) % 8);
-    const size = k % 4 === 0 ? 2 : 1;
-    later(delay, () => {
-      const el = add("", x, kind === "win" ? H * (0.6 + ((k * 13) % 40) / 100) : H * (((k * 29) % 30) / 100), "fx-mote", getFront());
-      Object.assign(el.style, { width: `${P * size}px`, height: `${P * size}px`, background: colors[k % colors.length] });
-      const dy = (kind === "win" ? -1 : 1) * P * (2 + (k % 3));
-      frames(el, Array.from({ length: n }, (_, j) => ({ transform: `translate(${(j % 4 < 2 ? 1 : -1) * (k % 2 ? P : 0)}px, ${dy * j}px)` })), 80);
+  for (let k = 0; k < 34; k++) {
+    later((k * 97) % 1100, () => {
+      const near = k % 3 === 0, glows = k % 5 === 1, el = add("", (((k * 37) % 100) / 100) * W, -P * 4 + (k % 3 === 2 ? 0 : (((k * 29) % 60) / 100) * H), "fx-mote", getFront());
+      Object.assign(el.style, { width: `${P * (near ? 3 : 1 + (k % 2))}px`, height: `${P * (near ? 2 : 1)}px` });
+      const n = 26 + (hash(k, 3) % 12), fall = near ? 7 : 4, wide = near ? 4 : 2;
+      frames(el, Array.from({ length: n }, (_, j) => {
+        const rock = [0, 1, 2, 2, 1, 0, -1, -1][(j + k) % 8];
+        return { transform: `translate(${rock * wide * P}px,${(j * fall + (rock === 2 || rock === -1 ? -1 : 0)) * P}px)`,
+          background: glows && j < n / 3 ? C.ember : glows && j < n / 2 ? C.crimson : near ? (j % 8 < 4 ? C.dust : C.ash) : C.ash, visibility: n - j < 6 && j % 2 ? "hidden" : "visible" };
+      }), 80);
       removeAfter(el, n * 80);
     });
   }
@@ -891,7 +1342,7 @@ function run(effects, prev, game, saved, lessonOver) {
   // the next move simply replaces it.
   const strikeAt = motion ? blow : defeated?.attacked ? 140 : 0;
   feel(moveBeats(effects, { impact, blow: strikeAt, land: motion ? times?.land ?? 0 : strikeAt + 170, endAt,
-    hearts: motion ? 3 * HEART_MS : 0, equipped: motion ? EQUIP_LAND_MS : 0, foe: hit && blowKind(hit.rank),
+    hearts: motion ? BOIL_MS + (HEART_FRAMES - 1) * HEART_FRAME_MS : 0, equipped: motion ? EQUIP_LAND_MS : 0, foe: hit && blowKind(hit.rank),
     mine: has("weaponKill") ? weaponKind(prev.weapon.rank) : "fist", taken: weaponKind(game.weapon?.rank),
     low: game.health <= LOW_HEALTH }));
 
@@ -904,45 +1355,45 @@ function run(effects, prev, game, saved, lessonOver) {
         const tyrant = e.rank === 14;
         doomHealth(e.from, e.to, max, impact);
         beat(impact, () => {
-          floatNumber("-", e.amount);
+          floatNumber("-", e.amount, footOf(saved.cards.get(e.cardId)?.rect), quick);
           loseHealth(e.from, e.to, max);
           vignette(lost || tyrant || e.amount >= 8, blow ? blow - impact - 20 : 240, tyrant);
-          shake(lost || tyrant || e.amount >= 8 ? 3 : e.amount >= 4 ? 2 : 1, e.amount >= 6, tyrant);
+          shake(lost || tyrant ? 4 : e.amount >= 8 ? 3 : e.amount >= 4 ? 2 : 1, e.amount >= 6, tyrant, lost);
+          if (lost) shatter(AFTER_LOSS_MS + 60);
           if (lost) screenFlash("blood", { opacity: 0.3 });
           else if (tyrant || e.amount >= 6) screenFlash("scarlet", { opacity: 0.22 });
         });
         break;
       }
       case "heal": {
-        const card = saved.cards.get(e.cardId);
-        floatNumber("+", e.amount);
-        dustOut(card);
-        const arrive = heartMotes(card?.rect, e.to, max);
-        gainHealth(e.from, e.to, max, arrive);
-        later(arrive, () => { const p = healthPoint(e.to, max); if (p) ringFlash(p, "white", { from: 2, to: 5, steps: 3, rays: false }); });
+        const card = saved.cards.get(e.cardId), rank = prev.room.find((c) => c.id === e.cardId).rank;
+        floatNumber("+", e.amount, footOf(card?.rect), game.roomsCleared > prev.roomsCleared);
+        const hearts = heartMotes(dustOut(card, "potion", rank), rank, e.from, e.to, max);
+        gainHealth(e.from, e.to, max, hearts);
+        if (hearts.length) swellHeart(pipFillsAt(hearts, e.from), rank >= 8);
         break;
       }
       case "fizzle": {
-        const s = saved.cards.get(e.cardId);
-        floatNumber("+", 0);
-        dustOut(s, "ash");
-        if (s && motion) flipbook(SPRITES.puff, s.rect.left + s.rect.width / 2, s.rect.top + s.rect.height / 2, 60);
+        floatNumber("+", 0, footOf(saved.cards.get(e.cardId)?.rect), game.roomsCleared > prev.roomsCleared);
+        dustOut(saved.cards.get(e.cardId), "ash", prev.room.find((c) => c.id === e.cardId).rank);
         const p = healthPoint(game.health, max);
         if (p) ringFlash(p, "lavender", { from: 2, to: 4, steps: 2, rays: false });
         break;
       }
-      case "equip": equip(saved.cards.get(e.cardId), e.replaced ? saved.socket : null); break;
-      case "block": beat(blow, block); break;
-      case "weaponKill": countKill(e.weaponId); beat(impact || blow, weaponKillFlash); break;
+      case "equip": equip(game.weapon, saved.cards.get(e.cardId), e.replaced ? prev.weapon : null); break;
+      case "block": beat(blow, () => block(e.cardId)); break;
+      case "weaponKill": countKill(e.weaponId); beat(impact || blow, () => weaponKillFlash(has("block") ? 130 : 0)); break;
       case "defeat": defeat(e, saved, has("weaponKill") ? weaponKind(prev.weapon.rank) : null, blow, quick); break;
       case "flee": flee(e.ids, saved); break;
-      case "deal": deal(e.ids, quick ? saved.cards.get(defeated.cardId)?.rect : null, has("flee") ? 100 : 0); break;
+      case "deal": deal(e.ids, quick ? saved.cards.get(defeated.cardId)?.rect : null, has("flee") ? FLEE_DEAL_MS : 0); break;
+      case "roomClear": later(blow + 60, () => roomClear(prev, game, saved)); break;
       case "win": {
-        beat(times && motion ? times.land : 0, () => { screenFlash("lilac", { opacity: 0.3, into: getFront() }); particles("win"); });
+        beat(motion ? times?.land ?? 0 : 0, () => screenFlash("lilac", { opacity: 0.3, into: getFront() }));
+        beat(endAt, celebrate);      // with the end screen, as the light comes up on the castle
         break;
       }
       case "lose": {
-        beat(endAt, () => particles("lose"));
+        beat(endAt, ashfall);
         break;
       }
     }
@@ -953,6 +1404,7 @@ function run(effects, prev, game, saved, lessonOver) {
 // One place for all of them: which sound, how loud, and on which frame. Beats follow the picture (a tap plays them at
 // once); cues only lead up to one, so a tap drops them.
 const SWINGS = { dagger: 100, sword: 130, soldier: 150, spear: 130, greatsword: 240 };   // how long each lasts, in ms
+const CLACK_MS = 52;                      // how far into its sound a card comes down (sound-synth.js)
 const across = (rect) => (rect && window.innerWidth ? (rect.left + rect.width / 2) / window.innerWidth : 0.5);
 function sounds(effects, { impact, blow, times, quick, motion, endAt, held, taken }) {
   for (const e of effects) {
@@ -979,11 +1431,12 @@ function sounds(effects, { impact, blow, times, quick, motion, endAt, held, take
       case "heal": playSound("potion", { x, vary: 0 }); break;
       case "fizzle": playSound("fizzle", { x }); break;
       case "equip":
-        if (e.replaced) playSound("drop", { vary: 0.08 });
-        cue(motion ? EQUIP_LAND_MS - 50 : 0, "equip", { rate: { dagger: 1.189, sword: 1, spear: 1.122, greatsword: 0.749 }[weaponKind(taken?.rank)] ?? 1, vary: 0.02 });
+        // Its clank is 50 ms into the sound, after the rush of air. A tap brings both forward with the landing itself.
+        if (e.replaced) soundAt(motion ? EQUIP_LAND_MS + 7 * 32 : 60, "drop", { vary: 0.08 });
+        soundAt(motion ? EQUIP_LAND_MS - 50 : 0, "equip", { rate: { dagger: 1.189, sword: 1, spear: 1.122, greatsword: 0.749 }[weaponKind(taken?.rank)] ?? 1, vary: 0.02 });
         break;
       case "flee": playSound("flee"); break;
-      case "deal": e.ids.forEach((id, i) => cue(45 * i + (effects.some((f) => f.type === "flee") ? 100 : effects.length > 1 ? 30 : 0), "deal", { gain: e.ids.length > 1 ? 0.9 : 0.6, vary: 0.12, x: across(cardSpot(id)) })); break;
+      case "deal": e.ids.filter((id) => !quick || !overlap(cardSpot(id), cardSpot(effects.find((f) => f.type === "defeat").cardId))).forEach((id, i) => cue(DEAL_GAP_MS * i + Math.max(0, (effects.some((f) => f.type === "flee") ? FLEE_DEAL_MS : 0) + DEAL_LAND - CLACK_MS - soundLead()), "deal", { gain: isAce(id) ? 1.1 : e.ids.length > 1 ? 0.9 : 0.6, rate: isAce(id) ? 0.8 : 1, vary: 0.12, x: across(cardSpot(id)) })); break;
       case "roomClear": cue(blow + 90, "room", { vary: 0 }); break;
       case "win": soundAt(endAt, "win", { vary: 0 }); break;
       case "lose": soundAt(endAt, "lose", { vary: 0 }); break;

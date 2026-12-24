@@ -11,9 +11,45 @@
 @supports(width:round(down,1px,2px)){#app .end-view{left:round(down,calc(50% - 212px),1px)}#app .end-scene .grunt-art{left:round(down,calc(50% - 124px),1px)}}
 #app .run-end.lost .end-view{background-position:0 -160px}
 @keyframes end-view{to{background-position-x:-1696px}}
+/* How the picture comes about, frames under each other, played once over the loop: past its last frame there is nothing left
+   of it. A win is a dawn: light runs down the castle, the gate opens, the banners fall, the doves are let out. A loss is
+   only the moon coming up, and then the castle opens its eyes. */
+#app .end-view:before{content:"";position:absolute;inset:0;background:url("./assets/ui/end_dawn.png") 0 0/424px 2560px no-repeat;image-rendering:pixelated;animation:end-dawn 1.52s var(--open-at,0ms) steps(16) both}
+#app .lost .end-view:before{background-image:url("./assets/ui/end_rise.png");background-size:424px 2240px;animation:end-rise 1.96s var(--open-at,0ms) steps(14) both}
+@keyframes end-dawn{to{background-position-y:-2560px}}
+@keyframes end-rise{to{background-position-y:-2240px}}
+.fx-skipped #app .end-view:before{display:none}
+/* The killer steps out of the dark last. Its eyes come first: a spark, then they burn, and flare now and then. The sheet runs
+   with its idle, so they stay in their sockets as it breathes. */
+#app .end-scene .grunt-art{animation:killer-out 1.36s var(--open-at,0ms) step-end backwards}
+#app .end-scene .grunt-sprite{position:relative;animation:grunt-idle .8s steps(4) infinite,killer-out 1.36s var(--open-at,0ms) step-end backwards}
+#app .end-scene .grunt-sprite:after{content:"";position:absolute;inset:0;visibility:visible;background:url("./assets/ui/killer_eyes.png") 0 288px/384px 288px no-repeat;image-rendering:pixelated;animation:grunt-idle .8s steps(4) infinite,killer-eyes 4.8s calc(var(--open-at,0ms) + .8s) step-end infinite}
+@keyframes killer-out{0%{visibility:hidden}}
+@keyframes killer-eyes{0%,60%,63.4%{background-position-y:0}2.5%,14%,65%{background-position-y:-96px}8%{background-position-y:-192px}61.7%{background-position-y:288px}}
+.fx-skipped #app .end-scene .grunt-art{animation:none}
+.fx-skipped #app .end-scene .grunt-sprite{animation:grunt-idle .8s steps(4) infinite}
+.fx-skipped #app .end-scene .grunt-sprite:after{animation-delay:0s,0s}
 #app .run-end h2{margin-bottom:4px}
 #app .run-end .end-stats{margin:12px 0 0}
 #app .run-end .end-stat.best b{color:#f6e3a4}
+/* The first figure is stamped when its count is done: it comes down hard and the frame rings. A record keeps gleaming. */
+#app .run-end .end-stat{position:relative}
+#app .run-end .stamped b{animation:stamp .24s step-end}
+#app .run-end .stamped{border-image-source:url("./assets/ui/socket.png")}
+#app .run-end .stamped:before{content:"";position:absolute;inset:-6px;pointer-events:none;border:2px solid #fffaf0;visibility:hidden;animation:stamp-ring .24s step-end}
+#app .run-end .best b{position:relative}
+#app .run-end .best:after{content:"";position:absolute;right:-6px;top:-8px;width:22px;height:22px;pointer-events:none;background:url("./assets/ui/star.png") 88px 0/88px 22px no-repeat;image-rendering:pixelated;animation:record-star 2.4s calc(var(--open-at,0ms) + .9s) step-end infinite}
+@keyframes stamp{0%{transform:translateY(-10px);color:#fffaf0}16.7%{transform:translateY(4px);color:#fffaf0}50%{transform:translateY(-2px)}66.7%{transform:none}}
+@keyframes stamp-ring{0%{visibility:hidden}16.7%{visibility:visible;inset:-6px;border-color:#fffaf0}33.4%{visibility:visible;inset:-10px;border-color:#f6e3a4}50%{visibility:visible;inset:-14px;border-color:#8e6a34}66.7%{visibility:hidden}}
+@keyframes record-star{0%{background-position-x:0;transform:none}4%{background-position-x:-22px;transform:none}8%{background-position-x:-44px;transform:none}13%{background-position-x:-66px;transform:none}17%{background-position-x:88px;transform:none}
+  50%{background-position-x:0;transform:translate(-56px,34px)}54%{background-position-x:-22px;transform:translate(-56px,34px)}58%{background-position-x:-44px;transform:translate(-56px,34px)}63%{background-position-x:-66px;transform:translate(-56px,34px)}67%{background-position-x:88px;transform:translate(-56px,34px)}}
+/* The words of a win catch the first light. */
+#app .won h2{position:relative;display:inline-block}
+#app .won h2:after{content:attr(data-name);position:absolute;inset:0;color:#fffaf0;clip-path:inset(0 100% 0 0);animation:first-light 6s calc(var(--open-at,0ms) + .7s) step-end infinite}
+@keyframes first-light{0%{clip-path:polygon(2% 0,16% 0,10% 100%,-4% 100%)}.8%{clip-path:polygon(18% 0,32% 0,26% 100%,12% 100%)}1.6%{clip-path:polygon(34% 0,48% 0,42% 100%,28% 100%)}2.4%{clip-path:polygon(50% 0,64% 0,58% 100%,44% 100%)}3.2%{clip-path:polygon(66% 0,80% 0,74% 100%,60% 100%)}4%{clip-path:polygon(82% 0,96% 0,90% 100%,76% 100%)}4.8%,100%{clip-path:inset(0 100% 0 0)}}
+/* All of it starts when the screen shows (fx.js holds it for the last blow), or at the tap that hurries it. */
+#app .run-end{--open-at:var(--fx-end-delay,0ms)}
+.fx-skipped #app .run-end{--open-at:0ms}
 #app .run-end .end-stat.best>span{color:#cba352}
 
 /* The figures land one after another once the screen is up, in cuts. A tap, or the way back from Stats, shows them all. */
@@ -30,4 +66,4 @@
   #app .run-end .end-scene{flex:1 1 0;width:auto;min-width:0;margin:0}
   #app .run-end .end-scene+div{flex:0 1 300px;width:auto;min-width:0}
 }
-@media(prefers-reduced-motion:reduce){#app .end-view,#app .run-end .end-stat{animation:none}}
+@media(prefers-reduced-motion:reduce){#app .end-view,#app .run-end .end-stat,#app .end-scene :is(.grunt-art,.grunt-sprite),#app .end-scene .grunt-sprite:after,#app .run-end :is(.stamped b,.stamped:before,.best:after,h2:after){animation:none!important}#app .end-view:before{display:none}#app .run-end .best:after{background-position-x:-22px}}

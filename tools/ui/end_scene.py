@@ -3,7 +3,10 @@
 
     python3 -I tools/ui/end_scene.py src/assets/ui [--preview]
 
-Writes end_scene.png: 848 x 160, four 212 x 80 frames per row. Whole pixels, a fixed palette, no randomness.
+Writes end_scene.png: 848 x 160, four 212 x 80 frames per row, and how each picture comes about, frames under each other:
+end_dawn.png (win: the sun comes up, its light runs down the castle, the gate opens, banners fall, doves leave) and
+end_rise.png (loss: the blood moon climbs behind a black castle until its eyes open). killer_eyes.png lights the sockets of
+the skeleton that stands there, over the frames of its idle. Whole pixels, a fixed palette, no randomness.
 """
 import math
 import os
@@ -40,10 +43,14 @@ LOSS = dict(
 class Cv:
     def __init__(s):
         s.a = [[PAL[0]] * W for _ in range(H)]
+        s.under = s.a
+        s.land = None                  # once the sky is done: where something stands before it
 
     def px(s, x, y, c):
         if 0 <= x < W and 0 <= y < H:
-            s.a[y][x] = c
+            s.a[y][x] = c or s.under[y][x]          # None: what was there before the banners
+            if s.land is not None:
+                s.land[y][x] = True
 
     def hl(s, x0, x1, y, c):          # inclusive
         for x in range(x0, x1 + 1):
@@ -196,9 +203,11 @@ def arch(cv, r, top, c0, c1, bottom=66):
         cv.hl(GATE_X, GATE_X + w - 1, y, c1)
 
 
-def gate(cv, P, f):
+def gate(cv, P, f, S):
     arch(cv, 8, 48, *P['arch'])
-    if P['night']:                       # shut: black bars before a red glow
+    if P['night'] and not S['lamp']:     # nobody is awake yet
+        arch(cv, 7, 49, '0a0610', '0a0610')
+    elif P['night']:                       # shut: black bars before a red glow
         arch(cv, 7, 49, '4a1a2c', '4a1a2c')
         arch(cv, 6, 50, '9c3d4c', '9c3d4c')
         arch(cv, 6, 50, 'c8424f', 'c8424f') if f != 2 else arch(cv, 4, 53, 'c8424f', 'c8424f')
@@ -214,11 +223,31 @@ def gate(cv, P, f):
         arch(cv, 5, 51, 'f6e3a4', 'f6e3a4')
         arch(cv, 3, 56, 'fffaf0', 'fffaf0')
         arch(cv, 6, 50, '5a3c2c', '5a3c2c', 52)
+        foot = 54 + S['bars']               # the portcullis, on its way up
         for x in (119, 122, 125, 128):
-            cv.rect(x, 53, x, 54, '5a3c2c')
+            cv.rect(x, 53, x, foot, '5a3c2c')
+        for y in range(foot - 3, 53, -5):
+            arch(cv, 6, 50, '5a3c2c', '5a3c2c', y) if y < 53 else cv.hl(118, 129, y, '5a3c2c')
 
 
-def castle(cv, P, f):
+def banner(cv, x, y, n, f):
+    """a long banner on the castle's front: scarlet, a gold bar at its head, swallow-tailed; f lifts one tail"""
+    if n < 1:
+        return
+    cv.hl(x - 1, x + 5, y, 'cba352')
+    for k in range(1, n):
+        cv.hl(x, x + 4, y + k, 'c8424f')
+        cv.px(x + 4, y + k, '9c3d4c')
+        cv.px(x + (1 if k % 4 < 2 else 3), y + k, '9c3d4c' if k > 8 else 'c8424f')
+    if n > 8:                               # a gold crown on it
+        for dx, dy in ((1, 4), (3, 4), (2, 5), (1, 6), (2, 6), (3, 6)):
+            cv.px(x + dx, y + dy, 'f6e3a4')
+    for dx, up in ((0, 0), (1, 1), (2, 2), (3, 1), (4, 0)):
+        for k in range(up + (1 if (dx < 2) == (f in (1, 2)) else 0)):
+            cv.px(x + dx, y + n - 1 - k, None)
+
+
+def castle(cv, P, f, S):
     W0, W1, W2 = P['wall']
     n = P['night']
     # right tower: tall, narrow, flared head
@@ -248,12 +277,14 @@ def castle(cv, P, f):
     for x in (109, 114, 119, 128, 133, 138, 143, 148):
         cv.rect(x, 44, x + 2, 46, W0 if x < 112 else (W1 if x < 135 else W2))
     cv.rect(146, 43, 147, 46, W2)
-    gate(cv, P, f)
+    gate(cv, P, f, S)
     bricks(cv, [(122, 41, 3, 1), (120, 33, 3, 1), (104, 50, 3, 1), (106, 57, 3, 1),
                 (111, 52, 3, 1), (133, 50, 3, 1), (133, 57, 3, 1),
                 (139, 53, 3, 2), (144, 58, 3, 2), (156, 61, 3, 1)], P)
-    if n:
-        eyes(cv, f)
+    if n and S['eyes']:
+        eyes(cv, f) if S['eyes'] > 1 else [cv.hl(x, x + 3, 27, 'cba352') for x in (119, 127)]
+    elif n:
+        pass
     else:
         window(cv, 120, 25, P)
         window(cv, 128, 25, P)
@@ -350,28 +381,64 @@ def bat(cv, x, y, up, c):
                 cv.px(x + i, y + j, c)
 
 
-def draw(P, f):
+# A moment of the picture: where the sun or moon stands, how far the bars still hang, how long the banners are, and so on.
+REST = dict(sky=None, sun=38, halo=26, moon=30, bars=0, banners=16, eyes=2, lamp=True, birds=True, flight=None, lit=None, clouds=('f6e3a4', 'f2907f', 'b9a9cc'))
+
+# The colours before the light reaches them, one step and two steps down.
+DIM = {k: v for k, v in (r.split(':') for r in (
+    'fffaf0:b9a9cc,5b4a72 f6eedb:b9a9cc,5b4a72 dccfb6:8a78a0,59406a a08f8c:5b4a72,3a2347 f6e3a4:8a78a0,59406a cba352:5b4a72,3a2347 8e6a34:59406a,241530 '
+    '5a3c2c:3a2347,1b0f22 f2907f:9c3d4c,4a1a2c c8424f:74283b,241530 9c3d4c:4a1a2c,241530 74283b:4a1a2c,1b0f22 4a1a2c:241530,1b0f22 b9a9cc:5b4a72,3a2347 '
+    '8a78a0:59406a,3a2347 5b4a72:3a2347,241530 59406a:3a2347,1b0f22 3a2347:241530,120a18').split())}
+
+
+def daybreak(cv, S):
+    """The first sun runs down the hill and the castle: below the line everything is still a step darker, further down two."""
+    for y in range(H):
+        for x in range(W):
+            if not cv.land[y][x]:
+                continue
+            d = y - (S['lit'] + (x - 76) // 9)       # what faces the sun, on the left, has it first
+            step = 0 if d < 0 or (d < 2 and (x + y) % 2) else 1 if d < 13 or (d < 15 and (x + y) % 2) else 2
+            if step and cv.a[y][x] in DIM:
+                cv.a[y][x] = DIM[cv.a[y][x]].split(',')[step - 1]
+
+
+def dove(cv, x, y, up):
+    rows = (('w...w....', 'vw..vw...', '.vw.vvww.', '..vvvvvwo', '.lvvvvl..', 'll.......') if up else
+            ('.........', '.....ww..', 'l.vvvvwo.', '.vvvvvl..', 'vvvlvv...', 'vl..vl...'))
+    for j, r in enumerate(rows):
+        for i, ch in enumerate(r):
+            if ch != '.':
+                cv.px(x + i, y + j, {'v': 'f6eedb', 'w': 'fffaf0', 'l': '8a78a0', 'o': 'c8424f'}[ch])
+
+
+def draw(P, f, **moment):
+    S = {**REST, **moment}
     cv = Cv()
     n = P['night']
     drift = (0, 1, 2, 1)[f]
-    sky(cv, P['sky'])
+    sky(cv, S['sky'] or P['sky'])
     if not n:
-        cv.disc(76, 38, 26, P['halo'])
-        cv.disc(76, 38, 18, P['sun'])
-        cloud(cv, 27 + drift, 10, 32, 'f6e3a4', 'f2907f')
-        cloud(cv, 158 - drift, 12, 40, 'f6e3a4', 'f2907f')
-        cloud(cv, 4 + drift, 26, 40, 'f6e3a4', 'b9a9cc')
-        cloud(cv, 172 - drift, 28, 44, 'f6e3a4', 'b9a9cc')
+        if S['halo']:
+            cv.disc(76, S['sun'], S['halo'], P['halo'] if S['halo'] > 22 else 'f2907f')
+        cv.disc(76, S['sun'], 18, P['sun'] if S['halo'] > 20 else 'f6e3a4')
+        top, foot, low = S['clouds']
+        cloud(cv, 27 + drift, 10, 32, top, foot)
+        cloud(cv, 158 - drift, 12, 40, top, foot)
+        cloud(cv, 4 + drift, 26, 40, top, low)
+        cloud(cv, 172 - drift, 28, 44, top, low)
     else:
-        mx, my = 114, 30
+        mx, my = 114, S['moon']
         cv.disc(mx, my, 27, P['halo'])
         cv.disc(mx, my, 23, P['moon'][0])
         cv.disc(mx + 2, my + 2, 23, P['moon'][1], lambda x, y: (x - mx) ** 2 + (y - my) ** 2 <= 23 * 23 + 18)
         for x, y, w, h in ((96, 14, 6, 5), (107, 10, 5, 3), (94, 29, 5, 4), (133, 29, 4, 6)):
+            y += my - 30
             cv.rect(x + 1, y, x + w - 2, y + h - 1, P['moon'][2])
             cv.rect(x, y + 1, x + w - 1, y + h - 2, P['moon'][2])
         cloud(cv, 30 + drift, 27, 40, '241530', '241530')
         cloud(cv, 166 - drift, 33, 44, '241530', '241530')
+    cv.land = [[False] * W for _ in range(H)]
     far = curve([(0, 48), (38, 58), (90, 43), (134, 60), (184, 46), (211, 52)])
     land(cv, far, P['far'])
     mid = curve([(0, 58), (30, 55), (72, 65), (110, 58), (176, 66), (211, 56)])
@@ -380,7 +447,7 @@ def draw(P, f):
         pine(cv, x, mid[x] + 1, h, w, P['midpine'], tiers=2)
     hill = dome(126, 60, 60, 24)
     land(cv, hill, P['hill'][1])
-    castle(cv, P, f)
+    castle(cv, P, f, S)
     hf = dome(126, 62, 60, 22)
     land(cv, hf, P['hill'][1])
     # shadow side of the round hill
@@ -410,11 +477,11 @@ def draw(P, f):
         cv.hl(m, r, y, P['path'][1])
         k = y - 62
         e = (3, 3, 2, 1, 0)[min(k, 4)]
-        if n and k < 10:
+        if n and k < 10 and S['lamp']:
             cv.hl(l - e, l - 1, y, '4a1a2c')
             cv.hl(r + 1, r + e, y, '4a1a2c')
             cv.hl(l + max(0, k - 5), r - max(0, k - 5), y, 'c8424f' if k < 2 else '9c3d4c' if k < 5 else '74283b')
-        elif not n and k < 8:
+        elif not n and k < 8 - S['bars']:
             cv.hl(l - e, l - 1, y, 'f6e3a4')
             cv.hl(r + 1, r + e, y, 'f6e3a4')
             cv.hl(l + max(0, k - 5), r - k // 2, y, 'fffaf0')
@@ -431,6 +498,17 @@ def draw(P, f):
     flag(cv, 103, 16, f, P, ('1b0f22', '0a0610') if n else ('c8424f', '9c3d4c'), 1, 7)
     flag(cv, 151, 3, (f + 1) % 4, P, ('9c3d4c', '74283b') if n else ('c8424f', '9c3d4c'), 1)
     if not n:
+        cv.under = [r[:] for r in cv.a]
+        banner(cv, 110, 48, S['banners'], f)
+        banner(cv, 133, 48, S['banners'], (f + 2) % 4)
+    if S['lit'] is not None:
+        daybreak(cv, S)
+    cv.land = None
+    if S['flight'] is not None:
+        S['flight'](cv)
+    if not S['birds']:
+        pass
+    elif not n:
         bird(cv, 91, 10, f in (0, 1), P['bird'])
         bird(cv, 101, 6, f in (1, 2), P['bird'])
         bird(cv, 163, 30, f in (0, 3), P['bird'])
@@ -438,6 +516,97 @@ def draw(P, f):
         bat(cv, 66, 17 + (f in (1, 2)), f in (0, 1), P['bird'])
         bat(cv, 160, 17 - (f in (1, 2)), f in (1, 2), P['bird'])
     return cv
+
+
+# ---------------------------------------------------------------- how the pictures come about
+DAWN = 16
+SKIES = (((0, '241530'), (12, '3a2347'), (34, '59406a')),
+         ((0, '241530'), (6, '3a2347'), (24, '59406a'), (40, '9c3d4c')),
+         ((0, '3a2347'), (8, '59406a'), (26, '8a78a0'), (36, 'c8424f'), (44, 'f2907f')),
+         ((0, '59406a'), (4, '8a78a0'), (18, 'c8424f'), (28, 'f2907f'), (40, 'f6e3a4')),
+         WIN['sky'])
+
+
+def dawn(k):
+    """Frame k of the win: the bats go home, the sun comes up, the bars lift, the banners drop, the doves are let out."""
+    def flight(cv):
+        if k < 8:                               # bats leave the towers as the light comes
+            for i, (x, y, vx, vy) in enumerate(((118, 14, -13, -1), (134, 20, 12, -3), (102, 22, -10, -3), (150, 8, 14, 1))):
+                u = k - (i % 3)
+                if u >= 0:
+                    bat(cv, x + vx * u, y + vy * u + (0, 1, 0, -1)[u % 4], u % 2 == 0, '120a18')
+        for i, (vx, vy, late) in enumerate(((-15, -9, 0), (13, -10, 0), (-9, -12, 1), (17, -7, 1), (6, -13, 2), (-20, -6, 2), (-4, -14, 3), (11, -11, 3))):
+            u = k - 9 - late                    # doves, out of the gate and over the wall
+            if u >= 0:
+                dove(cv, 121 + vx * u, 50 + vy * u + (0, -1)[u % 2], (u + i) % 2 == 0)
+    return draw(WIN, k % 4,
+                sky=SKIES[(0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4)[k]],
+                clouds=(('241530', '241530', '3a2347'), ('3a2347', '9c3d4c', '9c3d4c'), ('8a78a0', 'f2907f', 'c8424f'), ('f2907f', 'f6e3a4', 'f6e3a4'), REST['clouds'])[(0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4)[k]],
+                sun=(74, 70, 65, 60, 55, 51, 47, 44, 42, 40, 39, 38, 38, 38, 38, 38)[k],
+                halo=(0, 0, 20, 21, 22, 23, 24, 25, 27, 28, 27, 26, 26, 26, 26, 26)[k],
+                lit=(-12, -8, -2, 5, 13, 22, 32, 43, 56, 72, 99, 99, 99, 99, 99, 99)[k],
+                bars=(12, 12, 12, 12, 12, 12, 11, 8, 4, 1, 0, 0, 0, 0, 0, 0)[k],
+                banners=(0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 9, 15, 18, 16, 16, 16)[k],
+                birds=k > 11, flight=flight)
+
+
+RISE = 14
+GLOOM = (((0, '0a0610'), (16, '120a18'), (44, '1b0f22')), ((0, '120a18'), (12, '1b0f22'), (36, '241530')), ((0, '1b0f22'), (12, '241530'), (39, '3a2347')), LOSS['sky'])
+
+
+def rise(k):
+    """Frame k of the loss: only the moon moves. Then the gate glows, and the castle looks at you."""
+    cv = draw(LOSS, k % 4,
+              sky=GLOOM[(0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3)[k]],
+              moon=(96, 88, 79, 70, 62, 54, 47, 42, 37, 34, 32, 31, 30, 30)[k],
+              lamp=k > 7, eyes=0 if k < 10 else 1 if k < 11 else 2, birds=k > 5)
+    if k < 5:                                       # no moon yet to catch the edges
+        for row in cv.a:
+            row[:] = [{'9c3d4c': '241530', '74283b': '3a2347'}.get(c, c) if k < 4 else c for c in row]
+    return cv
+
+
+def killer_eyes(assets):
+    """The sockets of a skeleton's idle, 4 frames by 3 rows: a spark, burning, flaring. Every rank has them in the same
+    place, which is checked here, so one sheet serves all."""
+    bone = {C[c] for c in ('dccfb6', 'f6eedb', 'a08f8c', 'fffaf0')}
+    found = None
+    names = ['grunt/dagger_idle', 'grunt/sword_idle'] + [f'skeleton/rank_{r:02d}_idle' for r in range(6, 15)]
+    for name in names:
+        im = Image.open(os.path.join(assets, name + '.png')).convert('RGBA')
+        frames = []
+        for k in range(4):
+            head = {(x, y): im.getpixel((48 * k + x, y))[:3] for x in range(12, 36) for y in range(8, 24)}
+            holes, seen = [], set()
+            for p in sorted(head, key=lambda p: (p[1], p[0])):
+                if p in seen or head[p] in bone:
+                    continue
+                seen.add(p)
+                todo, clump = [p], [p]
+                while todo:
+                    x, y = todo.pop()
+                    for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                        if q in head and q not in seen and head[q] not in bone:
+                            seen.add(q)
+                            todo.append(q)
+                            clump.append(q)
+                if 12 <= len(clump) <= 24:
+                    holes.append(clump)
+            holes = sorted(holes, key=lambda c: min(c))
+            assert len(holes) == 2, (name, k, [len(h) for h in holes])
+            frames.append(holes)
+        boxes = [[(min(p[0] for p in h), min(p[1] for p in h), max(p[0] for p in h), max(p[1] for p in h)) for h in hs] for hs in frames]
+        assert found in (None, boxes), (name, found, boxes)
+        found = boxes
+    sheet = Image.new('RGBA', (192, 144), (0, 0, 0, 0))
+    for k, hs in enumerate(found):
+        for x0, y0, x1, y1 in hs:
+            for row, cells in enumerate((('....', '....', '.rr.', '.rr.', '....'), ('.rr.', 'reer', 'rwer', 'reer', '.rr.'), ('reer', 'ewwe', 'ewwe', 'ewwe', 'reer'))):
+                for j, line in enumerate(cells):
+                    for i, ch in enumerate(line):
+                        if ch != '.' and x0 + i <= x1 and y0 + j <= y1:
+                            sheet.putpixel((48 * k + x0 + i, 48 * row + y0 + j), C[{'r': 'c8424f', 'e': 'f2907f', 'w': 'fffaf0'}[ch]] + (255,))
+    return sheet
 
 
 def tidy(cv, least=3):
@@ -478,13 +647,34 @@ def main():
         sys.exit('usage: gen.py OUTPUT_FOLDER [--preview]')
     out = args[0]
     os.makedirs(out, exist_ok=True)
+    def picture(cv):
+        im = Image.new('RGB', (W, H))
+        im.putdata([C[c] for row in tidy(cv).a for c in row])
+        return im
+
+    def save(im, name):                # indexed, with exactly the colours it uses
+        used = sorted(set(im.convert('RGBA').get_flattened_data() if hasattr(im, 'get_flattened_data') else im.convert('RGBA').getdata()))
+        solid = {c + (255,) for c in C.values()}
+        assert all(c in solid or c[3] == 0 for c in used), name
+        q = Image.new('P', im.size)
+        q.putpalette([v for c in used for v in c[:3]])
+        at = {c: i for i, c in enumerate(used)}
+        px = im.convert('RGBA').load()
+        q.putdata([at[px[x, y]] for y in range(im.height) for x in range(im.width)])
+        clear = [i for c, i in at.items() if c[3] == 0]
+        q.save(os.path.join(out, name), optimize=True, **({'transparency': clear[0]} if clear else {}))
+
     sheet = Image.new('RGB', (W * N, H * 2))
     for r, P in enumerate((WIN, LOSS)):
         for f in range(N):
-            im = Image.new('RGB', (W, H))
-            im.putdata([C[c] for row in tidy(draw(P, f)).a for c in row])
-            sheet.paste(im, (f * W, r * H))
-    sheet.save(os.path.join(out, 'end_scene.png'))
+            sheet.paste(picture(draw(P, f)), (f * W, r * H))
+    save(sheet, 'end_scene.png')
+    for name, n, frame in (('end_dawn.png', DAWN, dawn), ('end_rise.png', RISE, rise)):
+        film = Image.new('RGB', (W, H * n))
+        for k in range(n):
+            film.paste(picture(frame(k)), (0, k * H))
+        save(film, name)
+    save(killer_eyes(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'assets')), 'killer_eyes.png')
     if '--preview' in sys.argv:
         preview(sheet, os.path.join(out, 'preview.png'))
 

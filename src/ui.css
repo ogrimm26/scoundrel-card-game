@@ -55,6 +55,19 @@ html body:before,html body:after{display:none}
 #app .px-btn.icon-only{width:48px;padding-left:0;padding-right:0}
 #app .px-btn.wide{width:100%}
 
+/* Struck metal: the rim rings for a moment as the button goes down, and a glint crosses it under the pointer. */
+#app .px-btn{position:relative}
+#app .px-btn.pressed:not(:disabled){animation:btn-struck .07s step-end}
+#app .px-btn.primary.pressed:not(:disabled){animation-name:btn-struck-primary}
+@keyframes btn-struck{0%{border-image-source:url("./assets/ui/button_struck.png")}}
+@keyframes btn-struck-primary{0%{border-image-source:url("./assets/ui/button_primary_struck.png")}}
+@media(hover:hover){
+  #app .px-btn:after,#app .menu li button:after{content:"";position:absolute;inset:0;pointer-events:none;background:url("./assets/ui/glint.png") -44px 0/44px 64px no-repeat;image-rendering:pixelated}
+  #app .px-btn.primary:after,#app .menu li button:after{background-image:url("./assets/ui/glint_gold.png")}
+  #app .px-btn:hover:not(:disabled):after,#app .menu li button:hover:after{animation:metal-glint .28s step-end}
+}
+@keyframes metal-glint{0%{background-position-x:-28px}14%{background-position-x:calc(20% - 28px)}28%{background-position-x:20%}42%{background-position-x:45%}57%{background-position-x:70%}71%{background-position-x:95%}85%{background-position-x:calc(100% + 28px)}}
+
 /* ---- the screen ---- */
 #app{height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -65,6 +78,9 @@ html body:before,html body:after{display:none}
 #app .px-topbar{height:auto;padding:6px 8px 0 12px;z-index:2;border:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #app .wordmark{display:grid;gap:4px}
 #app .wordmark-art{display:block;width:calc(78px*var(--u));height:calc(14px*var(--u));background:url("./assets/ui/wordmark.png") 0 0/100% 100%;image-rendering:pixelated}
+/* Every nine seconds the letters catch the light (only what shines is drawn, ten frames in a row). */
+#app .wordmark-art:after{content:"";display:block;width:100%;height:100%;background:url("./assets/ui/wordmark_gleam.png") 200% 0/calc(780px*var(--u)) 100% no-repeat;image-rendering:pixelated;animation:wordmark-gleam 9s var(--now,0s) step-end infinite}
+@keyframes wordmark-gleam{0%,100%{background-position-x:calc(80px*var(--u))}94%{background-position-x:0}94.6%{background-position-x:calc(-78px*var(--u))}95.2%{background-position-x:calc(-156px*var(--u))}95.8%{background-position-x:calc(-234px*var(--u))}96.4%{background-position-x:calc(-312px*var(--u))}97%{background-position-x:calc(-390px*var(--u))}97.6%{background-position-x:calc(-468px*var(--u))}98.2%{background-position-x:calc(-546px*var(--u))}98.8%{background-position-x:calc(-624px*var(--u))}99.4%{background-position-x:calc(-702px*var(--u))}}
 #app .place{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender);text-shadow:0 2px 0 var(--ink)}
 #app .place i{font-style:normal;color:var(--ember)}
 #app .px-topbar .top-actions{display:flex;gap:8px}
@@ -91,7 +107,6 @@ html body:before,html body:after{display:none}
 #app .part{display:contents}
 #app .room-cards>*>*{align-self:stretch;justify-self:stretch}
 #app .playing-card{width:auto;max-width:none;height:auto;aspect-ratio:auto;min-width:0;min-height:0;touch-action:none;animation:none}
-#app .seat{border:2px dashed var(--violet-dark)}
 
 /* Cards are drawn at the same 2x pixels as the dock at every size (these reach the fight copies on body too). */
 html body .playing-card.skeleton-card,html body .playing-card.potion.red{--b:2;--a:2;box-shadow:4px 4px 0 var(--void)}
@@ -120,14 +135,26 @@ html body .playing-card .card-center>*{flex:none}
 #app .cost.deadly{color:var(--ember)}   /* on a card's foot, this colour means death and nothing else */
 html body .playing-card .card-center{bottom:22px}
 
-/* A fight that would kill you takes a second tap. The first wakes the skull: it hops, and the card has a rim of its own
-   colour until you tap again or do anything else. No words, and nothing to dismiss. */
-#app .playing-card.armed{outline:2px solid var(--ember);outline-offset:2px}
-#app .playing-card.armed .cost .px-icon{animation:skull-hop .32s step-end}
-#app .playing-card.armed .card-center{animation:card-shiver .24s step-end}
+/* A fight that would kill you takes a second tap. The first wakes the skull: it hops, then beats like a heart, the light
+   behind the skeleton turns to blood, and flames lick round the frame until you tap again or do anything else. No words,
+   and nothing to dismiss. Art from tools/cards/make_table.py. */
+#app .playing-card.armed{--pool:url("./assets/cards/pool_armed.png");outline:2px solid var(--ember);outline-offset:2px;animation:armed-rim .8s step-end infinite}
+@keyframes armed-rim{0%{outline-color:var(--bone-light)}12%{outline-color:var(--ember)}24%{outline-color:var(--bone-light)}36%{outline-color:var(--ember)}60%{outline-color:var(--scarlet)}}
+/* Two rows of flame, on the top rail (behind the crest) and on the foot, and sparks climbing both sides. */
+#app .armed .card-shine:after,#app .armed .card-shine b{visibility:visible;z-index:-1;left:2px;right:2px;top:-34px;width:auto;height:40px;background:url("./assets/cards/fire.png") var(--mid) 0/64px 160px repeat-x;animation:armed-fire .44s step-end infinite}
+#app .armed .card-shine b{top:auto;bottom:16px;animation-delay:-.22s}
+@media(max-height:660px){#app .armed .card-shine b{height:28px}}   /* short cards: only the points show, clear of the price */
+#app .armed .card-shine:before{visibility:visible;z-index:-1;inset:6px -8px 12px;padding:0;-webkit-mask:none;mask:none;background:url("./assets/cards/embers.png") 0 0/18px 96px repeat-y,url("./assets/cards/embers.png") 100% 0/18px 96px repeat-y;animation:armed-sparks .72s steps(12) infinite}
+@keyframes armed-fire{0%{background-position-y:0}25%{background-position-y:-40px}50%{background-position-y:-80px}75%{background-position-y:-120px}}
+@keyframes armed-sparks{to{background-position-y:-96px}}
+#app .playing-card.armed .cost .px-icon{position:relative;background:none;animation:skull-hop .32s step-end}
+#app .playing-card.armed .cost .px-icon:before{content:"";position:absolute;inset:-8px;background:url("./assets/cards/skull_armed.png") 0 0/144px 48px no-repeat;animation:skull-beat .8s step-end infinite}
+@keyframes skull-beat{0%{background-position-x:-48px}12%{background-position-x:0}24%{background-position-x:-48px}36%{background-position-x:-96px}60%{background-position-x:0}}
+#app .playing-card.armed .card-center{animation:card-shiver 1.6s step-end infinite}
 @keyframes skull-hop{0%{transform:none}20%{transform:translateY(-6px)}45%{transform:none}65%{transform:translateY(-2px)}85%{transform:none}}
-@keyframes card-shiver{0%{transform:translateX(-2px)}33%{transform:translateX(2px)}66%{transform:translateX(-2px)}100%{transform:none}}
-@media(prefers-reduced-motion:reduce){#app .playing-card.armed :is(.px-icon,.card-center){animation:none}}
+@keyframes card-shiver{0%{transform:translateX(-2px)}5%{transform:translateX(2px)}10%{transform:translateX(-2px)}15%{transform:none}50%{transform:translateX(2px)}55%{transform:translateX(-2px)}60%{transform:none}}
+@media(prefers-reduced-motion:reduce){#app .playing-card.armed,#app .playing-card.armed :is(.px-icon,.px-icon:before,.card-center),#app .armed .card-shine b{animation:none}
+  #app .playing-card.armed .cost .px-icon:before,#app .armed .card-shine:before,#app .armed .card-shine:after{animation:none!important}}
 .heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* No upside-down rank in the bottom corner: nobody turns a phone's cards over, a turned 6 reads as a 9, and the
@@ -145,12 +172,35 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .hp-num{color:var(--bone-light);--gothic-shadow:var(--ink);margin-left:2px}
 #app .hp-num .gothic{height:calc(12px*var(--u))}
 #app .hp.low .hp-num{color:var(--ember)}
-#app .hp.low .hp-heart{animation:heart-pulse 600ms steps(1,end) infinite}
-#app .hp.low .pip.full{animation:pip-pulse 600ms steps(1,end) infinite}
-@keyframes heart-pulse{50%{background-position-x:calc(-9px*var(--u))}}
+/* The heart beats: two soft thumps and a rest, closer together from half health down. At low health it burns with the pips
+   and never rests. Its sheet is 13px a frame, so it has room to swell: at rest, swollen, hot, cracked. --now keeps the
+   beat going where it was when the dock is written anew (hud-view.js). */
+#app .hp>.hp-heart{position:relative;background:none}
+#app .hp>.hp-heart:before{content:"";position:absolute;inset:calc(-2px*var(--u));background:url("./assets/ui/heart_beat.png") 0 0/calc(52px*var(--u)) 100% no-repeat;image-rendering:pixelated;animation:heart-beat 1.5s var(--now,0s) step-end infinite}
+#app .hp.worn>.hp-heart:before{animation-duration:1.2s}
+#app .hp.low>.hp-heart:before{animation:heart-race .6s var(--now,0s) step-end infinite}
+#app .hp.low .pip.full{animation:pip-pulse 600ms var(--now,0s) steps(1,end) infinite}
+@keyframes heart-beat{0%,66%,82%,100%{background-position-x:0}60%,75%{background-position-x:calc(-13px*var(--u))}}
+@keyframes heart-race{0%{background-position-x:0}33%{background-position-x:calc(-13px*var(--u))}50%{background-position-x:calc(-26px*var(--u))}84%{background-position-x:0}}
 @keyframes pip-pulse{50%{background:linear-gradient(var(--bone-light) 0 4px,var(--ember) 0 12px,var(--scarlet) 0)}}
-#app .hp.dead .hp-heart{background-position-x:calc(-18px*var(--u));animation:none}
+#app .hp.dead>.hp-heart:before{background-position-x:calc(-39px*var(--u));animation:none}
 #app .hp.dead .hp-num{color:var(--dusty)}
+
+/* What a move has just changed answers in a few held frames (hud-view.js marks it; nothing else in the dock moves). */
+#app .hp-num.down{animation:num-down .2s step-end}
+#app .hp-num.up{animation:num-up .2s step-end}
+#app .reach.changed>b{animation:num-up .2s step-end}
+#app .slain{overflow:hidden}
+#app .slain.landed{animation:slain-thud .24s step-end}
+#app .slain.landed .portrait{animation:slain-drop .2s step-end}
+#app .slain.landed .index{animation:slain-rank .24s step-end}
+#app .narration.said,#app .lesson p{animation:say .16s steps(8,start)}
+@keyframes num-down{0%{transform:translateY(-4px);color:#fffaf0}20%{transform:translateY(6px);color:#fffaf0}40%{transform:translateY(4px);color:var(--scarlet)}60%{transform:translateY(-2px);color:var(--scarlet)}80%{transform:none}}
+@keyframes num-up{0%{transform:translateY(4px);color:#fffaf0}20%{transform:translateY(-6px);color:#fffaf0}40%{transform:translateY(-4px);color:var(--ember)}60%{transform:translateY(2px);color:var(--ember)}80%{transform:none}}
+@keyframes slain-drop{0%{transform:translateY(-40px)}20%{transform:translateY(-20px)}40%{transform:translateY(6px)}60%{transform:translateY(-4px)}80%{transform:none}}
+@keyframes slain-rank{0%{visibility:hidden}50%{visibility:visible;transform:translateY(-4px)}67%{visibility:visible;transform:translateY(2px)}84%{visibility:visible;transform:none}}
+@keyframes slain-thud{0%{transform:none}33.3%{transform:translateY(2px)}50%{transform:none}}
+@keyframes say{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 
 /* weapon | last kill | what it can strike now | the way out */
 #app .arms{display:grid;grid-template-columns:auto auto minmax(0,1fr) 60px;gap:2px 0;align-items:center}
@@ -166,6 +216,10 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .arms .hud-label:nth-child(3),#app .reach{margin-left:14px}
 #app .flee-label{text-align:center}
 #app #flee-btn{width:60px;height:60px;padding-left:0;padding-right:0}
+/* While the way out is open, its door shows it: now and then the arrow draws back and goes, and moonlight stands in the door. */
+#app #flee-btn:not(:disabled) .px-icon{background:url("./assets/ui/flee_door.png") 0 0/calc(64px*var(--u)) 100% no-repeat;animation:way-out 3.6s var(--now,0s) step-end infinite}
+#app #flee-btn.woke:not(:disabled){animation:btn-struck .1s step-end}
+@keyframes way-out{0%,80%,97%{background-position-x:0}83%{background-position-x:calc(-16px*var(--u))}87%{background-position-x:calc(-32px*var(--u))}89.5%{background-position-x:calc(-48px*var(--u))}94.5%{background-position-x:calc(-32px*var(--u))}}
 #app button.socket{cursor:pointer;color:inherit;font:inherit;touch-action:manipulation}
 #app button.socket.pressed{transform:translateY(2px)}
 #app .socket.sheathed .index{color:var(--dusty)}
@@ -181,9 +235,16 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 @media(max-width:347px){#app .narration{min-height:2.2em;-webkit-line-clamp:2}}
 
 /* ---- modals ---- */
-#app .px-overlay{background:#0a0610c7;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;padding:12px}
+#app .px-overlay{background:#0a0610c7;backdrop-filter:none;-webkit-backdrop-filter:none;animation:dim .04s step-end;padding:12px}
+/* A dialog unrolls between two brass rods, from its middle, in three held frames: what is in it can be read and tapped by
+   the second. The end screen's waits for the last blow (fx.js). Closing is a cut. */
+@keyframes dim{0%{background:url("./assets/ui/dither.png") 0 0/4px 4px}}
+#app .px-modal{animation:unroll .12s var(--open-at,0ms) step-end backwards}
+#app .px-modal:after{content:"";position:absolute;inset:0 -14px;visibility:hidden;pointer-events:none;border:solid transparent;border-width:calc(7px*var(--u)) calc(6px*var(--u));border-image:url("./assets/ui/rods.png") 7 6/calc(7px*var(--u)) calc(6px*var(--u)) stretch;image-rendering:pixelated;animation:rods .16s var(--open-at,0ms) step-end}
+@keyframes unroll{0%{clip-path:inset(calc(50% - 26px) -20px)}33.3%{clip-path:inset(16% -20px)}66.6%{clip-path:inset(-24px -20px)}}
+@keyframes rods{0%{visibility:visible;top:calc(50% - 26px);bottom:calc(50% - 26px)}25%{visibility:visible;top:calc(16% - 8px);bottom:calc(16% - 8px)}50%{visibility:visible;top:-18px;bottom:-18px}75%{visibility:visible;top:-14px;bottom:-14px}}
 #app .px-modal{border:solid transparent;border-width:calc(6px*var(--u));border-image:url("./assets/ui/panel_modal.png") 6 fill/calc(6px*var(--u)) stretch;image-rendering:pixelated;
-  background:none;box-shadow:none;padding:6px;width:min(100%,460px);animation:none}
+  background:none;box-shadow:none;padding:6px;width:min(100%,460px)}
 #app .px-modal h2{font:400 var(--title)/1 "Jacquard 12",serif;color:var(--bone-light);margin:0 52px 8px 0}
 #app .px-modal .modal-copy{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);margin:0}
 #app .px-modal .modal-close{position:absolute;top:0;right:0;font-size:0}
@@ -240,7 +301,8 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 }
 
 @media(prefers-reduced-motion:reduce){
-  #app .hp.low .hp-heart,#app .hp.low .pip.full{animation:none!important}
+  #app :is(.hp.low .pip.full,.hp-num,.reach>b,.slain,.slain .portrait,.slain .index,.narration,.lesson p,.px-btn,.px-icon,.px-overlay,.px-modal){animation:none!important}
+  #app :is(.hp>.hp-heart,.wordmark-art,.px-modal,.px-btn,.menu li button):is(:before,:after){animation:none!important}
 }
 /* A long press must not pick out words. */
 #app{user-select:none;-webkit-user-select:none}

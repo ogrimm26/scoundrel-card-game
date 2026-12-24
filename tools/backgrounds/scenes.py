@@ -71,6 +71,9 @@ BRAZIER = [  # 11x10 crimson fire; s scar, c crim, e ember, i ivory
 ]
 BRAZIER_KEY = {"s": "scar", "c": "crim", "e": "ember", "i": "ivory"}
 
+# Where things are in the last picture painted, for what moves on top of it (life.py).
+MARKS = {}
+
 SPRITES = {"torch": (TORCH, TORCH_KEY), "candle": (CANDLE, CANDLE_KEY),
            "brazier": (BRAZIER, BRAZIER_KEY)}
 
@@ -275,6 +278,7 @@ def ossuary(flicker=0.0):
         bone_col = shade(BONE, bone_lvl)
         buf = np.where(skull, bone_col, buf)
         buf = np.where(holes, IDX["void"], buf)
+        MARKS["sockets"] = holes
     # back wall: low round arch with a skull keystone
     acx, rr, spring = fmt((240, 26, 140), (120, 22, 60))
     opening = (S == c.BACK) & ((((xs - acx) ** 2 + (ys - spring) ** 2) <= rr ** 2) & (ys <= spring) | (np.abs(xs - acx) <= rr) & (ys > spring))
@@ -397,6 +401,7 @@ def drowned(flicker=0.0, ripple=0):
             buf[y, cage_x + 8] = IDX["lav"]
         protect[y, cage_x + 7:cage_x + 11] = True
     put_sprite(buf, protect, CAGE, cage_x, cage_y, CAGE_KEY)
+    MARKS["cage"] = (cage_x, cage_y)
     flames = []
     for (lx, ly, lz) in torches:
         sx, sy = (int(round(v)) for v in c.project(lx, ly, lz))
@@ -440,6 +445,7 @@ def chapel(flicker=0.0):
     col = np.where(near_top & (hue > 0.6), IDX["blood"], col)
     col = np.where(hash2(gv * 7, gw, 12) > 0.9, IDX["plum"], col)
     buf = np.where(glass, col, buf)
+    MARKS["glass"], MARKS["panes"] = glass & ~lead, (gu, gv, gw)
     buf = np.where(glass & lead, IDX["ink"], buf)
     # rose oculus above
     ocy = wspring - 24
@@ -556,6 +562,7 @@ def throne(flicker=0.0):
     tx, ty = int(mid) - tw // 2, floor_y - 7 * n_steps - th + 1
     stamp(buf, tg, tx, ty, {"b": "ash", "B": "bone_d", "s": "shade", "k": "void", "r": "wine", "c": "blood", "w": "ink"})
     protect[ty:ty + th, tx:tx + tw] = True
+    MARKS["throne"] = (tx, ty)
     # banners hanging on the side walls near the viewer
     for (bx, by, flip) in fmt(((66, 26, False), (388, 26, True)), ((23, 104, False), (191, 104, True))):
         rows = banner_grid(seed=3 if flip else 1)

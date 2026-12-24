@@ -46,7 +46,7 @@ const patch = (x, y) => { const n = Math.imul((x >> 3) * 73856093 ^ (y >> 2) * 1
 export function sceneLights(flames, sprites, look, mood = {}) {
   const lights = flames.map((f, i) => ({
     x: f.x + sprites[f.kind].w / 2, y: f.y + sprites[f.kind].h / 2 - 3, r: REACH[f.kind], power: (f.kind === "candle" ? 0.5 : 1) * (look.power ?? 1), sy: 1.15, seed: i * 1.7,
-    ramp: look.flame, flicker: true
+    ramp: look.flame, flicker: true, id: i + 1
   }));
   for (const e of look.extra ?? []) lights.push({ ...e });
   // The tyrant turns every flame to blood. In a room that burns red already, they flare up instead.
@@ -61,19 +61,20 @@ export function sceneLights(flames, sprites, look, mood = {}) {
 
 // Lighting is split in two so a phone never stalls on it. lightRows measures how much light reaches each pixel
 // and whose it is, a few rows at a time. shadeRows then turns that into colours, once for each flicker frame.
-export const createField = (w, h) => ({ w, h, level: new Float32Array(w * h), from: new Uint8Array(w * h) });
+export const createField = (w, h) => ({ w, h, level: new Float32Array(w * h), from: new Uint8Array(w * h), near: new Uint8Array(w * h) });
 const FLICKERS = 128;   // in from: this pixel's light comes from a flame, so it wavers
+// near: the flame (1, 2, ...) that gives a pixel most, or 0 where none reaches.
 
 // dim: { from, to, k } fades the light to k of itself between two rows, so the walls never outshine the cards.
 // It also keeps the first rows darker, where the top bar's text lies straight on the wall.
 const SKY = { from: 28, to: 44, k: 0.45 };
 export function lightRows(field, y0, y1, lights, dim = null) {
-  const { w, level, from } = field;
+  const { w, level, from, near } = field;
   for (let y = y0; y < y1; y++) {
     const slope = ({ from: a, to: b }) => Math.max(0, Math.min(1, (y - a) / (b - a)));
     const fade = dim ? (1 - (1 - dim.k) * slope(dim)) * (SKY.k + (1 - SKY.k) * slope(SKY)) : 1;
     for (let x = 0; x < w; x++) {
-      let sum = 0, best = 0, main = null;
+      let sum = 0, best = 0, main = null, flame = 0, id = 0;
       for (const l of lights) {
         const dx = (x + 0.5 - l.x) / (l.sx ?? 1), dy = (y + 0.5 - l.y) / (l.sy ?? 1);
         const d2 = dx * dx + dy * dy;
@@ -82,12 +83,44 @@ export function lightRows(field, y0, y1, lights, dim = null) {
         if (v <= 0) continue;
         sum += v;
         if (v > best) { best = v; main = l; }
+        if (l.id && v > flame) { flame = v; id = l.id; }
       }
       const p = y * w + x;
       level[p] = main ? (sum * fade + (main.flicker && best > 0.1 ? patch(x, y) : 0)) * BANDS : 0;
       from[p] = main ? RAMP_ID[main.ramp] | (main.flicker ? FLICKERS : 0) : 0;
+      near[p] = id;
     }
   }
+}
+
+// When the light of a room changes it spreads from the flames in stages, with a dithered rim, and does not cut. out gets
+// each pixel's turn: what a flame lights up first, the far corners last.
+export const STAGES = 4;
+export function spreadRows(field, out, y0, y1) {
+  const { w, level } = field;
+  for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, v = level[i] + BAYER[(y & 3) * 4 + (x & 3)] * 1.3;
+    out[i] = v > 3.6 ? 0 : v > 2.1 ? 1 : v > 1 ? 2 : 3;
+  }
+  return out;
+}
+
+// Flames that stand together are lit together. Gives each flame its place in the order: the clusters from left to right,
+// the near ones (lower on the screen) after the far.
+export function flameOrder(spots) {
+  const groups = [];
+  for (const f of spots) {
+    const g = groups.find((g) => Math.abs(g.x - f.x) < 14 && Math.abs(g.y - f.y) < 14);
+    if (g) g.all.push(f); else groups.push({ x: f.x, y: f.y, all: [f] });
+  }
+  groups.sort((a, b) => Math.abs(a.y - b.y) > 30 ? a.y - b.y : a.x - b.x);
+  return spots.map((f) => groups.findIndex((g) => g.all.includes(f)));
+}
+// The same turns for a room that is lit flame by flame: each flame's own light when it catches, the rest after the last.
+export function arrivalRows(field, turns, order, out, y0, y1) {
+  const { w, near } = field, last = Math.max(...order) + 1;
+  for (let i = y0 * w; i < y1 * w; i++) out[i] = near[i] && turns[i] < 2 ? order[near[i] - 1] : last + Math.max(0, turns[i] - 2);
+  return out;
 }
 
 // src and out are RGBA. swell makes the flames' light a little stronger or weaker than it was measured.
@@ -137,8 +170,11 @@ const spawn = {
   mote(rand, w, h) {
     return { kind: "mote", x: rand() * w, y: rand() * h, vx: (rand() - 0.5) * 3, vy: -1 - rand() * 2.5, age: 0, life: 4 + rand() * 5, phase: rand() * 6 };
   },
-  drip(rand, w, h) {
-    return { kind: "drip", x: Math.round(w * (0.2 + rand() * 0.6)), y: h * 0.02, vx: 0, vy: 95, age: 0, life: 9, floor: h * (0.33 + rand() * 0.62), phase: 0 };
+  // from: where drops gather, [x0, x1, y]; onto: the rows of water they fall on. Half of them fall there.
+  drip(rand, w, h, flames, { from, onto }) {
+    const here = from && rand() < 0.6;
+    return { kind: "drip", x: here ? Math.round(from[0] + rand() * (from[1] - from[0])) : Math.round(w * (0.2 + rand() * 0.6)), y: here ? from[2] : h * 0.02, vx: 0, vy: 95, age: 0, life: 9,
+      floor: here ? Math.round(onto[0] + rand() * (onto[1] - onto[0])) : h * (0.33 + rand() * 0.62), phase: 0 };
   },
   // Light broken up on the water, in dashes under the flames.
   shimmer(rand, w, h, flames) {
@@ -150,6 +186,8 @@ const spawn = {
     return { kind: "ash", x: rand() * w, y: -2, vx: 2 + rand() * 4, vy: 9 + rand() * 9, age: 0, life: 40, phase: rand() * 6 };
   }
 };
+
+const DROP_RINGS = 0.72;   // how long a drop's rings last, in seconds
 
 // water(x, y): whether there is open water there. Shimmer and drops keep to it.
 export function createAir(kinds, w, h, flames, seed = 7, water = () => true) {
@@ -166,7 +204,7 @@ export function stepAir(air, dt, rush = 1) {
     if (kind === "ember" && !flames.length) continue;
     const alive = air.specks.reduce((n, s) => n + (s.kind === kind), 0);
     for (let due = rate * rush * dt + rand(), room = max * rush - alive; due >= 1 && room > 0; due--, room--) {
-      const s = spawn[kind](rand, w, h, flames);
+      const s = spawn[kind](rand, w, h, flames, air.kinds[kind]);
       if ((kind === "shimmer" || kind === "drip") && !air.water(Math.round(s.x), Math.round(s.floor ?? s.y))) continue;
       air.specks.push(s);
     }
@@ -176,7 +214,7 @@ export function stepAir(air, dt, rush = 1) {
     if (s.rest) continue;
     s.x += (s.vx + Math.sin(s.age * 3 + s.phase) * (s.vy === 0 || s.kind === "drip" ? 0 : 5)) * dt;
     s.y += s.vy * dt * (s.kind === "ember" ? rush : 1);
-    if (s.kind === "drip" && s.y >= s.floor) { s.y = s.floor; s.rest = true; s.life = s.age + 0.45; }
+    if (s.kind === "drip" && s.y >= s.floor) { s.y = s.floor; s.rest = true; s.life = s.age + DROP_RINGS; }
   }
   air.specks = air.specks.filter((s) => s.age < s.life && s.y < h + 2 && s.y > -4);
 }
@@ -192,11 +230,16 @@ export function airPixels(air, ramp) {
     else if (s.kind === "shimmer") { const n = t < 0.2 || t > 0.8 ? s.size >> 1 : s.size; out.push([x - (n >> 1), y, Math.max(1, n), c[t < 0.2 || t > 0.8 ? 4 : s.y < air.h * 0.6 ? 7 : 5]]); }
     else if (s.kind === "ash") out.push([x, y, 1, c[Math.sin(s.age * 4 + s.phase) > 0 ? 6 : 4]]);
     else if (!s.rest) out.push([x, y, 1, c[7]], [x, y - 1, 1, c[5]]);
-    else {   // a drop lands: a ring that widens over the water
-      const r = Math.floor((s.age - (s.life - 0.45)) / 0.15) * 2 + 2;
-      const k = c[r < 4 ? 7 : r < 6 ? 6 : 4];
-      out.push([x - r - 1, y, 2, k], [x + r, y, 2, k]);
-      if (r > 2) out.push([x - r + 2, y + 1, r * 2 - 3, k]);
+    else {   // a drop lands: it splashes up, then two rings widen over the water, one after the other
+      const n = Math.max(0, Math.floor((s.age - (s.life - DROP_RINGS)) / 0.08));
+      if (n < 3) out.push([x, y - [2, 4, 1][n], 1, c[9]], [x - 1 - n, y - [1, 2, 0][n], 1, c[7]], [x + 1 + n, y - [1, 2, 0][n], 1, c[7]]);
+      for (const m of [n, n - 3]) {
+        const r = m * 2 + 2;
+        if (m < 0 || r > 12) continue;
+        const k = c[r < 5 ? 8 : r < 9 ? 6 : 4];
+        out.push([x - r - 1, y, 2, k], [x + r, y, 2, k]);
+        if (r > 2) out.push([x - r + 2, y + 1, r * 2 - 3, k]);
+      }
     }
   }
   return out;
@@ -211,10 +254,12 @@ export const LOOKS = {
   ossuary: { flame: "candle", air: { mote: { max: 26, rate: 6 }, ember: { max: 4, rate: 1 } },
     wide: { lantern: { x: 240, y: 262, r: 170, sx: 1.5, sy: 0.8 }, extra: [{ x: 240, y: 130, r: 210, power: 0.34, ramp: "candle", sy: 0.8 }] },
     tall: { dim: CARDS, lantern: { x: 120, y: 400, r: 280, sy: 1.1 }, extra: [{ x: 120, y: 78, r: 190, power: 0.66, ramp: "candle" }] } },
-  drowned: { flame: "drowned", power: 0.78, air: { shimmer: { max: 46, rate: 90 }, drip: { max: 3, rate: 1.5 }, mote: { max: 12, rate: 3 }, ember: { max: 5, rate: 2 } },
+  // Its drops gather on the cage and fall in the gap between the cards.
+  drowned: { flame: "drowned", power: 0.78, air: { shimmer: { max: 46, rate: 90 }, drip: { max: 3, rate: 1.5, from: [234, 246, 60], onto: [182, 208] }, mote: { max: 12, rate: 3 }, ember: { max: 5, rate: 2 } },
     wide: { lantern: { x: 240, y: 262, r: 170, sx: 1.5, sy: 0.8 }, extra: [{ x: 240, y: 110, r: 480, power: 0.36, ramp: "drowned", sy: 0.7 }] },
-    tall: { dim: CARDS, lantern: { x: 120, y: 400, r: 280, sy: 1.1 }, extra: [{ x: 120, y: 150, r: 330, power: 0.24, ramp: "drowned" }] } },
-  chapel: { flame: "candle", air: { mote: { max: 30, rate: 7 } },
+    tall: { air: { shimmer: { max: 46, rate: 90 }, drip: { max: 3, rate: 1.5, from: [118, 122, 76], onto: [204, 211] }, mote: { max: 12, rate: 3 }, ember: { max: 5, rate: 2 } },
+      dim: CARDS, lantern: { x: 120, y: 400, r: 280, sy: 1.1 }, extra: [{ x: 120, y: 150, r: 330, power: 0.24, ramp: "drowned" }] } },
+  chapel: { flame: "candle", air: { mote: { max: 30, rate: 7 }, ember: { max: 7, rate: 1.6 } },
     wide: { lantern: { x: 240, y: 262, r: 170, sx: 1.5, sy: 0.8 }, extra: [{ x: 240, y: 70, r: 110, power: 0.8, ramp: "glass", sy: 1.2 }, { x: 240, y: 170, r: 480, power: 0.36, ramp: "candle", sy: 0.6 }] },
     tall: { dim: CARDS, lantern: { x: 120, y: 400, r: 280, sy: 1.1 }, extra: [{ x: 120, y: 62, r: 95, power: 0.85, ramp: "glass", sy: 1.35 }] } },
   throne: { flame: "blood", air: { ember: { max: 26, rate: 11 }, ash: { max: 10, rate: 2 } },

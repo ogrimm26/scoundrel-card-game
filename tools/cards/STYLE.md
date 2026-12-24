@@ -30,11 +30,22 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
 5. A suit is told by four things together: jewel shape, corner stones, arch shape and wall tint.
 6. A higher rank only adds details to a weapon. Its silhouette never changes.
 7. The violet flame burns on monsters only.
+8. The backs, and the empty seats cut after them, belong to no suit: the house's ruby in the corners, a skull in a rose
+   window, two blades. The seat is that emblem in ebony alone, so it recedes.
+9. A turning card is never squeezed. Half turned it is a narrower card, built from the same parts; edge on it is a gold bar.
+10. Fire (`74283b c8424f f2907f fffaf0`) is for one thing on a card: the fight that would kill you.
 
 ## Making the art
 
     python3 -I tools/cards/make_cards.py src/assets/cards
+    python3 -I tools/cards/make_table.py src/assets/cards PREVIEW_DIR
     python3 -I tools/weapons/export.py .
+    python3 -I tools/weapons/flight.py .
+    python3 -I tools/potions/potions.py src/assets/potion
+    python3 -I tools/potions/heal.py src/assets/fx
+    python3 -I tools/skeletons/idle.py .
+    python3 -I tools/fx/fight_fx.py src/assets/fx
+    python3 -I tools/backgrounds/life.py
     python3 -I tools/ui/ui_kit.py src/assets/ui PREVIEW_DIR
 
 Each checks its colours; the weapon export also looks for stray pixels. `src/cards.css` puts the layers together.

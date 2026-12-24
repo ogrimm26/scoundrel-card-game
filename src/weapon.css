@@ -2,13 +2,19 @@
    floating in the same 48px art box. --a scales the sprite (2 on desktop, 1 on phones, set by skeleton.css). */
 .playing-card.weapon-card.weapon .corner{color:#f2907f;--gothic-shadow:#1d1024}
 .weapon-art{position:relative;display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));image-rendering:pixelated}
-.weapon-shadow,.weapon-float,.weapon-sprite{position:absolute;inset:0;display:block;image-rendering:pixelated}
-.weapon-shadow{background:0 0/calc(96px*var(--a)) 100% no-repeat;animation:weapon-shadow var(--wf-dur,1.5s) step-end var(--wf-delay,0s) infinite}
-.weapon-float{animation:weapon-float var(--wf-dur,1.5s) step-end var(--wf-delay,0s) infinite}
+.weapon-shadow,.weapon-float,.weapon-sprite,.weapon-trim{position:absolute;inset:0;display:block;image-rendering:pixelated}
+.weapon-shadow{background:0 0/calc(192px*var(--a)) 100% no-repeat;animation:weapon-shadow var(--wf-dur,1.8s) step-end var(--wf-delay,0s) infinite}
+.weapon-float{animation:weapon-float var(--wf-dur,1.8s) step-end var(--wf-delay,0s) infinite}
 .weapon-sprite{background:0 0/100% 100% no-repeat}
-@keyframes weapon-float{0%{transform:none}60%{transform:translateY(calc(-1px*var(--a)))}}
-@keyframes weapon-shadow{0%{background-position-x:0}60%{background-position-x:calc(-48px*var(--a))}}
-/* HUD icon: a 16px cell of the icon sheet at --wi (default 2) */
+/* The tassel and the runes' light: 16 frames over two hovers, always in step with them. */
+.weapon-trim{background:0 0/calc(48px*16*var(--a)) 100% no-repeat;animation:weapon-trim calc(var(--wf-dur,1.8s)*2) steps(16) var(--wf-delay,0s) infinite}
+@keyframes weapon-trim{to{background-position-x:calc(-48px*16*var(--a))}}
+/* The hover, one art pixel at a time (weapon-data.js: FLOAT_MS), slow at both ends; the shadow shrinks as it rises. */
+@keyframes weapon-float{0%{transform:none}26.67%{transform:translateY(calc(-1px*var(--a)))}36.11%{transform:translateY(calc(-2px*var(--a)))}
+  47.22%{transform:translateY(calc(-3px*var(--a)))}78.33%{transform:translateY(calc(-2px*var(--a)))}90%{transform:translateY(calc(-1px*var(--a)))}}
+@keyframes weapon-shadow{0%{background-position-x:0}26.67%{background-position-x:calc(-48px*var(--a))}36.11%{background-position-x:calc(-96px*var(--a))}
+  47.22%{background-position-x:calc(-144px*var(--a))}78.33%{background-position-x:calc(-96px*var(--a))}90%{background-position-x:calc(-48px*var(--a))}}
+/* HUD icon: a 16px cell of the icon sheet at --wi (default 2). Its rows: whole, put away, three stages of wear, spent. */
 .weapon-icon{--wi:2;display:inline-block;width:calc(16px*var(--wi));height:calc(16px*var(--wi));background-repeat:no-repeat;
-  background-size:calc(64px*var(--wi)) calc(32px*var(--wi));background-position:calc(-16px*var(--wi)*var(--wi-x)) calc(-16px*var(--wi)*var(--wi-y));image-rendering:pixelated}
-@media(prefers-reduced-motion:reduce){.weapon-shadow,.weapon-float{animation:none}}
+  background-size:calc(64px*var(--wi)) calc(96px*var(--wi));background-position:calc(-16px*var(--wi)*var(--wi-x)) calc(-16px*var(--wi)*var(--wi-y));image-rendering:pixelated}
+@media(prefers-reduced-motion:reduce){.weapon-shadow,.weapon-float,.weapon-trim{animation:none}}

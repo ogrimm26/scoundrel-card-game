@@ -1,7 +1,8 @@
 import { SCENES, SCENE_W, SCENE_H, SCENE_TALL_W, SCENE_TALL_H, FLAME_SPRITES } from "./scene-data.js";
-import { rgb, sceneLights, createField, lightRows, shadeRows, heatFlames, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
+import { rgb, RAMPS, STAGES, sceneLights, createField, lightRows, shadeRows, spreadRows, flameOrder, arrivalRows, heatFlames, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
+import { LIFE_SPRITES, createLife, stepLife, lifeDraws } from "./scene-life.js";
 
-// Light, sparks and dust over the dungeon scene: one small canvas in the scene's own pixels, behind the cards.
+// Light, sparks, dust and whoever lives there (scene-life.js), over the dungeon scene: one small canvas in the scene's own pixels, behind the cards.
 // Its styles are in atmosphere.css, which main.js loads last. Until the light is ready, or where a canvas can't be read, the plain scene
 // shows. All the slow work runs in short slices between frames, so it can't hold up a tap.
 
@@ -10,17 +11,26 @@ const TICK_MS = 80;
 const SWELLS = [1, 1.07, 0.94];                       // the flicker frames: steady, flare, dip
 const FLICKER = [[0, 260], [1, 90], [0, 170], [2, 110], [0, 320], [1, 130], [2, 80]];
 const BEAT_MS = 600;                                  // in step with the health bar's low pulse
+const SPREAD_MS = 60;                                 // one stage of a change of light, or one flame lit after another
+const FLARE_MS = 190;                                 // how long a flame flares as it catches or changes colour
+const LIFE = new URL("./assets/scenes/life.png", import.meta.url).href;
 
 let canvas = null, ctx = null;
 let place = null;          // { slug, tall, sheets, flames }: the scene on screen
 let mood = { lantern: 1, danger: false, tyrant: false };
 let shown = null;          // the lit frames on screen
 let air = null;
+let life = null;
+let spread = null;         // a change of light on its way over the room: { mix, to, turns, upto, last, at }
+let caught = [];           // when each flame last caught fire, by the clock
+let snuffed = null;        // the flames have been blown out: { at }, and the room is dark
 let veils = null;
 let timer = null, last = 0, clock = 0;
 let build = 0;             // the newest lighting job; older ones stop
 const ready = new Map();   // lit frames by scene and mood, newest last
 const sources = new Map();
+const pixelsOf = new Map();   // the same pictures once they are here, for what can't wait
+const heated = new Map();     // flames.png and life.png in each ramp's colours
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const pause = () => new Promise((done) => setTimeout(done, 0));
@@ -43,7 +53,19 @@ async function load(url, w, h) {
   const c = Object.assign(document.createElement("canvas"), { width: w || image.width, height: h || image.height });
   const x = c.getContext("2d", { willReadFrequently: true });
   x.drawImage(image, 0, 0);
-  return x.getImageData(0, 0, c.width, c.height);
+  const data = x.getImageData(0, 0, c.width, c.height);
+  pixelsOf.set(url, data);
+  return data;
+}
+
+// A sheet with its flames in the colours of a ramp, or null while it is still on its way.
+function hot(url, ramp) {
+  const key = `${url}|${ramp}`, data = pixelsOf.get(url);
+  if (heated.has(key) || !data) return heated.get(key) ?? null;
+  const c = Object.assign(document.createElement("canvas"), { width: data.width, height: data.height });
+  c.getContext("2d").putImageData(ramp ? new ImageData(heatFlames(data.data, ramp), data.width, data.height) : data, 0, 0);
+  heated.set(key, c);
+  return c;
 }
 
 // Light one scene for one mood. Gives up as soon as a newer job starts.
@@ -51,7 +73,7 @@ async function light(slug, tall, m, url, flameUrl, job) {
   const key = keyOf(slug, tall, m);
   if (ready.has(key)) return ready.get(key);
   const [w, h] = size(tall);
-  const [src, flames] = await Promise.all([pixels(url, w, h), pixels(flameUrl)]);
+  const [src] = await Promise.all([pixels(url, w, h), pixels(flameUrl), pixels(LIFE).catch(() => null)]);
   const scene = SCENES.find((s) => s.slug === slug);
   const look = lookOf(slug, tall);
   const field = createField(w, h);
@@ -74,11 +96,12 @@ async function light(slug, tall, m, url, flameUrl, job) {
     if (!await inSlices((a, b) => shadeRows(field, src.data, frame.data, a, b, swell, memo))) return null;
     frames.push(frame);
   }
+  // The turns in which this light reaches each pixel: in a room that is lit already, and in one that was dark.
+  const turns = new Uint8Array(w * h), order = flameOrder(spots), arrival = new Uint8Array(w * h);
+  if (!await inSlices((a, b) => { spreadRows(field, turns, a, b); arrivalRows(field, turns, order, arrival, a, b); })) return null;
   const ramp = m.tyrant ? "blood" : look.flame;
-  const hot = Object.assign(document.createElement("canvas"), { width: flames.width, height: flames.height });
-  hot.getContext("2d").putImageData(new ImageData(heatFlames(flames.data, ramp), flames.width, flames.height), 0, 0);
   const water = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src.data[(y * w + x) * 4] === 10;   // the scenes' void colour
-  const set = { key, slug, tall, w, h, frames, hot, ramp, spots, look, water };
+  const set = { key, slug, tall, w, h, frames, dark: src, turns, order, arrival, ramp, spots, look, water };
   ready.set(key, set);
   if (ready.size > 4) ready.delete(ready.keys().next().value);
   return set;
@@ -90,15 +113,54 @@ const afterPaint = () => new Promise((done) => requestAnimationFrame(() => setTi
 function putUp(set) {
   const { slug, tall } = set;
   const moved = !shown || shown.slug !== slug || shown.tall !== tall;
+  const before = spread?.mix ?? shown?.frames[0];
   shown = set;
+  spread = null;
   if (moved) {
     canvas.width = set.w;
     canvas.height = set.h;
-    veils = air = null;
+    veils = air = life = null;
+    caught = set.spots.map(() => -Infinity);
   }
-  canvas.parentElement.parentElement.classList.add("lit");
+  if (!reducedMotion()) {
+    if (moved && place.arriving) {   // a dark room: its flames catch one by one, and each brings its own light
+      const at = clock + Math.max(0, place.arriving - performance.now()), last = Math.max(...set.order) + 1;
+      snuffed = null;
+      caught = set.order.map((n) => at + n * SPREAD_MS);
+      spread = { mix: copyOf(set.dark), to: set, turns: set.arrival, upto: -1, last: last + STAGES - 3, at };
+    } else if (!moved && before) spread = { mix: copyOf(before), to: set, turns: set.turns, upto: -1, last: STAGES - 1, at: clock };
+  }
+  canvas.closest("#scene").classList.add("lit");
   draw();
   run();
+}
+const copyOf = (image) => new ImageData(new Uint8ClampedArray(image.data.buffer.slice(0, image.width * image.height * 4)), image.width, image.height);
+
+// The next stages of a spreading light, each copied over what it changes. The flames flare, so the light starts high too.
+function spreadLight() {
+  const upto = Math.min(spread.last, Math.floor((clock - spread.at) / SPREAD_MS));
+  if (upto > spread.upto) {
+    const { mix, to, turns } = spread;
+    const out = new Uint32Array(mix.data.buffer), lit = new Uint32Array(to.frames.at(1)?.data.buffer ?? to.frames[0].data.buffer);
+    for (let i = 0; i < turns.length; i++) if (turns[i] <= upto && turns[i] > spread.upto) out[i] = lit[i];
+    spread.upto = upto;
+  }
+  if (clock >= spread.at + (spread.last + 1) * SPREAD_MS) spread = null;
+}
+
+// The flames answer the tyrant at once, in his colour; the light that belongs to them follows as soon as it is measured.
+function flareUp() {
+  if (!shown || spread || reducedMotion()) return;
+  caught = shown.spots.map((_, i) => clock + (i % 2) * 40);
+  requestAnimationFrame(draw);
+}
+
+// Called as the player goes down: the fall blows every flame out, and the room is left dark.
+export function snuff() {
+  if (!shown || !ctx || reducedMotion()) return;
+  spread = null;
+  snuffed = { at: performance.now() };
+  draw();
 }
 
 async function relight() {
@@ -112,15 +174,15 @@ async function relight() {
   if (job !== build) return;
   try {
     const set = await light(slug, tall, mood, sheets(slug, tall), flames, job);
-    if (!set || job !== build) return;
+    if (!set || job !== build || snuffed) return;
     if (set !== shown) putUp(set);
     // Light the next scene now, so the descent opens on it.
     const next = SCENES[SCENES.findIndex((s) => s.slug === slug) + 1];
     if (next) await light(next.slug, tall, { ...mood, tyrant: false }, sheets(next.slug, tall), flames, job).catch(() => {});
   } catch {   // no canvas or no picture: keep the plain scene
     if (job !== build) return;
-    canvas.parentElement?.parentElement?.classList.remove("lit");
-    shown = null;
+    canvas.closest("#scene")?.classList.remove("lit");
+    shown = spread = null;
   }
 }
 
@@ -144,20 +206,44 @@ function dangerVeils() {
 
 function draw() {
   if (!shown) return;
+  // The flames are ahead of the light they give: they turn as soon as the mood does.
+  const ramp = RAMPS[shown.ramp], burning = mood.tyrant ? "blood" : shown.look.flame;
+  const flames = hot(place.flames, burning), cold = hot(LIFE, ""), warm = hot(LIFE, burning), glass = hot(LIFE, mood.tyrant ? "blood" : "glass");
+  // sheet: warm ones burn in the light's colour, cold ones keep their own
+  const put = (sheet, name, f, x, y, x0 = -99, x1 = 999) => {
+    const s = LIFE_SPRITES[name], from = Math.max(0, x0 - x), to = Math.min(s.w, x1 - x);
+    if (sheet && to > from) ctx.drawImage(sheet, s.x + f * s.w + from, s.y, to - from, s.h, x + from, y, to - from, s.h);
+  };
+  if (snuffed) {   // dark, with a thread of smoke where each flame was
+    ctx.putImageData(shown.dark, 0, 0, 0, 0, shown.w, shown.h);
+    const k = Math.floor((performance.now() - snuffed.at) / 80);
+    if (k < 3) shown.spots.forEach((f) => { const s = FLAME_SPRITES[f.kind]; put(cold, "smoke", k, f.x + (s.w >> 1) - 3, f.y + s.h - 8 - k * 2); });
+    return;
+  }
+  if (spread) spreadLight();
   let t = clock % FLICKER.reduce((n, [, ms]) => n + ms, 0), frame = 0;
   for (const [i, ms] of FLICKER) { if (t < ms) { frame = i; break; } t -= ms; }
-  ctx.putImageData(shown.frames[frame] ?? shown.frames[0], 0, 0);
-  if (mood.danger) {
+  ctx.putImageData(spread?.mix ?? shown.frames[frame] ?? shown.frames[0], 0, 0);
+  const moving = life && !reducedMotion() ? lifeDraws(life) : { back: [], runs: [], front: [] };
+  moving.back.forEach(([name, ...at]) => put(name.startsWith("panes") ? glass : name.startsWith("banner") ? warm : cold, name, ...at));
+  for (const [x, y, w, step, h] of moving.runs) { ctx.fillStyle = rgb(ramp[step]); ctx.fillRect(x, y, w, h); }
+  if (mood.danger && !(spread && clock < spread.at)) {
     veils ??= dangerVeils();
     const { c, left, top } = veils[clock % BEAT_MS < BEAT_MS / 2 ? 0 : 1];
     ctx.drawImage(c, left, top);
   }
   shown.spots.forEach((f, i) => {
-    const s = FLAME_SPRITES[f.kind];
+    const s = FLAME_SPRITES[f.kind], since = clock - caught[i];
+    if (since < 0) return;   // not lit yet
+    if (since < FLARE_MS && warm) {
+      const big = LIFE_SPRITES[`flare_${f.kind}`];
+      return put(warm, `flare_${f.kind}`, Math.floor(since / 60) % big.frames, f.x + ((s.w - big.w) >> 1), f.y + s.h - big.h);
+    }
     const step = Math.floor(clock / (90 + (i * 13) % 35) + i * 1.7) % s.frames;   // no two flames in step
-    ctx.drawImage(shown.hot, step * s.w, s.y, s.w, s.h, f.x, f.y, s.w, s.h);
+    if (flames) ctx.drawImage(flames, step * s.w, s.y, s.w, s.h, f.x, f.y, s.w, s.h);
   });
-  if (air && !reducedMotion()) for (const [x, y, n, colour] of airPixels(air, shown.ramp)) { ctx.fillStyle = rgb(colour); ctx.fillRect(x, y, n, 1); }
+  if (air && !spread && !reducedMotion()) for (const [x, y, n, colour] of airPixels(air, shown.ramp)) { ctx.fillStyle = rgb(colour); ctx.fillRect(x, y, n, 1); }
+  moving.front.forEach(([name, ...at]) => put(cold, name, ...at));
 }
 
 function tick() {
@@ -166,19 +252,22 @@ function tick() {
   const now = performance.now(), dt = Math.min(200, now - last);
   last = now;
   clock += dt;
+  life ??= createLife(shown.slug, shown.tall, Date.now());
+  if (!spread && !snuffed) stepLife(life, dt, mood.tyrant);
   air ??= createAir(shown.look.air, shown.w, shown.h, shown.spots.map((f) => ({ ...f, w: FLAME_SPRITES[f.kind].w })), Date.now(), shown.water);
   stepAir(air, dt / 1000, mood.tyrant ? 2.5 : 1);
   requestAnimationFrame(draw);
-  timer = setTimeout(tick, TICK_MS);
+  timer = setTimeout(tick, spread ? SPREAD_MS : TICK_MS);
 }
 
 function run() {
-  if (timer || reducedMotion()) return;
-  last = performance.now();
-  timer = setTimeout(tick, TICK_MS);
+  if (reducedMotion()) return;
+  if (timer) { if (!spread) return; clearTimeout(timer); } else last = performance.now();
+  timer = setTimeout(tick, spread ? SPREAD_MS : TICK_MS);
 }
 
-// Called by scene-view.js whenever it paints a scene. sheets(slug, tall) gives a scene's picture.
+// Called by scene-view.js whenever it paints a scene. sheets(slug, tall) gives a scene's picture. arriving: when the
+// player lands in it (performance.now), if it is new and its flames are still to be lit.
 export function lightScene(stage, scene) {
   if (!canvas) {
     canvas = document.createElement("canvas");
@@ -192,7 +281,8 @@ export function lightScene(stage, scene) {
   }
   if (!ctx) return;
   place = scene;
-  if (shown && (shown.slug !== scene.slug || shown.tall !== scene.tall)) stage.parentElement.classList.remove("lit");
+  if (shown && (shown.slug !== scene.slug || shown.tall !== scene.tall)) stage.closest("#scene").classList.remove("lit");
+  snuffed = null;
   relight();
 }
 
@@ -200,5 +290,7 @@ export function lightScene(stage, scene) {
 export function setMood(game) {
   const before = mood;
   mood = moodOf(game);
-  if (place && (before.lantern !== mood.lantern || before.tyrant !== mood.tyrant)) relight();
+  if (!place) return;
+  if (before.tyrant !== mood.tyrant) flareUp();
+  if (before.lantern !== mood.lantern || before.tyrant !== mood.tyrant) relight();
 }

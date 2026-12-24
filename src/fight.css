@@ -3,11 +3,17 @@
 .grunt-ghost.leaving{opacity:0}
 :is(.grunt-ghost,.fx-ghost) .grunt-art{position:relative;isolation:isolate}
 
-/* The blow's effect: a 96 px picture round the 48 px figure, over the card's frame on purpose. */
-.blow{position:absolute;left:calc(-24px*var(--a));top:calc(-24px*var(--a));width:calc(96px*var(--a));height:calc(96px*var(--a));background-repeat:no-repeat;image-rendering:pixelated;pointer-events:none}
+/* The blow's effect: a picture --w px wide round the 48 px figure (--n frames, showing --i), over the card's frame on purpose. */
+.blow{position:absolute;left:calc((48px - 1px*var(--w))/2*var(--a));top:calc(-24px*var(--a));width:calc(1px*var(--w)*var(--a));height:calc(96px*var(--a));background-size:calc(100%*var(--n)) 200%;background-position-x:calc(-1px*var(--w)*var(--a)*var(--i,0));background-repeat:no-repeat;image-rendering:pixelated;pointer-events:none}
 .blow[hidden]{display:none}
 .blow.behind{z-index:-1;background-position-y:0}
 .blow.before{background-position-y:100%}
+/* Behind an elite as it is struck: inside the frame, over the wall, under the rank and the figure. 3 frames of 96x128
+   centred on the figure (--art-x, --art-y: cards.css), a row for the commanders and one for the tyrant. */
+.flare{position:absolute;inset:0;z-index:-1;overflow:hidden;visibility:hidden;pointer-events:none}
+.flare[hidden]{display:none}
+.flare:before{content:"";position:absolute;left:calc(var(--art-x) - 24px*var(--a));top:calc(var(--art-y) - 40px*var(--a));width:calc(96px*var(--a));height:calc(128px*var(--a));background:url("./assets/fx/flare.png") 0 0/300% 200%;image-rendering:pixelated}
+.grunt-ghost[data-tier="tyrant"] .flare:before,.fx-ghost[data-tier="tyrant"] .flare:before{background-position-y:100%}
 
 /* The blow lands: the figure lunges and rattles, the harder the higher its rank (--s, in art pixels). */
 .grunt-ghost .grunt-art{--s:1;--dir:-1}
@@ -20,10 +26,14 @@
 /* Your strike knocks it off its feet for a moment. */
 .grunt-ghost.fight-struck .grunt-art{animation:fight-struck .13s step-end both}
 @keyframes fight-struck{0%{transform:translateY(calc(-3px*var(--a)))}50%{transform:translateY(calc(-2px*var(--a)))}75%{transform:translateY(calc(-1px*var(--a)))}100%{transform:none}}
+.grunt-ghost.fight-struck .flare{visibility:visible;animation:fight-flare-out .12s step-end both}
+.grunt-ghost.fight-struck .flare:before{animation:fight-flare .12s step-end both}
+@keyframes fight-flare{33%{background-position-x:calc(-96px*var(--a))}66%{background-position-x:calc(-192px*var(--a))}}
+@keyframes fight-flare-out{100%{visibility:hidden}}
 /* The skull lands: a 1px thud (2px for the tyrant). */
 .grunt-ghost.fight-thud .grunt-art{animation:fight-thud .08s step-end both}
 .grunt-ghost[data-tier="tyrant"] .grunt-art{--t:2}
 @keyframes fight-thud{0%{transform:translateY(calc(1px*var(--t,1)*var(--a)))}100%{transform:none}}
 /* Phones on their side have the narrowest cards: one art pixel of rattle there. */
 @media(orientation:landscape) and (max-height:520px){.grunt-ghost .grunt-art.grunt-art{--s:1}}
-@media(prefers-reduced-motion:reduce){.grunt-ghost .grunt-art,.grunt-ghost .grunt-sprite{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.grunt-ghost .grunt-art,.grunt-ghost .grunt-sprite,.grunt-ghost .flare{animation:none!important}}
