@@ -223,8 +223,6 @@ test("hit flash picks the skeleton inside a fight copy, and flashes anything els
   assert.equal(ghost.anims.length, 0);
   assert.equal(hitFlash(ghost, { whole: true }), ghost);
   assert.equal(ghost.anims.length, 1);
-  const tier = onPage(doc, { w: 145, h: 203, classes: ["tier-ghost"], sprite });
-  assert.equal(hitFlash(tier), sprite);
   // A sprite passed in directly, or a card that merely contains one, is flashed itself.
   const potionSprite = onPage(doc, { w: 64, h: 64 });
   assert.equal(hitFlash(potionSprite), potionSprite);

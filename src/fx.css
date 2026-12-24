@@ -21,12 +21,16 @@ body:has(.overlay) #scene-title{visibility:hidden}
   background:repeating-conic-gradient(#9c3d4c 0 25%,#0000 0 50%) 0 0/calc(var(--p)*2) calc(var(--p)*2);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.fx-vignette.rim:after{display:none}
 .fx-vignette.heavy{border-width:calc(var(--p)*4)}
 .fx-vignette.heavy:after{padding:calc(var(--p)*10)}
 
 /* Numbers over the health in the gothic pixel numerals, with a full ink outline. */
 .fx-number{filter:drop-shadow(2px 0 0 #1b0f22) drop-shadow(-2px 0 0 #1b0f22) drop-shadow(0 2px 0 #1b0f22) drop-shadow(0 -2px 0 #1b0f22)}
 .fx-number .fx-number-svg{height:calc(12px*2);width:auto;--gothic-shadow:#1b0f22}
+.fx-number.big .fx-number-svg{height:calc(12px*3)}
+/* The big flashes (fx.js: pop). */
+.fx-pop{background-repeat:no-repeat}
 
 /* One health pip (or a stretch of a plain bar) while it changes, in whole colours. */
 .fx-pip{position:fixed}

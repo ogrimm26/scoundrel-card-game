@@ -1,0 +1,29 @@
+/* A fight on a copy of its card (fight-view.js). Every step is held and moves in whole art pixels, so nothing blurs. */
+.grunt-ghost{z-index:4;pointer-events:none;animation:none!important;transition:opacity .25s ease}
+.grunt-ghost.leaving{opacity:0}
+:is(.grunt-ghost,.fx-ghost) .grunt-art{position:relative;isolation:isolate}
+
+/* The blow's effect: a 96 px picture round the 48 px figure, over the card's frame on purpose. */
+.blow{position:absolute;left:calc(-24px*var(--a));top:calc(-24px*var(--a));width:calc(96px*var(--a));height:calc(96px*var(--a));background-repeat:no-repeat;image-rendering:pixelated;pointer-events:none}
+.blow[hidden]{display:none}
+.blow.behind{z-index:-1;background-position-y:0}
+.blow.before{background-position-y:100%}
+
+/* The blow lands: the figure lunges and rattles, the harder the higher its rank (--s, in art pixels). */
+.grunt-ghost .grunt-art{--s:1;--dir:-1}
+.grunt-ghost[data-tier="commander"] .grunt-art{--s:2;--dir:1}
+.grunt-ghost.fight-hit .grunt-art{animation:fight-hit .2s step-end both}
+@keyframes fight-hit{0%{transform:translate(calc(1px*var(--s)*var(--dir)*var(--a)),calc(2px*var(--a)))}30%{transform:translateX(calc(-1px*var(--s)*var(--dir)*var(--a)))}55%{transform:translateX(calc(1px*var(--dir)*var(--a)))}80%{transform:none}}
+/* The tyrant is dragged along by his own blade, dead level. */
+.grunt-ghost[data-tier="tyrant"].fight-hit .grunt-art{animation:fight-sweep .24s step-end both}
+@keyframes fight-sweep{0%{transform:translateX(calc(-3px*var(--a)))}35%{transform:translateX(calc(2px*var(--a)))}60%{transform:translateX(calc(-1px*var(--a)))}80%{transform:none}}
+/* Your strike knocks it off its feet for a moment. */
+.grunt-ghost.fight-struck .grunt-art{animation:fight-struck .13s step-end both}
+@keyframes fight-struck{0%{transform:translateY(calc(-3px*var(--a)))}50%{transform:translateY(calc(-2px*var(--a)))}75%{transform:translateY(calc(-1px*var(--a)))}100%{transform:none}}
+/* The skull lands: a 1px thud (2px for the tyrant). */
+.grunt-ghost.fight-thud .grunt-art{animation:fight-thud .08s step-end both}
+.grunt-ghost[data-tier="tyrant"] .grunt-art{--t:2}
+@keyframes fight-thud{0%{transform:translateY(calc(1px*var(--t,1)*var(--a)))}100%{transform:none}}
+/* Phones on their side have the narrowest cards: one art pixel of rattle there. */
+@media(orientation:landscape) and (max-height:520px){.grunt-ghost .grunt-art.grunt-art{--s:1}}
+@media(prefers-reduced-motion:reduce){.grunt-ghost .grunt-art,.grunt-ghost .grunt-sprite{animation:none!important}}

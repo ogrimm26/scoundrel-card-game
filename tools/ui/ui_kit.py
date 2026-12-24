@@ -406,6 +406,25 @@ ICON_GRIDS |= {
         "................",
         "................",
     ],
+    # a horn with two waves
+    "sound": [
+        "................",
+        "................",
+        ".......OO...o...",
+        "......Ooo....o..",
+        ".....Oooo..o..o.",
+        "..OOOoooo...o.o.",
+        "..Ooooooo...o.o.",
+        "..Ooooooo...o.o.",
+        "..Ooooooo...o.o.",
+        "..rrroooo...o.o.",
+        ".....rooo..o..o.",
+        "......roo....o..",
+        ".......rr...o...",
+        "................",
+        "................",
+        "................",
+    ],
     # a phone with buzz lines
     "buzz": [
         "................",
@@ -534,7 +553,7 @@ def main(out, prev):
     icons = dict(ICON_GRIDS)
     icons["sword"] = sword()
     icons["restart"] = restart()
-    order = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu"]
+    order = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound"]
     # row 0: the icons; row 1: ghosts for disabled buttons and empty slots (violet body, ink outline)
     sheet = Image.new("RGBA", (16 * len(order), 32))
     for i, name in enumerate(order):

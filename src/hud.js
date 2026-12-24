@@ -19,7 +19,7 @@ export const rich = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, 
   `<span class="card-name${suit === "♥" || suit === "♦" ? " red" : ""}">${rank}${SUIT_PIPS[suit]}</span>`);
 
 // Icons in src/assets/ui/icons_16.png, left to right.
-export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu"];
+export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound"];
 export const icon = (name, extra = "") => {
   const i = ICONS.indexOf(name);
   if (i < 0) throw new Error(`No UI icon "${name}"`);
@@ -151,11 +151,12 @@ export function setSwitch(button, on, text) {
 }
 export const tutorialText = (on, now) => !on ? "Off. A short lesson, one tap at a time."
   : now ? "On. The lesson starts when you close this." : "On. The lesson starts with your next run.";
+export const soundText = (on) => on ? "On. Blows, blades and bones." : "Off.";
 export const buzzText = (on) => on ? "On. A short buzz for each move." : "Off.";
 
-// The menu drops from its button, and the button closes it again. tutorial is { on, now }; buzz is true or false on
-// phones that can vibrate, and null elsewhere.
-export function menuMarkup({ tutorial, buzz = null }) {
+// The menu drops from its button, and the button closes it again. tutorial is { on, now }; sound and buzz are
+// true or false where the browser can play sound and the phone can vibrate, and null elsewhere.
+export function menuMarkup({ tutorial, sound = null, buzz = null }) {
   const go = (id, picture, name) => `<li><button id="${id}">${icon(picture)}<b>${name}</b></button></li>`;
   return `<div class="overlay px-overlay menu-overlay" id="menu-overlay" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="px-btn icon-only" id="close-menu" aria-label="Close the menu">${icon("close")}</button>
@@ -164,6 +165,7 @@ export function menuMarkup({ tutorial, buzz = null }) {
       ${go("rules-btn", "book", "How to play")}
       ${go("restart-btn", "restart", "New run")}
       ${switchRow("tutorial-switch", "sword", "Tutorial start", tutorial.on, tutorialText(tutorial.on, tutorial.now))}
+      ${sound === null ? "" : switchRow("sound-switch", "sound", "Sound", sound, soundText(sound))}
       ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
     </ul></div></div>`;
 }

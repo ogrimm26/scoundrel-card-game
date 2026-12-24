@@ -37,6 +37,9 @@ npm run build
 - `src/style.css`: the base card styles (`ui.css` replaces most of the rest).
 - `src/grunt*.js`, `src/grunt.css`: the animated skeleton grunt on monster cards of rank 2 to 5.
 - `src/skeleton*.js`, `src/skeleton.css`: the skeleton soldiers, commanders and tyrant on ranks 6 to A, and the card frame they share.
+- `src/fight.js`, `src/fight-view.js`, `src/fight.css`: the fights. `fight.js` holds the frame times of every attack and death, and the pictures, the effects and the sounds all keep time by it. The big slashes, which reach past the card, are in `src/assets/fx`.
+- `src/fx*.js`, `src/fx.css`: everything else that moves on a tap: slashes, sparks, numbers, shakes and the deal. Flashes are held to three a second.
+- `src/sound-synth.js`, `src/sound.js`: the sounds, made in code when the game starts, so there are no sound files. The switch is in the menu (`scoundrel.sound` in this browser's storage).
 - `src/gothic.js`: gothic pixel numerals and suits for card indexes and the health counter.
 - `test/`: deterministic tests for the rules engine, the skeleton art choices and the gothic numerals.
 
