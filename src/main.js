@@ -12,6 +12,7 @@ import { canStrike, damageFrom, tapMode } from "./arms.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
+import { captureFx, playFx } from "./fx.js";
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
@@ -90,6 +91,7 @@ function show(el, html) {
 }
 
 function render() {
+  const fxBefore = captureFx();
   const canFlee = game.room.length === 4 && !game.fledLastRoom && game.status === "playing";
   const before = seats;
   rememberFocus();
@@ -104,6 +106,7 @@ function render() {
   wakeWeapons(app);
   openDialog();
   updateScene(game);
+  playFx(game, fxBefore);
 }
 
 // Rewriting a part takes the focus from the button in it. For keyboards and screen readers, put it back on the
