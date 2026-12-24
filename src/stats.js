@@ -1,0 +1,163 @@
+// What the player's runs have come to: the numbers behind the Stats page, and the clock that times play.
+// Nothing here touches the page, so it can be tested with a made-up store and clock. stats-view.js draws it.
+//
+// What counts:
+// - A run starts with its first move (a card played or a room fled). Dealing again before that leaves no trace.
+// - A death is a loss. Leaving a run that has started, with New run, is "given up": its own tally, not a loss,
+//   but it does count against the win rate and ends a winning streak.
+// - A run cut off because the page closed is neither: nobody chose that. Its time and its fights still count.
+// - The lesson is dealt to teach, so none of it counts (main.js never starts a record for it).
+// - Time is time spent playing: not while the page is hidden or a dialog is open, and at most IDLE_MS for any
+//   one pause between touches, so a phone left on a table adds a minute, not an evening.
+import { isMonster, isPotion, remainingCards } from "./game.js";
+import { damageFrom } from "./arms.js";
+import * as browserStore from "./store.js";
+
+export const STATS_KEY = "scoundrel.stats";
+export const IDLE_MS = 60_000;
+export const DECK_SIZE = 44;
+
+const COUNTS = ["won", "lost", "left", "ms", "slain", "blocked", "healed", "streak", "bestStreak", "bestHealth"];
+const whole = (n) => Number.isFinite(n) && n > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n)) : 0;
+const tally = (o, min, max) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {})
+  .filter(([k]) => /^\d+$/.test(k) && k >= min && k <= max).map(([k, n]) => [k, whole(n)]).filter(([, n]) => n));
+
+// Any saved text, however old or damaged, becomes a full record.
+export function parseStats(text) {
+  let saved = {};
+  try { saved = JSON.parse(text) ?? {}; } catch { /* start again */ }
+  return {
+    v: 1,
+    ...Object.fromEntries(COUNTS.map((k) => [k, whole(saved[k])])),
+    fastest: whole(saved.fastest) || null,   // ms of the quickest win
+    falls: tally(saved.falls, 1, DECK_SIZE),               // losses by how many cards were left
+    killers: tally(saved.killers, 2, 14)            // losses by the killer's rank
+  };
+}
+
+export const loadStats = (store = browserStore) => parseStats(store.read(STATS_KEY));
+
+const add = (o, key) => { o[key] = (o[key] ?? 0) + 1; };
+
+export function createRecord({ store = browserStore, now = () => performance.now() } = {}) {
+  let run = null;      // { moves, ms, unsaved: { ms, slain, blocked, healed } }
+  let mark = null;     // when the clock was last read; null while it stands still
+
+  const nothing = () => ({ ms: 0, slain: 0, blocked: 0, healed: 0 });
+  function clock() {
+    if (!run || mark === null) return;
+    const t = now(), ms = Math.min(IDLE_MS, Math.max(0, t - mark));
+    mark = t;
+    run.ms += ms;
+    run.unsaved.ms += ms;
+  }
+  // Add what is new to whatever is saved now, so two open tabs don't wipe out each other's runs.
+  function save(change = () => {}) {
+    if (!run?.moves) return;
+    const stats = loadStats(store);
+    const { ms, ...counts } = run.unsaved;
+    const wholeMs = Math.floor(ms);
+    stats.ms += wholeMs;
+    for (const [k, n] of Object.entries(counts)) stats[k] += n;
+    run.unsaved = { ...nothing(), ms: ms - wholeMs };
+    change(stats);
+    store.write(STATS_KEY, JSON.stringify(stats));
+  }
+
+  return {
+    // A new run was dealt. counted is false for the lesson. A run left halfway is given up.
+    start(counted = true) {
+      if (run?.moves) {
+        clock();
+        save((s) => { s.left += 1; s.streak = 0; });
+      }
+      run = counted ? { moves: 0, ms: 0, unsaved: nothing() } : null;
+      if (mark !== null) mark = now();
+    },
+    touch: clock,
+    pause() { clock(); mark = null; },
+    resume() { mark ??= now(); },
+    save() { clock(); save(); },
+    // A move took the game from one state to the next.
+    move(before, after) {
+      if (!run || before === after || before.status !== "playing") return;
+      clock();
+      run.moves += 1;
+      const { cardId, mode } = after.lastAction ?? {};
+      const card = after.actionsThisRoom === 0 && after.fledLastRoom ? null : before.room.find((c) => c.id === cardId);
+      if (card && isMonster(card) && after.status !== "lost") {   // what kills you is not slain
+        run.unsaved.slain += 1;
+        run.unsaved.blocked += card.rank - damageFrom(before, card, mode);
+      }
+      if (card && isPotion(card)) run.unsaved.healed += after.health - before.health;
+      if (after.status === "won") {
+        save((s) => {
+          s.won += 1;
+          s.streak += 1;
+          s.bestStreak = Math.max(s.bestStreak, s.streak);
+          s.bestHealth = Math.max(s.bestHealth, after.health);
+          s.fastest = Math.min(s.fastest ?? Infinity, Math.max(1, Math.floor(run.ms)));
+        });
+        run = null;
+      } else if (after.status === "lost") {
+        save((s) => {
+          s.lost += 1;
+          s.streak = 0;
+          add(s.falls, remainingCards(after));
+          if (card) add(s.killers, card.rank);
+        });
+        run = null;
+      }
+    }
+  };
+}
+
+// ---- the figures on the page ----
+
+export const runsOf = (s) => s.won + s.lost + s.left;
+export const winRate = (s) => runsOf(s) ? s.won / runsOf(s) : null;
+
+// A share as a percentage, to a tenth below 10%, where Scoundrel's win rates live. It never rounds a win away, nor a loss.
+export function percent(share) {
+  const p = share * 100, shown = p < 9.95 ? Math.round(p * 10) / 10 : Math.round(p);
+  return p > 0 && shown === 0 ? "under 0.1%" : p < 100 && shown === 100 ? "over 99%" : `${shown}%`;
+}
+
+export function duration(ms) {
+  const s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60);
+  if (s < 60) return `${s} s`;
+  if (m < 10) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  return h ? (m % 60 ? `${h} h ${m % 60} min` : `${h} h`) : `${m} min`;
+}
+
+// The rank that has ended the most runs. Of equals, the stronger one.
+export function nemesis(s) {
+  const [rank, times] = Object.entries(s.killers).map(([r, n]) => [Number(r), n]).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0] ?? [];
+  return rank ? { rank, times } : null;
+}
+
+export const closestFall = (s) => {
+  const left = Object.keys(s.falls).map(Number);
+  return left.length ? Math.min(...left) : null;
+};
+
+// The median loss, by cards left; of two middle ones, the better.
+export function typicalFall(s) {
+  const sorted = Object.entries(s.falls).map(([left, n]) => [Number(left), n]).sort((a, b) => a[0] - b[0]);
+  let half = sorted.reduce((sum, [, n]) => sum + n, 0) / 2;
+  return sorted.find(([, n]) => (half -= n) <= 0)?.[0] ?? null;
+}
+
+// Losses in steps of four cards, from the first room down: [{ from: 44, to: 41, n }, ... { from: 4, to: 1, n }].
+export const FALL_STEP = 4;
+export function fallSteps(s) {
+  const steps = Array.from({ length: DECK_SIZE / FALL_STEP }, (_, i) => {
+    const from = DECK_SIZE - i * FALL_STEP;
+    return { from, to: from - FALL_STEP + 1, n: 0 };
+  });
+  for (const [left, n] of Object.entries(s.falls)) {
+    const step = steps.find((b) => left <= b.from && left >= b.to);
+    if (step) step.n += n;
+  }
+  return steps;
+}

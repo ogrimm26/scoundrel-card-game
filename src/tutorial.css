@@ -1,0 +1,26 @@
+/* The lesson: its words stand where the top bar is, three lines tall at every step so the cards never shift, and
+   a brass pointer and rim mark the one thing to tap. Loaded after cards.css. */
+#app .topbar.lesson{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;height:auto;max-width:560px;width:calc(100% - 16px);margin:6px auto 0;padding:2px;min-height:calc(3.3*var(--text) + 24px)}
+#app .lesson p{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone-light)}
+#app .pointed{outline:2px solid #f6e3a4;outline-offset:2px}
+#app .pointer{position:absolute;z-index:3;left:calc(50% - 11px);top:-24px;width:22px;height:20px;pointer-events:none;image-rendering:pixelated;background:url("./assets/ui/pointer.png") 0 0/100% 100%;animation:pointer-bob .8s step-end infinite}
+#app .pointed .grunt-flame{display:none}
+#app .room-cards .pointer{top:-36px}
+#app :is(.socket,.px-btn).pointed{position:relative}
+#app .px-btn.pointed{outline-offset:0}
+#app .arms:has(.socket.pointed) .hud-label:first-child,#app .arms:has(#flee-btn.pointed) .flee-label{visibility:hidden}
+#app .narration .say{display:none}
+/* The lesson's own words are enough on an upright phone: the dock's line gives its height to the cards. */
+@media(orientation:portrait) and (max-height:800px){#app:has(.lesson) .narration{display:none}}
+#app .pointer.hop{animation:pointer-hop .32s step-end,pointer-bob .8s step-end .32s infinite}
+@keyframes pointer-bob{50%{transform:translateY(4px)}}
+@keyframes pointer-hop{0%{transform:translateY(-8px)}25%{transform:translateY(4px)}50%{transform:translateY(-6px)}75%{transform:translateY(2px)}}
+#app .lesson-done .modal-copy{margin-top:4px}
+@media(orientation:landscape) and (max-height:520px){
+  #app .lesson p,#app .narration .goal{display:none}
+  #app .narration .say{display:inline}
+  #app .topbar.lesson{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto auto;display:block;width:auto;min-height:0;margin:6px 8px 0 0;padding:0;border:0}
+  #app #skip-lesson{padding-left:0;padding-right:0}
+}
+@media(max-width:347px){#app .topbar.lesson{gap:4px}#app #skip-lesson{padding-left:0;padding-right:0}}
+@media(prefers-reduced-motion:reduce){#app .pointer{animation:none!important}}

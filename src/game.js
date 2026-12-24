@@ -137,6 +137,7 @@ export function fleeRoom(game) {
   return state;
 }
 
+// The cards still to clear. A monster that killed you was not cleared.
 export function remainingCards(game) {
-  return game.deck.length + game.room.length;
+  return game.deck.length + game.room.length + (game.status === "lost" ? 1 : 0);
 }

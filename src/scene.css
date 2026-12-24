@@ -22,6 +22,6 @@
 #scene-title small{display:block;font:18.67px/1 "Jersey 10",sans-serif;color:#b9a9cc}
 #scene-title b{display:block;font:31.5px/1 "Jacquard 12",serif}
 /* Short screens have no open scene to show it over, so it takes the top bar's place for a moment. */
-@media(max-height:700px){#scene-title{top:4px}}
+@media(max-height:800px){#scene-title{top:4px}}
 
 @media(prefers-reduced-motion:reduce){.scene-back,.scene-flame{animation:none}#scene.descending .scene-veil{animation:none}}

@@ -26,7 +26,7 @@ html body:before,html body:after{display:none}
 /* ---- sprites ---- */
 #app .gothic{display:block;width:auto;overflow:visible}
 #app .px-icon{display:inline-block;flex:none;width:calc(16px*var(--u));height:calc(16px*var(--u));
-  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(176px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
+  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(224px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
 #app .px-icon.inline{vertical-align:middle;margin-left:6px}
 #app .panel{border:solid transparent;border-width:calc(5px*var(--u));border-image:url("./assets/ui/panel.png") 5 fill/calc(5px*var(--u)) stretch;image-rendering:pixelated;background:none}
 
@@ -58,22 +58,30 @@ html body:before,html body:after{display:none}
 /* ---- the screen ---- */
 #app{height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#app .game-shell{position:static;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);max-width:none;width:100%;margin:0;padding:0 8px 8px;min-height:0}
+#app .game-shell{position:static;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);max-width:none;width:100%;margin:0;padding:0 8px 4px;min-height:0}
 
-/* ---- top bar: straight on the scene ---- */
-#app .px-topbar{height:auto;padding:6px 8px 0 12px;border:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* ---- top bar: straight on the scene ----
+   One line on an upright phone. Its button hangs into the room the flames need, clear of the cards. */
+#app .px-topbar{height:auto;padding:6px 8px 0 12px;z-index:2;border:0;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #app .wordmark{display:grid;gap:4px}
 #app .wordmark-art{display:block;width:calc(78px*var(--u));height:calc(14px*var(--u));background:url("./assets/ui/wordmark.png") 0 0/100% 100%;image-rendering:pixelated}
 #app .place{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender);text-shadow:0 2px 0 var(--ink)}
 #app .place i{font-style:normal;color:var(--ember)}
 #app .px-topbar .top-actions{display:flex;gap:8px}
+@media(orientation:portrait){
+  #app .px-topbar{height:36px;padding:4px 8px 0 12px;align-items:flex-start}
+  #app .wordmark{display:flex;align-items:baseline;gap:10px;margin-top:4px}
+  #app .wordmark-art{flex:none}
+  #app .place{white-space:nowrap;position:relative;top:-5px}
+}
+@media(max-width:480px){#app .wide-only{display:none}}
 
 /* ---- the room: cards straight on the scene, two by two on a phone, four in a row when wide ----
    --card-h is the largest height that fits the space left, kept even so 2x pixels stay whole.
-   --flame is the room the card's flame needs above it.
+   --flame is the room the card's flame needs above it. The alcove art is drawn for cards up to 222px wide, 310 tall.
    --card-min is the narrowest card that holds the 48px art with its longest reach, blade out and shaken. Where a
    short phone leaves less height, the card stays this wide (if two fit) and only gets less tall. */
-#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:26vh;--card-min:138px;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:min(30vh,310px);--card-min:138px;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
 #app .room-table:before,#app .room-table:after{display:none}
 #app .room-cards{--fit:min(calc((100cqh - 10px)/var(--rows) - var(--flame)),calc((100cqw - 16px - var(--gap)*(var(--cols) - 1))/var(--cols)*1.4),var(--card-max));
   --card-h:var(--fit);height:100%;min-height:0;display:grid;justify-content:center;align-content:end;gap:var(--flame) var(--gap);padding:var(--flame) 0 10px;
@@ -128,8 +136,7 @@ html body .playing-card .corner.bottom{display:none}
 html body .playing-card.skeleton-card .card-center,html body .playing-card.potion.red .card-center{padding:0;flex-direction:row;justify-content:center;align-items:center}
 
 /* ---- dock ---- */
-#app .hud{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;width:100%;max-width:560px;margin:0 auto;padding:2px}
-#app .hp,#app .arms{grid-column:1/-1}
+#app .hud{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:center;width:100%;max-width:560px;margin:0 auto;padding:2px}
 #app .hp{display:flex;align-items:center;gap:8px}
 #app .hp-heart{display:inline-block;flex:none;width:calc(9px*var(--u));height:calc(9px*var(--u));background:url("./assets/ui/heart.png") 0 0/calc(27px*var(--u)) 100% no-repeat;image-rendering:pixelated}
 #app .hp-pips{display:flex;flex:1;gap:2px}
@@ -145,8 +152,8 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .hp.dead .hp-heart{background-position-x:calc(-18px*var(--u));animation:none}
 #app .hp.dead .hp-num{color:var(--dusty)}
 
-/* weapon | last kill | what it can strike now */
-#app .arms{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:2px 0;align-items:center}
+/* weapon | last kill | what it can strike now | the way out */
+#app .arms{display:grid;grid-template-columns:auto auto minmax(0,1fr) 60px;gap:2px 0;align-items:center}
 #app .hud-label{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
 #app .socket{display:flex;align-items:center;justify-content:center;gap:4px;width:74px;height:60px;padding:0;border-radius:0;
   border:solid transparent;border-width:calc(3px*var(--u));border-image:url("./assets/ui/socket.png") 3 fill/calc(3px*var(--u)) stretch;image-rendering:pixelated;background:none}
@@ -157,6 +164,8 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .socket.slain{width:84px}
 #app .arms .socket.slain{margin-left:-6px}
 #app .arms .hud-label:nth-child(3),#app .reach{margin-left:14px}
+#app .flee-label{text-align:center}
+#app #flee-btn{width:60px;height:60px;padding-left:0;padding-right:0}
 #app button.socket{cursor:pointer;color:inherit;font:inherit;touch-action:manipulation}
 #app button.socket.pressed{transform:translateY(2px)}
 #app .socket.sheathed .index{color:var(--dusty)}
@@ -165,10 +174,11 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .portrait{--a:2;position:relative;display:block;overflow:hidden;width:48px;height:48px;background:var(--dusk)}
 #app .portrait .grunt-art{position:absolute;left:-24px;top:-4px;background:none}
 #app .portrait .grunt-sprite{animation:none}
-#app .reach b{line-height:1;display:flex;align-items:center;gap:8px;font:400 28px/1 "Jersey 10",sans-serif;color:var(--bone-light)}
+#app .reach b{display:grid;justify-items:start;gap:4px;font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--bone-light)}
 #app .reach .gothic{height:calc(12px*3);--gothic-shadow:var(--ink)}
 
-#app .narration{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#app .narration{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+@media(max-width:347px){#app .narration{min-height:2.2em;-webkit-line-clamp:2}}
 
 /* ---- modals ---- */
 #app .px-overlay{background:#0a0610c7;backdrop-filter:none;-webkit-backdrop-filter:none;animation:none;padding:12px}
@@ -197,8 +207,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .end-stat span{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
 
 /* Short upright phones: tighter gaps so the cards keep their size. */
-@media(max-height:700px) and (orientation:portrait){
-  #app .hud{gap:2px 8px}
+@media(max-height:800px) and (orientation:portrait){
   #app .room-table{--flame:26px}
 }
 
@@ -207,17 +216,17 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
   #app .room-table{--cols:4;--rows:1;--gap:20px;--card-max:min(46vh,240px)}
   #app .room-cards{align-content:center}
   #app .game-shell{padding:0 12px 12px}
-  #app .hud{max-width:760px;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;column-gap:16px}
+  #app .hud{max-width:760px;grid-template-columns:minmax(0,auto) minmax(0,1fr);column-gap:16px}
   #app .hp,#app .arms{grid-column:1}
+  #app .arms{grid-template-columns:auto auto minmax(102px,1fr) 60px}
+  #app .px-topbar{align-items:flex-start}
   #app .arms{grid-row:2}
   #app .narration{grid-row:1/3;grid-column:2;-webkit-line-clamp:4}
-  #app #flee-btn{grid-row:1/3;grid-column:3}
 }
 /* Phones on their side: the top bar floats beside the cards, which take its height. */
 @media(orientation:landscape) and (max-height:520px){
   #app{grid-template-rows:minmax(0,1fr)}
   #app .px-topbar{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left)}
-  #app .px-topbar .top-actions{flex-direction:column}
   #app .wordmark{width:96px}
   #app .wordmark-art{display:none}
   #app .place i{display:block;height:0;overflow:hidden}
