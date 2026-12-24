@@ -154,7 +154,7 @@ export function setSwitch(button, on, text) {
 export const tutorialText = (on, now) => !on ? "Off. Learn by playing, one tap at a time."
   : now ? "On. It starts when you close this." : "On. It starts with your next run.";
 export const soundText = (on) => on ? "On. Blows, blades and bones." : "Off.";
-export const buzzText = (on) => on ? "On. A short buzz for each move." : "Off.";
+export const buzzText = (on) => on ? "On. Blows you can feel." : "Off.";
 
 // The menu drops from its button, and the button closes it again. tutorial is { on, now }; sound and buzz are
 // true or false where the browser can play sound and the phone can vibrate, and null elsewhere.

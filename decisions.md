@@ -147,3 +147,10 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - Few words: the way in, the tutorial, the stats, the sound, and whose card game it is. The tutorial stays off unless it is asked for, and it is called that everywhere.
 - It rewards without telling: one more window is lit for each run won. Nobody stands at the gate: the castle holds the picture alone.
 - Once a player has ended a run, the line under the weapon stops giving hints and only says what happened.
+
+## Vibration
+
+- It says what the picture and the sound say, on the same frame: a quick knock for a dagger, a long one for a greatsword, a rattle for bones, a growl for a waking skull, a rumble that grows for the tyrant's wind-up.
+- A blow is as long as its damage is high. One that leaves you at 5 health or less ends on a heartbeat.
+- It never holds up a tap. The next move replaces whatever is left, and a tap brings a blow still on its way forward.
+- A single new card is not felt. A whole new room is.
