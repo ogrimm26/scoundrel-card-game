@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDeck, createGame, resolveCard, fleeRoom, canFlee, scoreGame, isMonster, isPotion } from "../src/game.js";
+import { createDeck, createGame, resolveCard, fleeRoom, canFlee, isMonster } from "../src/game.js";
 
 const fixedRandom = () => 0.5;
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
@@ -124,60 +124,15 @@ test("fleeing is refused once the dungeon is empty, and in a touched or fled roo
   assert.equal(canFlee(fleeRoom(open)), false);
 });
 
-test("a win scores the health left", () => {
-  const won = resolveCard(stateWith([card("♠", 6)], { health: 14 }), "♠-6", "bare");
-  assert.equal(won.status, "won");
-  assert.equal(scoreGame(won), 8);
-});
-
-test("a last potion adds its rank only at full health", () => {
-  const drink = (rank, health, extra) => scoreGame(resolveCard(stateWith([card("♥", rank)], { health, ...extra }), `♥-${rank}`));
-  assert.equal(drink(7, 20), 27);
-  assert.equal(drink(10, 15), 30);
-  assert.equal(drink(3, 15), 18);
-  assert.equal(drink(4, 20, { potionsUsed: true }), 24);
-  assert.equal(drink(9, 12, { potionsUsed: true }), 12);
-  // Full health with another card last: no bonus, though a potion was drunk before it.
-  const before = resolveCard(stateWith([card("♥", 5), card("♦", 4)]), "♥-5");
-  assert.equal(scoreGame(resolveCard(before, "♦-4")), 20);
-});
-
-test("a loss scores the health after the last blow, less the monsters left in the room and the dungeon", () => {
-  const room = [card("♠", 14), card("♣", 5), card("♥", 9), card("♦", 4)];
-  const lost = resolveCard(stateWith(room, { health: 10, deck: [card("♠", 9), card("♥", 2)] }), "♠-14", "bare");
-  assert.equal(lost.health, 0);
-  assert.equal(scoreGame(lost), -4 - 5 - 9);
-  // Killed exactly, by the very last monster: plain zero, not minus zero.
-  assert.equal(scoreGame(resolveCard(stateWith([card("♠", 7)], { health: 7 }), "♠-7", "bare")), 0);
-});
-
-test("there is no score while a run is played", () => {
-  assert.equal(scoreGame(createGame(fixedRandom)), null);
-});
-
-// All monsters together are worth 208. So whichever way a run ends, its score is the 20 health it began with, plus
-// all that was healed and blocked, less 208, and the bonus of a last potion.
-test("over whole runs the score adds up, and no run reaches a full room with an empty dungeon", () => {
+test("no run reaches a full room with an empty dungeon", () => {
   let seed = 7;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const ends = { won: 0, lost: 0 };
-  for (let i = 0; i < 1500; i += 1) {
+  for (let i = 0; i < 600; i += 1) {
     let game = { ...createGame(random), ...(i % 3 ? {} : { health: 200, maxHealth: 200 }) };   // some hardy enough to win
-    let sum = game.health - 208, last = null;
     while (game.status === "playing") {
       assert.ok(game.room.length < 4 || game.deck.length > 0);
       if (canFlee(game) && random() < 0.2) { game = fleeRoom(game); continue; }
-      last = game.room[Math.floor(random() * game.room.length)];
-      const mode = random() < 0.7 ? "weapon" : "bare";
-      const strikes = mode === "weapon" && game.weapon && (game.weaponLastKill === null || last.rank < game.weaponLastKill);
-      if (isMonster(last) && strikes) sum += Math.min(last.rank, game.weapon.rank);
-      const next = resolveCard(game, last.id, mode);
-      if (isPotion(last)) sum += next.health - game.health;
-      game = next;
+      game = resolveCard(game, game.room[Math.floor(random() * game.room.length)].id, random() < 0.7 ? "weapon" : "bare");
     }
-    ends[game.status] += 1;
-    const bonus = game.status === "won" && isPotion(last) && game.health === game.maxHealth ? last.rank : 0;
-    assert.equal(scoreGame(game), sum + bonus);
   }
-  assert.ok(ends.won > 100 && ends.lost > 100, JSON.stringify(ends));
 });

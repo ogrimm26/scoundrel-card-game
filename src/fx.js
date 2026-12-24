@@ -5,7 +5,9 @@ import { skipFights } from "./fight-view.js";
 import { weaponKind } from "./weapon.js";
 import { playSound, soundLead, stopSounds, prepareSounds } from "./sound.js";
 import { screenFlash, hitFlash, ringFlash, findMonsterGhost, skipFlashes } from "./fx-flash.js";
-import { hapticPattern, hitWithContact, withRoomCoda, vibrate, stopVibration } from "./haptics.js";
+import { moveBeats } from "./feel.js";
+import { feel, hurryVibration, stopVibration } from "./haptics.js";
+import { LOW_HEALTH } from "./light.js";
 import "./fx.css";
 
 // Game-feel effects: damage, healing, equipping, weapon wear, dealing, fleeing, winning and losing.
@@ -110,7 +112,6 @@ const watches = new Set();                // the observers watching those copies
 let lastGame = null;
 let front = null;                         // the layer over an open dialog (see getFront)
 let endShownAt = 0;                       // when the last end screen came, or will come, into view
-let pendingThud = null;                   // a hit's thud still to come in the running pattern
 const wear = { weaponId: null, kills: 0 };
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -240,8 +241,7 @@ export function skipFx(e) {
   skipFights(e);
   skipFlashes();
   flushBeats();
-  if (pendingThud && performance.now() < pendingThud.at) vibrate([pendingThud.ms]);   // the blow's buzz, now
-  pendingThud = null;
+  hurryVibration();
   stale.forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
   stale.clear();
   if (layer) layer.querySelectorAll(".fx-stale").forEach((el) => el.remove());
@@ -261,7 +261,6 @@ if (typeof window !== "undefined") {
 
 // Everything of the old run stops at once (a new run, or a reset): nothing waits, nothing is left.
 function clearAll() {
-  pendingThud = null;
   beats.forEach((_, t) => clearTimeout(t));
   beats.clear();
   dropCues();
@@ -871,7 +870,6 @@ function run(effects, prev, game, saved, lessonOver) {
   spots = saved.cards;
   if (effects[0].fresh) { stopVibration(); clearAll(); }   // a new run: the old one's effects stop
   else flushBeats();                // a move made with no tap or key (a screen reader's click) ends the last one's wait
-  pendingThud = null;
   const max = game.maxHealth || 20;
   const motion = !reducedMotion();
   const has = (t) => effects.find((e) => e.type === t);
@@ -889,12 +887,13 @@ function run(effects, prev, game, saved, lessonOver) {
   const endAt = !motion ? 0 : has("win") ? blow + AFTER_WIN_MS : has("lose") ? impact + AFTER_LOSS_MS : quick ? QUICK_FIGHT_MS : 0;
   if (has("win") || has("lose") || lessonOver) holdEndScreen(endAt);
 
-  // One vibration for the move, started at the tap: a hit is a contact tick now and its thud on the
-  // blow, all in one pattern, so nothing waits on a timer and the next move simply replaces it.
-  const pattern = hit && !has("lose") ? hitWithContact(hit.amount, impact) : hapticPattern(effects);
-  if (pattern && vibrate(withRoomCoda(pattern, effects)) && pattern.length === 3 && hit) {
-    pendingThud = { at: performance.now() + pattern[0] + pattern[1], ms: pattern[2] };
-  }
+  // One vibration for the whole move, started at the tap, with every beat on its frame: nothing waits on a timer, and
+  // the next move simply replaces it.
+  const strikeAt = motion ? blow : defeated?.attacked ? 140 : 0;
+  feel(moveBeats(effects, { impact, blow: strikeAt, land: motion ? times?.land ?? 0 : strikeAt + 170, endAt,
+    hearts: motion ? 3 * HEART_MS : 0, equipped: motion ? EQUIP_LAND_MS : 0, foe: hit && blowKind(hit.rank),
+    mine: has("weaponKill") ? weaponKind(prev.weapon.rank) : "fist", taken: weaponKind(game.weapon?.rank),
+    low: game.health <= LOW_HEALTH }));
 
   sounds(effects, { impact, blow, times, quick, motion, endAt, held: prev?.weapon, taken: game.weapon });
   if (!has("flee")) slideSurvivors(prev, game, saved);
@@ -939,7 +938,7 @@ function run(effects, prev, game, saved, lessonOver) {
       case "flee": flee(e.ids, saved); break;
       case "deal": deal(e.ids, quick ? saved.cards.get(defeated.cardId)?.rect : null, has("flee") ? 100 : 0); break;
       case "win": {
-        beat(motion ? times.land : 0, () => { screenFlash("lilac", { opacity: 0.3, into: getFront() }); particles("win"); });
+        beat(times && motion ? times.land : 0, () => { screenFlash("lilac", { opacity: 0.3, into: getFront() }); particles("win"); });
         break;
       }
       case "lose": {

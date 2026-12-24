@@ -6,6 +6,7 @@ import { createAir, stepAir, airPixels, rgb } from "./light.js";
 import { TITLE, GO_IN, GO_IN_MS, litWindows, placeTitle, logoScale } from "./title-data.js";
 import { icon } from "./hud.js";
 import { playSound } from "./sound.js";
+import { feelNow } from "./haptics.js";
 import "./title.css";
 
 const TICK_MS = 80;
@@ -127,6 +128,7 @@ export function goIn(done) {
   if (!root) return;
   if (going) return arrive();
   playSound("gate", { vary: 0 });
+  feelNow("gate");
   if (reducedMotion()) { lowerTitle(); return done(); }
   clearTimeout(timer);
   timer = null;

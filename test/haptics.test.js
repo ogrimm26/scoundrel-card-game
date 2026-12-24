@@ -1,12 +1,9 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 import {
-  hapticPattern, hapticDelay, hitPattern, vibrate, hapticsEnabled, setHapticsEnabled, hapticsSupported,
-  hapticsUsable, stopVibration, PATTERNS, MIN_PULSE_MS, hitWithContact, withRoomCoda } from "../src/haptics.js";
-
-const total = (pattern) => pattern.reduce((a, b) => a + b, 0);
-const pulses = (pattern) => pattern.filter((_, i) => i % 2 === 0);
-const hit = (amount) => ({ type: "hit", amount, from: 20, to: 20 - amount, rank: amount, cardId: "spades-" + amount });
+  feel, feelNow, feelPress, hurryVibration, vibrate, hapticsEnabled, setHapticsEnabled, hapticsSupported, hapticsUsable, stopVibration
+} from "../src/haptics.js";
+import { PATTERNS } from "../src/feel.js";
 
 // Stub browser globals with defineProperty (node's own navigator is a getter) and put them back after.
 const KEYS = ["navigator", "document", "localStorage", "window"];
@@ -49,90 +46,6 @@ function browserWindow({ framed = false, coarse = true, topThrows = false } = {}
   stub("window", win);
   return win;
 }
-
-test("dealing alone never buzzes, nor does an empty move", () => {
-  assert.equal(hapticPattern([{ type: "deal", ids: ["a", "b"] }]), null);
-  assert.equal(hapticPattern([{ type: "deal", ids: ["a"], fresh: true }]), null);
-  assert.equal(hapticPattern([]), null);
-  assert.equal(hapticPattern(null), null);
-});
-
-test("one move gives one pattern, the strongest moment winning", () => {
-  assert.deepEqual(hapticPattern([hit(5), { type: "lose" }]), PATTERNS.lose);
-  assert.deepEqual(hapticPattern([{ type: "block", cardId: "x" }, { type: "weaponKill", weaponId: "w", bound: 4 }, { type: "win" }]), PATTERNS.win);
-  assert.deepEqual(hapticPattern([{ type: "win" }, { type: "lose" }]), PATTERNS.lose);
-  assert.deepEqual(hapticPattern([hit(3), { type: "weaponKill", weaponId: "w", bound: 9 }, { type: "roomClear" }, { type: "deal", ids: ["a"] }]), hitPattern(3));
-  assert.deepEqual(hapticPattern([{ type: "block", cardId: "x" }, { type: "weaponKill", weaponId: "w", bound: 4 }]), PATTERNS.block);
-  assert.deepEqual(hapticPattern([{ type: "heal", cardId: "h", amount: 5 }, { type: "roomClear" }, { type: "deal", ids: ["a"] }]), PATTERNS.heal);
-  assert.deepEqual(hapticPattern([{ type: "flee", ids: ["a"] }, { type: "deal", ids: ["b"] }]), PATTERNS.flee);
-  assert.deepEqual(hapticPattern([{ type: "weaponKill", weaponId: "w", bound: 4 }]), PATTERNS.tick);
-  assert.deepEqual(hapticPattern([{ type: "roomClear" }, { type: "deal", ids: ["a"] }]), PATTERNS.tick);
-  assert.deepEqual(hapticPattern([{ type: "fizzle", cardId: "h" }]), PATTERNS.fizzle);
-});
-
-test("a first weapon is one firm click; swapping blades is a two-part clunk", () => {
-  assert.deepEqual(PATTERNS.equip, [40]);
-  assert.deepEqual(hapticPattern([{ type: "equip", cardId: "d" }]), PATTERNS.equip);
-  assert.deepEqual(hapticPattern([{ type: "equip", cardId: "d", replaced: false }]), PATTERNS.equip);
-  assert.deepEqual(hapticPattern([{ type: "equip", cardId: "d", replaced: true, oldId: "e" }]), PATTERNS.swap);
-  assert.equal(pulses(PATTERNS.swap).length, 2);
-  assert.notDeepEqual(PATTERNS.swap, PATTERNS.equip);
-  // A copy, so the caller can't change the table.
-  hapticPattern([{ type: "equip", cardId: "d", replaced: true }]).push(1);
-  assert.equal(PATTERNS.swap.length, 3);
-});
-
-test("hits scale with damage, from a light tap to a heavy thud", () => {
-  assert.deepEqual(hitPattern(1), [30]);
-  assert.deepEqual(hitPattern(2), [38]);
-  assert.deepEqual(hitPattern(10), [102]);
-  assert.deepEqual(hitPattern(14), hitPattern(10));
-  assert.deepEqual(hitPattern(0), hitPattern(1));
-  assert.deepEqual(hitPattern("x"), hitPattern(1));
-  for (let n = 2; n < 14; n++) assert.ok(hitPattern(n)[0] >= hitPattern(n - 1)[0], `grows at ${n}`);
-  assert.deepEqual(hapticPattern([hit(2), hit(9)]), hitPattern(9));
-  hapticPattern([{ type: "lose" }]).push(999);
-  assert.equal(PATTERNS.lose.length, 5);
-});
-
-test("a hit is a contact tick at the tap, then the thud on the blow, in one pattern", () => {
-  assert.deepEqual(hitWithContact(4, 310), [30, 280, 54]);
-  assert.deepEqual(hitWithContact(4, 50), [54]);       // blow too close to the tap: just the thud
-  assert.deepEqual(hitWithContact(4, 0), [54]);
-});
-
-test("a room clear adds a short coda to the move's pattern", () => {
-  assert.deepEqual(withRoomCoda([54], [hit(4), { type: "roomClear" }]), [54, 50, 30]);
-  assert.deepEqual(withRoomCoda([54], [hit(4)]), [54]);
-  assert.equal(withRoomCoda(null, [{ type: "roomClear" }]), null);
-});
-
-test("every pulse is long enough for a cheap motor to spin up", () => {
-  assert.equal(MIN_PULSE_MS, 30);
-  for (const [name, p] of Object.entries(PATTERNS)) {
-    for (const ms of pulses(p)) assert.ok(ms >= MIN_PULSE_MS, `${name} has a ${ms} ms pulse`);
-  }
-  for (let n = 1; n <= 14; n++) for (const ms of pulses(hitPattern(n))) assert.ok(ms >= MIN_PULSE_MS, `hit ${n}`);
-});
-
-test("patterns for a move fit inside a quick tap; only win and lose run long", () => {
-  for (const [name, p] of Object.entries(PATTERNS)) {
-    assert.ok(total(p) <= (name === "lose" ? 500 : name === "win" ? 300 : 120), `${name} too long`);
-    assert.ok(p.every((ms) => Number.isInteger(ms) && ms > 0), `${name} has bad values`);
-    assert.equal(p.length % 2, 1, `${name} should end on a pulse`);
-  }
-  for (let n = 1; n <= 14; n++) assert.ok(total(hitPattern(n)) <= 120);
-  const moves = ["block", "heal", "equip", "swap", "flee"].map((k) => PATTERNS[k].join(","));
-  assert.equal(new Set(moves).size, moves.length);
-});
-
-test("a hit waits for the blow; everything else buzzes at once", () => {
-  assert.equal(hapticDelay([hit(4)], 310), 310);
-  assert.equal(hapticDelay([hit(20), { type: "lose" }], 110), 110);
-  assert.equal(hapticDelay([{ type: "heal", amount: 3 }], 310), 0);
-  assert.equal(hapticDelay([{ type: "block" }, { type: "weaponKill" }], 310), 0);
-  assert.equal(hapticDelay([], 310), 0);
-});
 
 test("vibrate returns false without throwing where it isn't supported", () => {
   stub("navigator", {});
@@ -177,9 +90,9 @@ test("vibrate stays quiet when switched off, hidden, or before the first tap", (
 
 test("switching vibration off stops a pattern that is still running", () => {
   const calls = phone();
-  vibrate(PATTERNS.lose);
+  vibrate([100, 50, 100]);
   setHapticsEnabled(false);
-  assert.deepEqual(calls, [PATTERNS.lose, 0]);
+  assert.deepEqual(calls, [[100, 50, 100], 0]);
   // Off again: still stops, never throws.
   setHapticsEnabled(false);
   assert.equal(calls.at(-1), 0);
@@ -269,7 +182,27 @@ test("vibrate stays quiet where there is no switch: a desktop, or the page in a 
   assert.deepEqual(calls, []);
 });
 
-test("the room-clear coda only follows short patterns", () => {
-  assert.deepEqual(withRoomCoda([40], [{ type: "roomClear" }]), [40, 50, 30]);
-  assert.deepEqual(withRoomCoda([35, 45, 40], [{ type: "roomClear" }]), [35, 45, 40]);
+test("a tap brings a blow that is still on its way forward, once", () => {
+  const calls = phone();
+  assert.equal(feel([{ at: 0, p: [30] }, { at: 5000, p: [94] }]), true);
+  assert.deepEqual(calls.at(-1), [30, 4970, 94]);
+  hurryVibration();
+  assert.ok(calls.at(-1).at(-1) === 94 && calls.at(-1).reduce((a, b) => a + b) < 200, String(calls.at(-1)));
+  stopVibration();
+  const n = calls.length;
+  hurryVibration();
+  assert.equal(calls.length, n);
+});
+
+test("a button's tick never cuts short what says more", () => {
+  const calls = phone();
+  assert.equal(feelPress(), true);
+  feelNow("gate");
+  assert.equal(feelPress(), false);
+  assert.deepEqual(calls, [PATTERNS.press, PATTERNS.gate]);
+  stopVibration();
+  assert.equal(feelPress(), true);
+  setHapticsEnabled(false);
+  assert.equal(feelNow("on"), false);
+  assert.equal(feelPress(), false);
 });

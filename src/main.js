@@ -11,7 +11,7 @@ import "./skeleton.css";
 import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
   statsModalMarkup, menuMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText, soundText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
-import { vibrate, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
+import { feelNow, feelPress, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
@@ -194,7 +194,6 @@ document.addEventListener("keydown", e => {
 
 // The first tap on a fight that would kill you only wakes the skull on its card (ui.css: .armed). Anything else you do
 // puts it back to sleep. The card is changed in place, so its idle and the focus carry on.
-const ARMED_BUZZ_MS = 60;
 function arm(card, mode) {
   disarm();
   const el = document.querySelector(`[data-card="${card.id}"]`);
@@ -204,7 +203,7 @@ function arm(card, mode) {
   if (foot) foot.outerHTML = costMarkup(game, card, sheathed, mode);
   el?.classList.add("armed");
   part("heard").textContent = "Deadly. Again to fight.";
-  vibrate([ARMED_BUZZ_MS]);
+  feelNow("armed");
   playSound("arm", { vary: 0 });
 }
 function disarm() {
@@ -350,9 +349,9 @@ const closeDialog = () => {
   if (lessonNext) newRun(); else render();
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
-const turnSound = on => { setSoundEnabled(on); if (on) playSound("switch"); };
+const turnSound = on => { setSoundEnabled(on); if (on) playSound("switch"); feelNow(on ? "on" : "off"); };
 const ACTIONS = {
-  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; nextStep(); render(); } },
+  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); nextStep(); render(); } },
   "flee-btn": () => {
     if (!allowed(FLEE)) return;
     clearCopies();
@@ -372,6 +371,7 @@ const ACTIONS = {
   "tutorial-switch": () => {
     const on = !tutorialOn();
     setTutorialOn(on);
+    feelNow(on ? "on" : "off");
     lessonAsked = on;
     setSwitch(document.getElementById("tutorial-switch"), on, tutorialText(on, untouched()));
   },
@@ -383,7 +383,7 @@ const ACTIONS = {
     const on = !hapticsEnabled();
     setHapticsEnabled(on);
     setSwitch(document.getElementById("buzz-switch"), on, buzzText(on));
-    if (on) vibrate([30]);
+    if (on) feelNow("on");
   },
   "title-enter": () => enter(), "title-tutorial": () => enter(true), 
   "title-new": () => {
@@ -414,6 +414,7 @@ const press = e => {
   if (!button) return;
   button.classList.add("pressed");
   playSound("tap");
+  if (!button.dataset.card) feelPress();   // a card answers as it is played
 };
 const release = () => document.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
 document.addEventListener("pointerdown", press, true);

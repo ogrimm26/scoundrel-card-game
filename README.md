@@ -24,7 +24,6 @@ npm run build
 - Weapons reduce damage by their rank. After a weapon kills a monster, it can only fight monsters of strictly lower rank. Barehanded combat is always available.
 - Only the first potion in a room heals, up to 20 health.
 - Fleeing returns the entire room to the bottom of the dungeon; consecutive escapes are forbidden, and so is fleeing from an empty dungeon.
-- A win scores the health left. If the last card was a potion and health is 20, its rank is added. A loss scores the health after the last blow (zero or below) minus the ranks of all monsters still in the room and the dungeon.
 
 ## Project structure
 
@@ -44,6 +43,7 @@ npm run build
 - `src/fight.js`, `src/fight-view.js`, `src/fight.css`: the fights. `fight.js` holds the frame times of every attack and death, and the pictures, the effects and the sounds all keep time by it. The big slashes, which reach past the card, are in `src/assets/fx`.
 - `src/fx*.js`, `src/fx.css`: everything else that moves on a tap: slashes, sparks, numbers, shakes and the deal. Flashes are held to three a second.
 - `src/sound-synth.js`, `src/sound.js`: the sounds, made in code when the game starts, so there are no sound files. The switch is in the menu (`scoundrel.sound` in this browser's storage).
+- `src/feel.js`, `src/haptics.js`: the vibration, on phones whose browser has it (Chrome and Samsung Internet on Android). `feel.js` says what each moment feels like, on the same frame times as the pictures and sounds; `haptics.js` runs the motor and keeps the switch (`scoundrel.haptics`).
 - `src/gothic.js`: gothic pixel numerals and suits for card indexes and the health counter.
 - `test/`: deterministic tests for the rules engine, the skeleton art choices and the gothic numerals.
 
