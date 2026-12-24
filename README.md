@@ -24,7 +24,6 @@ npm run build
 - Weapons reduce damage by their rank. After a weapon kills a monster, it can only fight monsters of strictly lower rank. Barehanded combat is always available.
 - Only the first potion in a room heals, up to 20 health.
 - Fleeing returns the entire room to the bottom of the dungeon; consecutive escapes are forbidden, and so is fleeing from an empty dungeon.
-- A win scores the health left. If the last card was a potion and health is 20, its rank is added. A loss scores the health after the last blow (zero or below) minus the ranks of all monsters still in the room and the dungeon.
 
 ## Project structure
 
