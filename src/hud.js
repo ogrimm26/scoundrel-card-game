@@ -18,7 +18,7 @@ export const rich = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, 
   `<span class="card-name${suit === "♥" || suit === "♦" ? " red" : ""}">${rank}${SUIT_PIPS[suit]}</span>`);
 
 // Icons in src/assets/ui/icons_16.png, left to right.
-export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close"];
+export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz"];
 export const icon = (name, extra = "") => {
   const i = ICONS.indexOf(name);
   if (i < 0) throw new Error(`No UI icon "${name}"`);
@@ -123,6 +123,7 @@ export function topbarMarkup(game) {
     <div class="wordmark"><i class="wordmark-art" role="img" aria-label="Scoundrel"></i>
       <span class="place">Room ${game.roomsCleared + (game.status === "won" ? 0 : 1)} <i>·</i> ${left} card${left === 1 ? "" : "s"} left</span></div>
     <div class="top-actions">
+      <button class="px-btn icon-only" id="stats-btn" aria-label="Stats" title="Stats">${icon("stats")}</button>
       <button class="px-btn icon-only" id="rules-btn" aria-label="How to play" title="How to play">${icon("book")}</button>
       <button class="px-btn icon-only" id="restart-btn" aria-label="New run" title="New run">${icon("restart")}</button>
     </div>
@@ -132,22 +133,41 @@ export function topbarMarkup(game) {
 const modal = (id, label, body, { close = null, cls = "" } = {}) =>
   `<div class="overlay px-overlay" id="${id}"><div class="modal px-modal ${cls}" role="dialog" aria-modal="true" aria-label="${label}">${body}${close ? `<button class="px-btn icon-only modal-close" id="${close}" aria-label="Close">${icon("close")}</button>` : ""}</div></div>`;
 
-export function rulesModalMarkup(game) {
+// The lesson stands in the top bar's place, so the rest of the screen is the one the player will use.
+export function lessonMarkup(step) {
+  return `<header class="topbar lesson panel"><p role="status">${rich(step.say)}</p>
+    <button class="px-btn" id="skip-lesson"><span>Skip</span></button></header>`;
+}
+
+// A switch as a whole row, so it is easy to hit. setSwitch() turns it in place, so the list keeps its scroll.
+const switchRow = (id, picture, name, on, text) => `<li class="switch-row"><button id="${id}" role="switch" aria-checked="${on}">${icon(picture)}<span><b>${name}</b><small>${text}</small></span><i class="px-switch" aria-hidden="true"></i></button></li>`;
+export function setSwitch(button, on, text) {
+  button.setAttribute("aria-checked", String(on));
+  button.querySelector("small").textContent = text;
+}
+export const tutorialText = (on, now) => !on ? "Off. Turn it on for a short lesson, one tap at a time."
+  : now ? "On. The lesson starts when you close this." : "On. The lesson starts with your next run.";
+export const buzzText = (on) => on ? "On. A short buzz for each move." : "Off.";
+
+// options: tutorial { on, now }, and buzz (true or false) only on phones that can vibrate.
+export function rulesModalMarkup(game, { tutorial, buzz = null }) {
   const rule = (name, picture, text) => `<li>${picture ? icon(picture) : "<i></i>"}<p><b>${name}</b> ${text}</p></li>`;
   return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content">
+    ${switchRow("tutorial-switch", "book", "Tutorial start", tutorial.on, tutorialText(tutorial.on, tutorial.now))}
     ${rule("The room", "cards", "Four cards are dealt. Clear any three, in any order. The fourth stays for the next room.")}
     ${rule("Monsters", "skull", "Spades and clubs. Brace barehanded and take their full rank as damage, or strike with a weapon. J is 11, Q 12, K 13 and A 14.")}
     ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last kill: after a 7, that is 6 or lower. A new weapon can strike anything.")}
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
     ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
+    ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
     ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
     ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
 }
 
 export function confirmRestartMarkup() {
   return modal("confirm-overlay", "Start a new run", `<h2>Start a new run?</h2>
-    <p class="modal-copy">Your current run will be lost.</p>
+    <p class="modal-copy">Your current run will be lost, and counted as given up.</p>
     <div class="choice-list two">
       <button class="px-btn" id="keep-playing"><span>Keep playing</span></button>
       <button class="px-btn primary" id="confirm-restart">${icon("restart")}<span>New run</span></button>
@@ -161,5 +181,17 @@ export function endModalMarkup(game) {
     <h2>${won ? "You made it out" : "The dungeon wins"}</h2>
     <p class="modal-copy">${won ? "Against all odds, you survived all 44 cards." : "Your adventure ends here. Every run teaches you something."}</p>
     <div class="end-stats">${stat("Health", game.health)}${stat("Rooms", game.roomsCleared)}${stat("Cards left", remainingCards(game))}</div>
-    <button class="px-btn primary wide" id="play-again">${icon("restart")}<span>Play again</span></button>`, { cls: `end-modal ${won ? "won" : "lost"}` });
+    <div class="choice-list two">
+      <button class="px-btn" id="end-stats">${icon("stats")}<span>Stats</span></button>
+      <button class="px-btn primary" id="play-again">${icon("restart")}<span>Play again</span></button>
+    </div>`, { cls: `end-modal ${won ? "won" : "lost"}` });
+}
+
+export const statsModalMarkup = (body) => modal("stats-overlay", "Stats", body, { close: "close-stats", cls: "stats-modal" });
+
+export function lessonDoneMarkup() {
+  return modal("lesson-overlay", "You know the rules", `<span class="end-emblem">${icon("sword")}</span>
+    <h2>You know the rules</h2>
+    <p class="modal-copy">Clear all 44 cards and you get out alive. Most runs don't. The next one is shuffled, and it counts.</p>
+    <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("restart")}<span>Start a real run</span></button></div>`, { cls: "end-modal lesson-done" });
 }

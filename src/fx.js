@@ -2,7 +2,7 @@ import { planEffects } from "./fx-plan.js";
 import { textBitmap, bitmapSvg } from "./gothic.js";
 import { impactMs, attackMs, quickScale } from "./fx-timing.js";
 import { screenFlash, hitFlash, ringFlash, findMonsterGhost, skipFlashes } from "./fx-flash.js";
-import { hapticPattern, hitWithContact, withRoomCoda, vibrate, stopVibration, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
+import { hapticPattern, hitWithContact, withRoomCoda, vibrate, stopVibration } from "./haptics.js";
 import "./fx.css";
 
 // Game-feel effects: damage, healing, equipping, weapon wear, dealing, fleeing, winning and losing.
@@ -84,10 +84,7 @@ export const SPRITES = {
     [".iii.", "iwiwi", "ikiki", "iiiii", ".iii.", "..ii.", ".ii..", "..i.."],
     [".iii.", "iwiwi", "ikiki", "iiiii", ".iii.", ".ii..", "..ii.", "...i."],
     [".lll.", "l.l.l", "lklkl", "lllll", ".lll.", "..ll.", ".l...", "....."]
-  ],
-  // The vibration switch's icon: a phone with buzz lines, and the same phone struck through.
-  buzzOn: ["b..kkkkkk..b", ".b.kbbbbk.b.", "b..kbbbbk..b", ".b.kbbbbk.b.", "b..kbbbbk..b", "...kbbbbk...", "...kkbbkk...", "...kkkkkk..."],
-  buzzOff: ["...kkkkkk..r", "...kbbbbk.r.", "...kbbbbkr..", "...kbbbbr...", "...kbbbrk...", "...kbbrbk...", "...kkrbkk...", "...krkkkk..."]
+  ]
 };
 
 export function spriteSvg(rows, scale = P, cls = "fx-sprite") {
@@ -726,34 +723,6 @@ function particles(kind) {
   }
 }
 
-// The vibration switch beside the other top-bar buttons: an icon button like its neighbours, only on
-// phones that can vibrate and not inside a frame (where browsers block vibration). The top bar may be
-// redrawn, so it is put back after each redraw.
-function mountHapticsToggle() {
-  if (!hapticsUsable()) return;
-  const bar = document.querySelector(".top-actions");
-  if (!bar || bar.querySelector("#fx-haptics")) return;
-  const btn = document.createElement("button");
-  btn.id = "fx-haptics";
-  btn.type = "button";
-  btn.className = bar.querySelector(".px-btn") ? "px-btn icon-only fx-haptics" : "text-button fx-haptics";
-  btn.setAttribute("aria-label", "Buzz");
-  btn.title = "Vibration";
-  const label = () => {
-    const on = hapticsEnabled();
-    btn.innerHTML = spriteSvg(on ? SPRITES.buzzOn : SPRITES.buzzOff, P);
-    btn.setAttribute("aria-pressed", String(on));
-  };
-  label();
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setHapticsEnabled(!hapticsEnabled());
-    label();
-    if (hapticsEnabled()) vibrate([30]);
-  });
-  bar.prepend(btn);
-}
-
 // The end screen waits for the last blow (impact + 150 ms at most), then takes the focus; a tap shows it
 // at once. It is hidden with a one-frame opacity cut, so its button can still be focused.
 function holdEndScreen(ms) {
@@ -772,7 +741,6 @@ export function playFx(game, saved = { cards: new Map() }) {
   try {
     if (game?.weapon?.id !== wear.weaponId) { wear.weaponId = game?.weapon?.id ?? null; wear.kills = 0; }
     applyWear();
-    mountHapticsToggle();
     if (prev === game) return [];
     const effects = planEffects(prev, game);
     run(effects, prev, game, saved);

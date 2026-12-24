@@ -368,6 +368,75 @@ ICON_GRIDS = {
     ],
 }
 
+ICON_GRIDS |= {
+    # three brass bars on a base: the Stats page
+    "stats": [
+        "................",
+        "................",
+        "..........443...",
+        "..........432...",
+        "..........432...",
+        "......443.432...",
+        "......432.432...",
+        "......432.432...",
+        "..443.432.432...",
+        "..432.432.432...",
+        "..432.432.432...",
+        "..321.321.321...",
+        "................",
+        "..ooooooooooo...",
+        "................",
+        "................",
+    ],
+    # a phone with buzz lines
+    "buzz": [
+        "................",
+        "................",
+        ".....iiiiii.....",
+        ".....iaaaai.....",
+        "..o..iOooci..o..",
+        ".o...ioooci...o.",
+        "..o..iooeci..o..",
+        ".o...iooeci...o.",
+        "..o..ioccci..o..",
+        ".o...iccchi...o.",
+        ".....iaaaai.....",
+        ".....iioiii.....",
+        ".....iiiiii.....",
+        "................",
+        "................",
+        "................",
+    ],
+}
+
+# The switch, off then on: a brass-rimmed slot and a bone knob, on a crimson track when it is on.
+def switch_frames():
+    def one(on):
+        g = [list(r) for r in frame(22, 12, [("a",) * 4, ("1", "1", "2", "2")], "b" if on else "h", chamfer=1)]
+        x0 = 11 if on else 2
+        for y in range(2, 10):
+            for x in range(x0, x0 + 9):
+                edge = x in (x0, x0 + 8) or y in (2, 9)
+                g[y][x] = "a" if edge else "O" if y == 3 and on else "o" if on else "i" if y < 7 else "c"
+        for x, y in ((x0 + 3, 5), (x0 + 5, 5), (x0 + 3, 6), (x0 + 5, 6)):
+            g[y][x] = "r" if on else "f"
+        return ["".join(r) for r in g]
+    return one(False), one(True)
+
+# The lesson's pointer: a brass arrowhead over the one thing to tap.
+POINTER = [
+    "...........",
+    "...44443...",
+    "...43332...",
+    "...43332...",
+    ".444333222.",
+    "..4333322..",
+    "...43322...",
+    "....332....",
+    ".....2.....",
+    "...........",
+]
+
 HEART = [
     ".Od.db.",
     "Odddbbb",
@@ -447,7 +516,7 @@ def main(out, prev):
     icons = dict(ICON_GRIDS)
     icons["sword"] = sword()
     icons["restart"] = restart()
-    order = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close"]
+    order = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz"]
     # row 0: the icons; row 1: ghosts for disabled buttons and empty slots (violet body, ink outline)
     sheet = Image.new("RGBA", (16 * len(order), 32))
     for i, name in enumerate(order):
@@ -466,6 +535,11 @@ def main(out, prev):
     for i, rows in enumerate(hf):
         hs.paste(grid_img(rows), (9 * i, 0))
     sprites["heart"] = hs
+    sw = Image.new("RGBA", (44, 12))
+    for i, rows in enumerate(switch_frames()):
+        sw.paste(grid_img(rows), (22 * i, 0))
+    sprites["switch"] = sw
+    sprites["pointer"] = grid_img(outline(POINTER))
     sprites["wordmark"] = grid_img(wordmark())
     # 2x2 dither for the modal backdrop
     sprites["dither"] = grid_img(["a.", ".a"])

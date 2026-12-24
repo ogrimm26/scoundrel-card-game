@@ -26,7 +26,7 @@ html body:before,html body:after{display:none}
 /* ---- sprites ---- */
 #app .gothic{display:block;width:auto;overflow:visible}
 #app .px-icon{display:inline-block;flex:none;width:calc(16px*var(--u));height:calc(16px*var(--u));
-  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(176px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
+  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(208px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
 #app .px-icon.inline{vertical-align:middle;margin-left:6px}
 #app .panel{border:solid transparent;border-width:calc(5px*var(--u));border-image:url("./assets/ui/panel.png") 5 fill/calc(5px*var(--u)) stretch;image-rendering:pixelated;background:none}
 
