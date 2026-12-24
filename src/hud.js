@@ -5,7 +5,7 @@
 import { cardName, rankLabel, remainingCards, isMonster, isPotion } from "./game.js";
 import { SUITS, bitmapSvg, gothicIndex, gothicText } from "./gothic.js";
 import { gruntArt } from "./grunt-view.js";
-import { lastKill, strikeLimit, canStrike, tapMode, damageFrom, healingFrom } from "./arms.js";
+import { lastKill, strikeLimit, tapMode, damageFrom, healingFrom } from "./arms.js";
 import { skeletonArt } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
 import { weaponIcon } from "./weapon-view.js";
@@ -49,12 +49,11 @@ const faceMarkup = (card) => {
     <span class="index">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
 };
 
-const orLower = (limit) => limit < 2 ? "nothing more" : limit === 2 ? "only 2s" : `${rankLabel(limit)} or lower`;
-
-// What a tap on a card does to your health, shown on the card, so one tap is all it takes.
-export function costMarkup(game, card, sheathed) {
+// What a tap on a card does to your health, shown on the card, so one tap is all it takes. A skull stands
+// in for the heart when it would take all you have.
+export function costMarkup(game, card, sheathed, mode = tapMode(game, card, sheathed)) {
   if (isMonster(card)) {
-    const damage = damageFrom(game, card, tapMode(game, card, sheathed));
+    const damage = damageFrom(game, card, mode);
     const deadly = damage >= game.health;
     return `<span class="cost${deadly ? " deadly" : damage ? " hurts" : ""}" aria-hidden="true">${deadly ? icon("skull") : '<i class="hp-heart"></i>'}${gothicText(String(damage))}</span>`;
   }
@@ -133,28 +132,6 @@ export function topbarMarkup(game) {
 const modal = (id, label, body, { close = null, cls = "" } = {}) =>
   `<div class="overlay px-overlay" id="${id}"><div class="modal px-modal ${cls}" role="dialog" aria-modal="true" aria-label="${label}">${body}${close ? `<button class="px-btn icon-only modal-close" id="${close}" aria-label="Close">${icon("close")}</button>` : ""}</div></div>`;
 
-const choice = (attrs, picture, title, sub, { damage = null, primary = false } = {}) =>
-  `<button class="px-btn choice${primary ? " primary" : ""}" ${attrs}>${picture}<span class="choice-text"><b>${title}</b><small>${sub}</small></span>${damage === null ? "" : `<span class="dmg">${gothicText(String(damage))}<small>damage</small></span>`}</button>`;
-
-const healthLine = (game) => `<p class="modal-copy you-have"><i class="hp-heart" aria-hidden="true"></i>You have ${game.health} health.</p>`;
-
-// Only a tap that would kill you stops to ask.
-export function fightModalMarkup(game, card) {
-  const limit = strikeLimit(game);
-  const kill = lastKill(game);
-  const hurt = canStrike(game, card) ? Math.max(0, card.rank - game.weapon.rank) : null;
-  const cost = (damage, rest) => damage >= game.health ? '<span class="deadly">This would kill you</span>' : rest;
-  const strike = limit === null ? ""
-    : hurt === null ? choice("disabled", weaponIcon(game.weapon, true), rich(`Strike with ${cardName(game.weapon)}`), rich(`Its last kill was ${cardName(kill)}, so it can strike ${orLower(limit)}`))
-    : choice('data-mode="weapon"', weaponIcon(game.weapon), rich(`Strike with ${cardName(game.weapon)}`), cost(hurt, `Then it can strike ${orLower(card.rank - 1)}`), { damage: hurt, primary: true });
-  return modal("action-overlay", `Fight ${cardName(card)}`, `<div class="modal-head"><span class="socket slain">${faceMarkup(card)}</span>
-      <div><h2>A deadly foe</h2>${healthLine(game)}</div></div>
-    <div class="choice-list">
-      ${strike}
-      ${choice('data-mode="bare"', icon("shield"), "Brace barehanded", cost(card.rank, limit === null ? "You have no weapon" : hurt === null ? "The only way to fight it now" : "Spares your weapon"), { damage: card.rank })}
-    </div>`, { close: "cancel-action" });
-}
-
 export function rulesModalMarkup(game) {
   const rule = (name, picture, text) => `<li>${picture ? icon(picture) : "<i></i>"}<p><b>${name}</b> ${text}</p></li>`;
   return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content">
@@ -163,7 +140,7 @@ export function rulesModalMarkup(game) {
     ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last kill: after a 7, that is 6 or lower. A new weapon can strike anything.")}
     ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
     ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
-    ${rule("Taps", "", "One tap plays a card. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
+    ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to spare it once.")}
     ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
     ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
 }

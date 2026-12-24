@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { skeletonArt, tierClips, TIER_NAMES } from "../src/skeleton.js";
+import { skeletonArt, tierClips, keyFrames, TIER_NAMES } from "../src/skeleton.js";
 import { GLYPHS, SUITS, textBitmap, indexBitmap, gothicIndex, gothicText } from "../src/gothic.js";
 import { rankLabel, resolveCard } from "../src/game.js";
-import { TIER_CLIPS } from "../src/skeleton-data.js";
+import { TIER_CLIPS, TIER_HIT, TIER_QUICK } from "../src/skeleton-data.js";
 import { readFileSync } from "node:fs";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
@@ -104,4 +104,16 @@ test("gothic SVG draws the ink in currentColor over a 1px shadow, and covers eve
   }
   assert.match(gothicText("20/20"), /viewBox="0 0 \d+ 12"/);
   assert.throws(() => gothicText("X"));
+});
+
+test("the tyrant's fight at speed shows only key frames, and its blow lands when the effects expect it", () => {
+  const clip = (name, scale) => TIER_CLIPS[14][name].map((ms, i) => ({ clip: name, i, ms: ms * scale }));
+  const all = [...clip("attack", 0.1), ...clip("death", 0.1)];
+  const quick = keyFrames(all, TIER_QUICK[14], TIER_HIT[14].frame);
+  const total = (frames) => frames.reduce((ms, f) => ms + f.ms, 0);
+  const upTo = (frames, clipName, i) => total(frames.slice(0, frames.findIndex((f) => f.clip === clipName && f.i === i)));
+  assert.ok(Math.abs(total(quick) - total(all)) < 1e-6);
+  assert.ok(Math.abs(upTo(quick, "attack", TIER_HIT[14].frame) - upTo(all, "attack", TIER_HIT[14].frame)) < 1e-6);
+  assert.ok(Math.abs(upTo(quick, "death", 0) - upTo(all, "death", 0)) < 1e-6);
+  assert.equal(quick.at(-1).i, TIER_CLIPS[14].death.length - 1);
 });

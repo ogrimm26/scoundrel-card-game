@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, resolveCard } from "../src/game.js";
-import { lastKill, strikeLimit, canStrike, tapMode, damageFrom, healingFrom } from "../src/arms.js";
+import { lastKill, strikeLimit, canStrike, tapMode, damageFrom, healingFrom, tapAnswer, ARM_GUARD_MS } from "../src/arms.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const game = (...room) => ({ ...createGame(() => 0.5), room, deck: Array.from({ length: 8 }, (_, i) => card("♥", i + 2)) });
@@ -73,4 +73,19 @@ test("the number on a card is the health that the tap really changes", () => {
   assert.equal(healingFrom(hurt, card("♥", 6)), 4);
   assert.equal(resolveCard(hurt, "♥-6").health - hurt.health, 4);
   assert.equal(healingFrom({ ...hurt, potionsUsed: 1 }, card("♥", 6)), 0);
+});
+
+test("a fight that would kill you takes a second tap on the same fight, and not the end of a double tap", () => {
+  const foe = { suit: "♠", rank: 9, id: "♠-9" };
+  const game = { health: 9, weapon: null, weaponLastKill: null };
+  assert.equal(tapAnswer({ ...game, health: 10 }, foe, "bare", null, 0), "play");
+  assert.equal(tapAnswer(game, foe, "bare", null, 0), "arm");
+  const armed = { id: foe.id, mode: "bare", at: 1000 };
+  assert.equal(tapAnswer(game, foe, "bare", armed, 1000 + ARM_GUARD_MS - 1), "wait");
+  assert.equal(tapAnswer(game, foe, "bare", armed, 1000 + ARM_GUARD_MS), "play");
+  assert.equal(tapAnswer(game, { ...foe, id: "♣-9" }, "bare", armed, 5000), "arm");
+  // Safe with the weapon, deadly without it: a swipe arms the bare fight, and a tap still strikes at once.
+  const held = { ...game, weapon: { suit: "♦", rank: 5, id: "♦-5" } };
+  assert.equal(tapAnswer(held, foe, "weapon", armed, 5000), "play");
+  assert.equal(tapAnswer(held, foe, "bare", { ...armed, mode: "weapon" }, 5000), "arm");
 });

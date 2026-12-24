@@ -1,6 +1,7 @@
 import { GRUNT_CLIPS } from "./grunt-data.js";
 import { quicken } from "./grunt-view.js";
-import { TIER_CLIPS, TIER_HIT } from "./skeleton-data.js";
+import { TIER_CLIPS, TIER_HIT, TIER_QUICK } from "./skeleton-data.js";
+import { keyFrames } from "./skeleton.js";
 
 // Sheets for ranks 6 to A: 48x48 frames in one row. Idle: four frames, played like the grunt's idle.
 // Attack, full death and short death: frame timings in skeleton-data.js (generated with the sheets).
@@ -28,7 +29,6 @@ export function playTierFight(cardEl, clips, quick = false) {
   const r = cardEl.getBoundingClientRect();
   const ghost = cardEl.cloneNode(true);
   ghost.removeAttribute("data-card");
-  ghost.classList.remove("selected");
   ghost.classList.add("grunt-ghost");
   ghost.setAttribute("aria-hidden", "true");
   ghost.tabIndex = -1;
@@ -39,10 +39,14 @@ export function playTierFight(cardEl, clips, quick = false) {
   document.body.appendChild(ghost);
 
   const timing = TIER_CLIPS[rank];
-  const frames = clips.flatMap((clip) => timing[clip].map((ms, i) => ({ clip, i, ms, n: timing[clip].length })));
+  let frames = clips.flatMap((clip) => timing[clip].map((ms, i) => ({ clip, i, ms, n: timing[clip].length })));
   frames[frames.length - 1].ms = LAST_HOLD_MS;
   // Quick: a new card already lies underneath, so the same frames play faster and the copy goes at once.
-  if (quick) quicken(frames);
+  if (quick) {
+    quicken(frames);
+    if (TIER_QUICK[rank]) frames = keyFrames(frames, TIER_QUICK[rank], TIER_HIT[rank].frame);
+    ghost.classList.add("quick");
+  }
   const drop = () => { clearTimeout(entry.timer); ghost.remove(); live.delete(entry); };
   const entry = { ghost, timer: null, done: false, drop };
   const hit = TIER_HIT[rank];

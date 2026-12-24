@@ -34,7 +34,6 @@ export function playGruntFight(cardEl, weapon, clips, quick = false) {
   const r = cardEl.getBoundingClientRect();
   const ghost = cardEl.cloneNode(true);
   ghost.removeAttribute("data-card");
-  ghost.classList.remove("selected");
   ghost.classList.add("grunt-ghost");
   ghost.setAttribute("aria-hidden", "true");
   ghost.tabIndex = -1;

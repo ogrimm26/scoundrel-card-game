@@ -70,17 +70,19 @@ html body:before,html body:after{display:none}
 
 /* ---- the room: cards straight on the scene, two by two on a phone, four in a row when wide ----
    --card-h is the largest height that fits the space left, kept even so 2x pixels stay whole.
-   --flame is the room the card's flame needs above it. */
-#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:23vh;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+   --flame is the room the card's flame needs above it.
+   --card-min is the narrowest card that holds the 48px art with its longest reach, blade out and shaken. Where a
+   short phone leaves less height, the card stays this wide (if two fit) and only gets less tall. */
+#app .room-table{--cols:2;--rows:2;--gap:16px;--flame:34px;--card-max:26vh;--card-min:138px;container-type:size;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0}
 #app .room-table:before,#app .room-table:after{display:none}
 #app .room-cards{--fit:min(calc((100cqh - 10px)/var(--rows) - var(--flame)),calc((100cqw - 16px - var(--gap)*(var(--cols) - 1))/var(--cols)*1.4),var(--card-max));
   --card-h:var(--fit);height:100%;min-height:0;display:grid;justify-content:center;align-content:end;gap:var(--flame) var(--gap);padding:var(--flame) 0 10px;
-  grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),calc(var(--card-h)/1.4))}
+  --share:calc((100cqw - 16px - var(--gap)*(var(--cols) - 1))/var(--cols));
+  grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),max(calc(var(--card-h)/1.4),min(var(--card-min),var(--share))))}
 @supports(width:round(down,1px,2px)){#app .room-cards{--card-h:round(down,var(--fit),2px);grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),round(down,calc(var(--card-h)/1.4),2px))}}
 #app .part{display:contents}
 #app .room-cards>*>*{align-self:stretch;justify-self:stretch}
 #app .playing-card{width:auto;max-width:none;height:auto;aspect-ratio:auto;min-width:0;min-height:0;touch-action:none;animation:none}
-#app .playing-card.selected{transform:none;outline:2px solid var(--bone);outline-offset:2px}
 #app .seat{border:2px dashed var(--violet-dark)}
 
 /* Cards are drawn at the same 2x pixels as the dock at every size (these reach the fight copies on body too). */
@@ -102,10 +104,21 @@ html body .playing-card .card-center>*{flex:none}
 #app .cost:is(.hurts,.heals,.deadly) .gothic{margin-left:16px}
 #app .cost:is(.hurts,.heals,.deadly):before,#app .cost.heals:after{content:"";position:absolute;left:24px;top:50%;width:10px;height:4px;margin-top:-2px;background:currentColor;box-shadow:2px 2px 0 var(--ink)}
 #app .cost.deadly:before{left:38px}
+#app .cost.deadly .px-icon{margin:-4px 0}   /* the skull stands on the numerals' line */
 #app .cost.heals:after{width:4px;height:10px;left:27px;margin-top:-5px;box-shadow:none}
 #app .cost.hurts{color:var(--bone-light)}
 #app .cost.deadly,#app .cost.heals{color:var(--ember)}
 html body .playing-card .card-center{bottom:22px}
+
+/* A fight that would kill you takes a second tap. The first wakes the skull: it hops, and the card has a rim of its own
+   colour until you tap again or do anything else. No words, and nothing to dismiss. */
+#app .playing-card.armed{outline:2px solid var(--ember);outline-offset:2px}
+#app .playing-card.armed .cost .px-icon{animation:skull-hop .32s step-end}
+#app .playing-card.armed .card-center{animation:card-shiver .24s step-end}
+@keyframes skull-hop{0%{transform:none}20%{transform:translateY(-6px)}45%{transform:none}65%{transform:translateY(-2px)}85%{transform:none}}
+@keyframes card-shiver{0%{transform:translateX(-2px)}33%{transform:translateX(2px)}66%{transform:translateX(-2px)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){#app .playing-card.armed :is(.px-icon,.card-center){animation:none}}
+.heard{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* No upside-down rank in the bottom corner: nobody turns a phone's cards over, a turned 6 reads as a 9, and the
    weapons and capes run into it. */
@@ -160,35 +173,15 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .px-modal{border:solid transparent;border-width:calc(6px*var(--u));border-image:url("./assets/ui/panel_modal.png") 6 fill/calc(6px*var(--u)) stretch;image-rendering:pixelated;
   background:none;box-shadow:none;padding:6px;width:min(100%,460px);animation:none}
 #app .px-modal h2{font:400 var(--title)/1 "Jacquard 12",serif;color:var(--bone-light);margin:0 52px 8px 0}
-#app .modal-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-#app .modal-head h2{margin-bottom:4px}
-#app .modal-head>div{flex:1;padding-right:48px}
-#app .modal-head h2{margin-right:0}
 #app .px-modal .modal-copy{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);margin:0}
-#app .you-have .hp-heart{margin-right:6px;vertical-align:-3px}
 #app .px-modal .modal-close{position:absolute;top:0;right:0;font-size:0}
 #app .px-modal .choice-list{display:grid;gap:8px;margin-top:14px}
-#app .modal-head+.choice-list{margin-top:0}
 #app .px-modal .choice-list.two{grid-template-columns:1fr 1fr}
-#app .px-btn.choice{justify-content:flex-start;text-align:left;gap:8px;min-height:68px;width:100%;white-space:normal;box-shadow:none}
-#app .px-btn.choice .choice-text{display:grid;gap:4px;flex:1}
-#app .px-btn.choice b{font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light)}
-#app .px-btn.choice small{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
-#app .px-btn.primary.choice small{color:var(--bone)}
-#app .px-btn.choice:disabled b{color:var(--dusty)}
-#app .px-btn.choice .deadly{color:var(--ember)}
-#app .px-btn.choice .dmg{display:grid;justify-items:center;gap:2px;color:var(--bone-light);--gothic-shadow:var(--ink)}
-#app .px-btn.choice .dmg .gothic{height:calc(12px*3)}
 #app .rules-content{list-style:none;margin:0;padding:0 4px 0 0;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
 #app .rules-content li{display:grid;grid-template-columns:32px 1fr;gap:10px;padding:8px 0;border-top:2px solid var(--violet-dark)}
 #app .rules-content p{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);border:0;padding:0;margin:0}
 #app .rules-content b{display:block;font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light);margin-bottom:2px}
 #app .rules-content p>span:not(.card-name){display:block;margin-top:4px}
-
-/* Choices about a card open from the bottom, in reach of the thumb and below the cards. */
-/* The cards behind stay readable: whether to spend the weapon depends on what else is in the room. */
-#app #action-overlay{background:#0a061099}
-@media(orientation:portrait){#app #action-overlay{place-items:end center;padding:8px}}
 
 /* ---- game over ---- */
 #app .end-modal{text-align:center;display:grid;justify-items:center}
@@ -204,9 +197,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 /* Short upright phones: tighter gaps so the cards keep their size. */
 @media(max-height:700px) and (orientation:portrait){
   #app .hud{gap:2px 8px}
-  #app .room-table{--card-max:26vh;--flame:32px}
-  html body .playing-card .card-center>*{margin-left:12px}
-  html body .playing-card .card-center.card-center.card-center{align-items:flex-start;top:-2px}
+  #app .room-table{--flame:26px}
 }
 
 /* Wide screens: four cards in a row, and the dock is one strip under them. */
@@ -232,10 +223,9 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
   #app .room-table{margin:0 104px;--gap:12px;--card-max:220px}
   #app .hud{row-gap:0}
 }
-
-/* The narrowest cards: the figure steps aside so it doesn't stand on the rank. */
-@media(max-width:340px),(orientation:landscape) and (max-height:380px){
-  html body .playing-card .card-center>*{margin-left:18px}
+/* The smallest of them give the cards every pixel between the title and the buttons. */
+@media(orientation:landscape) and (max-height:520px) and (max-width:800px){
+  #app .room-table{margin-right:64px;--gap:8px}
 }
 
 @media(prefers-reduced-motion:reduce){
