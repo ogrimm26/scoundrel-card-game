@@ -1,5 +1,6 @@
 import { SCENES, FLAME_SPRITES } from "./scene-data.js";
 import { sceneIndex, sceneFormat, coverScale } from "./scene.js";
+import { lightScene, setMood } from "./atmosphere.js";
 import "./scene.css";
 
 // Draws the dungeon scene on its own fixed layer outside #app, so the full re-render on every click
@@ -35,6 +36,7 @@ function paint(index) {
   back.style.setProperty("--frames", scene.frames);
   root.querySelector(".scene-flames").innerHTML = flameMarkup(scene);
   root.dataset.scene = scene.slug;
+  lightScene(root.querySelector(".scene-stage"), { slug: scene.slug, tall, flames: FLAMES, sheets: (slug, up) => SHEETS[up ? `${slug}_tall` : slug] });
   const next = SCENES[index + 1];   // fetched now, so the descent never opens on an empty room
   if (next) new Image().src = SHEETS[tall ? `${next.slug}_tall` : next.slug];
 }
@@ -102,6 +104,7 @@ function descend(index) {
 export function updateScene(game) {
   if (typeof document === "undefined") return;
   if (!root) mount();
+  setMood(game);
   const newRun = game.roomsCleared === 0 && game.actionsThisRoom === 0;
   const index = sceneIndex(game, newRun ? null : current);
   if (index === current) return;

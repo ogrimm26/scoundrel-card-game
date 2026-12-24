@@ -1,0 +1,20 @@
+/* Light and depth. main.js loads this last. The lit scene stands in for the plain one once it is ready (atmosphere.js). */
+.scene-air{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;visibility:hidden}
+.lit .scene-air{visibility:visible}
+.lit :is(.scene-back,.scene-flames){visibility:hidden}
+.lit :is(.scene-back,.scene-flame){animation:none}
+
+/* Cards stand off the lit wall in a dark line all round. */
+html body .playing-card.playing-card.playing-card.playing-card{box-shadow:4px 4px 0 var(--void),0 0 0 2px var(--void)}
+
+/* Cards are never quite still: each lifts one art pixel off its shadow, out of step with the others.
+   It moves by top, not a transform, so a phone with an odd pixel ratio keeps the art on whole pixels. */
+@keyframes card-float{50%{top:-2px;box-shadow:4px 6px 0 var(--void),0 0 0 2px var(--void)}}
+html body #app .playing-card{animation:card-float 2.6s step-end infinite;animation-delay:calc(var(--i)*-.83s)}
+html body #app .playing-card.playing-card.playing-card.playing-card.pressed{animation:none;box-shadow:none}
+html body #app .playing-card:disabled{animation:none}
+
+/* The text that lies straight on the scene keeps an ink edge now that the wall behind it can be bright. */
+#app .px-topbar .place{text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 2px 0 var(--ink)}
+
+@media(prefers-reduced-motion:reduce){html body #app .playing-card{animation:none}}
