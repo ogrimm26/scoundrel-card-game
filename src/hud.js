@@ -190,15 +190,14 @@ export function confirmRestartMarkup() {
     </div>`);
 }
 
-// The end of a run, shown at the dungeon's last gate: up, with the dawn in it, or down, with the skeleton that killed
-// you before it. run: what the record says of it (stats.js: ended).
+// The end of a run: the same castle in the sun, or in darkness with the skeleton that killed you before it. run: what the record says of it (stats.js: ended).
 export function endModalMarkup(game, run) {
   const won = game.status === "won";
   const { killer, line, figures } = endSummary(game, run);
   const tile = ({ label, value, best }) => `<div class="end-stat${best ? " best" : ""}"><b aria-hidden="true">${gothicText(value)}</b><span><span class="sr">${value} </span>${label}</span></div>`;
   const title = won ? "You made it out" : "The dungeon wins";
   const art = skeletonArt(killer);
-  return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-gate"></i>${art ? art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank) : ""}</div>
+  return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-view"></i>${art ? art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank) : ""}</div>
     <div><h2>${title}</h2>
     <p class="modal-copy">${rich(line)}</p>
     <div class="end-stats">${figures.map(tile).join("")}</div>

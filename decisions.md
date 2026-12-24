@@ -136,6 +136,6 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 
 ## The end of a run
 
-- Both endings are the same place, the dungeon's last gate, so the picture tells you which one you got: up, with the dawn in it, for a win; down, with the skeleton that killed you before it, for a loss. The words under it stay short.
+- Both endings show the same castle, so the picture tells you which one you got: sunlit, its gate open, for a win; black under a blood moon, with the skeleton that killed you before it, for a loss. The words under it stay short.
 - The three figures are ones that differ between runs. A figure that beats all your runs so far is gold, and the line says which record it is.
-- The gate is drawn by `tools/ui/end_scene.py`; what the screen says is in `src/end.js`.
+- The castle is drawn by `tools/ui/end_scene.py`; what the screen says is in `src/end.js`.
