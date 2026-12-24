@@ -29,6 +29,12 @@ test("every scene has a light of its own, wide and tall", () => {
   }
 });
 
+test("torch and candle light is blue: never as red as the purple cards, never as green as the drowned room", () => {
+  for (const name of ["torch", "candle"]) for (const [r, g, b] of RAMPS[name].slice(1)) {
+    assert.ok(b > g && g > r, `${name}: ${[r, g, b]}`);
+  }
+});
+
 test("lighting in slices gives the same picture as lighting at once", () => {
   assert.deepEqual(lit(7), lit(H));
 });

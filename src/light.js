@@ -7,9 +7,10 @@
 const hex = (s) => s.split(" ").map((c) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)));
 
 // Dark to bright, ten steps each. All share the scenes' void at the dark end, so the rooms stay one world.
+// Torches burn a clear blue and candles a paler one, kept well off the cards' purple and the drowned room's teal.
 export const RAMPS = {
-  torch: hex("0a0610 140a18 20101f 351a27 512630 733634 9a4f37 c17540 e3a455 f9d894"),
-  candle: hex("0a0610 130b18 1f1221 322029 4d3337 6e4c43 926c50 b99361 dcc083 f6e7b6"),
+  torch: hex("0a0610 0b0e1d 10192d 172942 23405f 2f5c92 3c7cbe 5a9edc 94c8f2 eaf7ff"),
+  candle: hex("0a0610 0b0e1d 131a2c 1d2b44 2d4562 48678e 6b91b6 86aed6 a9cdec f2faff"),
   drowned: hex("0a0610 0c0c1a 101527 15263a 1a3d4d 225b63 2f7e7a 4fa593 88cdb0 d2f2d6"),
   glass: hex("0a0610 140a1b 211129 371c3f 542a56 783b69 a0527c c87289 e79c98 f9d3b6"),
   blood: hex("0a0610 160916 260d1e 421426 661c2d 8f2a32 b84239 dc6d45 f3a35c ffdc98")
