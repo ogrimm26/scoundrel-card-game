@@ -9,6 +9,7 @@ import { POTION_POPS } from "./potion-view.js";
 import { strikeLimit } from "./arms.js";
 import { leanWidth } from "./seats.js";
 import { playSound, soundLead, stopSounds, prepareSounds } from "./sound.js";
+import { cuesOf, soundInfo } from "./sound-synth.js";
 import { screenFlash, hitFlash, ringFlash, findMonsterGhost, skipFlashes } from "./fx-flash.js";
 import { hash, bonesOf, throwOf, tossPath, BONE, BONE_PX, BONE_TURNS, BONE_KINDS, numberScale, numberTones, runsPath, burnFrames, shatterGlass, rimMap } from "./fight-bits.js";
 import { moveBeats } from "./feel.js";
@@ -166,6 +167,15 @@ function later(ms, fn) {
   return t;
 }
 
+// Something drawn for a moment still to come, that a tap makes out of date before it is there.
+const unborn = new Set();
+const FRAME_MS = 16;
+function soon(ms, fn) {
+  const t = setTimeout(() => { unborn.delete(t); safe(fn); }, ms);
+  unborn.add(t);
+}
+const dropUnborn = () => { unborn.forEach(clearTimeout); unborn.clear(); };
+
 // A step that belongs to a moment still to come (the skeleton's blow): a tap plays it at once.
 function beat(ms, fn) {
   if (!ms) { safe(fn); return; }
@@ -194,7 +204,7 @@ function flushSounds() {
   heard.clear();
   waiting.forEach(([t, { name, opts }], i) => {
     clearTimeout(t);
-    later(i * APART_MS, () => playSound(name, name === "bones" ? { ...opts, gain: 0.45 } : opts));
+    later(i * APART_MS, () => playSound(name, opts?.rushed ? { ...opts, gain: opts.rushed } : opts));
   });
 }
 
@@ -255,6 +265,7 @@ export function skipFx(e) {
   skipFlashes();
   flushBeats();
   hurryVibration();
+  dropUnborn();
   stale.forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
   stale.clear();
   if (layer) layer.querySelectorAll(".fx-stale").forEach((el) => el.remove());
@@ -274,6 +285,7 @@ if (typeof window !== "undefined") {
 
 // Everything of the old run stops at once (a new run, or a reset): nothing waits, nothing is left.
 function clearAll() {
+  dropUnborn();
   beats.forEach((_, t) => clearTimeout(t));
   beats.clear();
   dropCues();
@@ -528,10 +540,11 @@ function splinter(r, i) {
 
 // Gained health: the pips stay dark until the hearts arrive, then each pops white, a pixel too big, and is full, left to
 // right. Then a shimmer runs along them, or along the whole bar with stars on it when you are whole again.
-function gainHealth(from, to, max, hearts) {
+// boxes: every pip. The new ones stay dark until their heart arrives; the light that runs over them all is only drawn just before it does.
+function gainHealth(from, to, max, hearts, boxes) {
   if (reducedMotion() || !hearts.length) return;
   const at = (i) => pipFillsAt(hearts, i), last = at(to - 1), full = to >= max;
-  const run = healthBoxes(full ? 0 : from, to, max), step = full ? 9 : 14, start = last + 60;
+  const run = boxes.slice(full ? 0 : from, to), step = full ? 9 : 14, start = last + 60;
   run.slice(full ? from : 0).forEach((r, i) => {
     const el = add("", r.left, r.top, "fx-pip fx-stale");
     place(el, r);
@@ -540,13 +553,13 @@ function gainHealth(from, to, max, hearts) {
     frames(el, [pop, pop, warm], 24, { delay: at(from + i) });
     removeAfter(el, at(from + i) + 72);
   });
-  run.forEach((r, i) => {
-    const el = add("", r.left, r.top, "fx-pip fx-stale fx-shimmer");
+  soon(last, () => run.forEach((r, i) => {
+    const el = add("", r.left, r.top, "fx-pip fx-stale fx-shimmer"), wait = start - last + i * step;
     place(el, r);
-    frames(el, [{ visibility: "visible" }], 42, { delay: start + i * step });
-    removeAfter(el, start + i * step + 42);
-    if (full && i % 4 === 1) later(start + i * step, () => { if (el.isConnected) flipbook(SPRITES.spark, r.left + r.width / 2, i % 8 === 1 ? r.top : r.bottom, 45); });
-  });
+    frames(el, [{ visibility: "visible" }], 42, { delay: wait });
+    removeAfter(el, wait + 42);
+    if (full && i % 4 === 1) later(wait, () => { if (el.isConnected) flipbook(SPRITES.spark, r.left + r.width / 2, i % 8 === 1 ? r.top : r.bottom, 45); });
+  }));
 }
 
 // The dock's own heart takes a beat as the hearts reach it, and two for a big potion.
@@ -593,12 +606,15 @@ function playSheet(name, c, { row = 0, list = null, ms = 40, cls = "" } = {}) {
 
 // The hearts burst out of the flask with the splash, then stream along a curve to the pips they fill, each with two specks
 // behind it. Returns the plan they keep (potion.js), which the pips fill by.
-function heartMotes(c, rank, from, to, max) {
-  if (!c || !healthPoint(to, max) || reducedMotion()) return [];
-  const hearts = heartsFor(rank, from, to), ends = hearts.map((h) => healthPoint(h.pip + 1, max));   // all read before anything is drawn
+// points: the middle of every pip. The hearts are drawn while the flask still boils, not in the frame of the tap.
+function heartMotes(c, rank, from, to, points) {
+  if (!c || !points.length || reducedMotion()) return [];
+  const hearts = heartsFor(rank, from, to), ends = hearts.map((h) => points[Math.min(points.length - 1, h.pip)]);
   const [size, cols] = ITEMS.hearts, look = [0, 1, 1, 1, 2, 2, 3], along = [0, 0, 0.1, 0.3, 0.56, 0.82, 1];
   const mix = (list, i) => { const lo = Math.floor(i), b = list[lo + 1] ?? list[lo]; return list[lo] + (b - list[lo]) * (i - lo); };
-  hearts.forEach(({ delay }, i) => {
+  const drawn = performance.now();
+  later(FRAME_MS, () => hearts.forEach(({ delay }, i) => {
+    const boil = Math.max(0, BOIL_MS - (performance.now() - drawn));
     const end = ends[i], n = hearts.length;
     const turn = Math.PI * 2 * ((i * 5) % n) / n, far = P * (13 + (hash(i, rank) % 3) * 5);
     const out = { x: c.x + Math.cos(turn) * far, y: c.y + Math.sin(turn) * far * 0.8 - P * 4 };
@@ -611,10 +627,10 @@ function heartMotes(c, rank, from, to, max) {
     for (const back of [1.1, 0.6, 0]) {       // its trail first, so that it lies under it
       const el = sheetEl(ITEM_URLS.hearts, size, cols, 1, c, "fx-waiting");
       frames(el, look.map((cell, k) => ({ visibility: k < back ? "hidden" : "visible", transform: at(Math.max(0, k - back)), ...cellAt(size, back > 1 ? 5 : back ? 4 : cell) })),
-        HEART_FRAME_MS, { delay: BOIL_MS + delay });
-      removeAfter(el, BOIL_MS + delay + HEART_FRAMES * HEART_FRAME_MS);
+        HEART_FRAME_MS, { delay: boil + delay });
+      removeAfter(el, boil + delay + HEART_FRAMES * HEART_FRAME_MS);
     }
-  });
+  }));
   return hearts;
 }
 
@@ -1346,7 +1362,10 @@ function run(effects, prev, game, saved, lessonOver) {
     mine: has("weaponKill") ? weaponKind(prev.weapon.rank) : "fist", taken: weaponKind(game.weapon?.rank),
     low: game.health <= LOW_HEALTH }));
 
-  sounds(effects, { impact, blow, times, quick, motion, endAt, held: prev?.weapon, taken: game.weapon });
+  sounds(effects, { impact, quick, motion, endAt, prev, game, blow: strikeAt, land: motion ? times?.land ?? 0 : strikeAt + 170,
+    hearts: motion ? BOIL_MS + (HEART_FRAMES - 1) * HEART_FRAME_MS : 0, equipped: motion ? EQUIP_LAND_MS : 0, dropped: motion ? EQUIP_LAND_MS + 7 * 32 : 60,
+    dealt: (i) => DEAL_GAP_MS * i + (has("flee") ? FLEE_DEAL_MS : 0) + DEAL_LAND,
+    foe: hit && blowKind(hit.rank), mine: has("weaponKill") ? weaponKind(prev.weapon.rank) : "fist", taken: weaponKind(game.weapon?.rank) });
   if (!has("flee")) slideSurvivors(prev, game, saved);
   for (const e of effects) {
     switch (e.type) {
@@ -1367,9 +1386,10 @@ function run(effects, prev, game, saved, lessonOver) {
       }
       case "heal": {
         const card = saved.cards.get(e.cardId), rank = prev.room.find((c) => c.id === e.cardId).rank;
+        const boxes = healthBoxes(0, max, max);          // read before anything is drawn, or the page is laid out again for each
         floatNumber("+", e.amount, footOf(card?.rect), game.roomsCleared > prev.roomsCleared);
-        const hearts = heartMotes(dustOut(card, "potion", rank), rank, e.from, e.to, max);
-        gainHealth(e.from, e.to, max, hearts);
+        const hearts = heartMotes(dustOut(card, "potion", rank), rank, e.from, e.to, boxes.map(centre));
+        gainHealth(e.from, e.to, max, hearts, boxes);
         if (hearts.length) swellHeart(pipFillsAt(hearts, e.from), rank >= 8);
         break;
       }
@@ -1401,46 +1421,17 @@ function run(effects, prev, game, saved, lessonOver) {
 }
 
 // ---------- the sounds of a move ----------
-// One place for all of them: which sound, how loud, and on which frame. Beats follow the picture (a tap plays them at
-// once); cues only lead up to one, so a tap drops them.
-const SWINGS = { dagger: 100, sword: 130, soldier: 150, spear: 130, greatsword: 240 };   // how long each lasts, in ms
-const CLACK_MS = 52;                      // how far into its sound a card comes down (sound-synth.js)
+// src/sounds says which, how loud, and on which frame. Beats follow the picture (a tap plays them at once); cues only lead
+// up to one, so a tap drops them. If there is no time left for all of a sound before its moment, its start is left out.
 const across = (rect) => (rect && window.innerWidth ? (rect.left + rect.width / 2) / window.innerWidth : 0.5);
-function sounds(effects, { impact, blow, times, quick, motion, endAt, held, taken }) {
-  for (const e of effects) {
-    const x = e.cardId ? across(cardSpot(e.cardId)) : 0.5;
-    switch (e.type) {
-      case "hit": {
-        const kind = blowKind(e.rank), boss = e.rank === 14;
-        if (motion) {
-          // It ends as the blow lands, for the ear too; if there is no time left for all of it, its start is left out.
-          const rate = quick ? 1.5 : 1, start = impact - SWINGS[kind] / rate - soundLead();
-          cue(start, `swing_${kind}`, { x, rate, skip: Math.max(0, -start) * rate / 1000 });
-        }
-        soundAt(impact, boss ? "hit_boss" : e.amount >= 8 ? "hit_heavy" : e.amount >= 4 ? "hit_mid" : "hit_light", { gain: boss ? 1 : 0.75 + Math.min(10, e.amount) * 0.025 });
-        break;
-      }
-      case "defeat": {
-        const mine = effects.some((f) => f.type === "weaponKill") ? weaponKind(held.rank) : "fist";
-        const at = motion ? blow : e.attacked ? 140 : 0;                     // with motion off, only the ear tells the two apart
-        soundAt(at, `cut_${mine}`, { x });
-        soundAt(motion ? times.land : at + 170, "bones", { x, gain: quick ? 0.7 : e.rank >= 10 ? 1.1 : 0.9, rate: e.rank >= 10 ? 0.86 : 1.02 });
-        break;
-      }
-      case "block": soundAt(blow, "block", { gain: 0.45, vary: 0.03 }); break;
-      case "heal": playSound("potion", { x, vary: 0 }); break;
-      case "fizzle": playSound("fizzle", { x }); break;
-      case "equip":
-        // Its clank is 50 ms into the sound, after the rush of air. A tap brings both forward with the landing itself.
-        if (e.replaced) soundAt(motion ? EQUIP_LAND_MS + 7 * 32 : 60, "drop", { vary: 0.08 });
-        soundAt(motion ? EQUIP_LAND_MS - 50 : 0, "equip", { rate: { dagger: 1.189, sword: 1, spear: 1.122, greatsword: 0.749 }[weaponKind(taken?.rank)] ?? 1, vary: 0.02 });
-        break;
-      case "flee": playSound("flee"); break;
-      case "deal": e.ids.filter((id) => !quick || !overlap(cardSpot(id), cardSpot(effects.find((f) => f.type === "defeat").cardId))).forEach((id, i) => cue(DEAL_GAP_MS * i + Math.max(0, (effects.some((f) => f.type === "flee") ? FLEE_DEAL_MS : 0) + DEAL_LAND - CLACK_MS - soundLead()), "deal", { gain: isAce(id) ? 1.1 : e.ids.length > 1 ? 0.9 : 0.6, rate: isAce(id) ? 0.8 : 1, vary: 0.12, x: across(cardSpot(id)) })); break;
-      case "roomClear": cue(blow + 90, "room", { vary: 0 }); break;
-      case "win": soundAt(endAt, "win", { vary: 0 }); break;
-      case "lose": soundAt(endAt, "lose", { vary: 0 }); break;
-    }
+function sounds(effects, t) {
+  const fallen = effects.find((e) => e.type === "defeat");
+  const x = (id) => (id ? across(cardSpot(id)) : 0.5), hidden = (id) => Boolean(t.quick && fallen && overlap(cardSpot(id), cardSpot(fallen.cardId)));
+  for (const { name, at = 0, lead = false, ...opts } of cuesOf(effects, { ...t, x, hidden })) {
+    const hit = soundInfo(name).hit ?? 0, rate = opts.rate ?? 1, start = at - hit * 1000 / rate;
+    const late = Math.min(hit, Math.max(0, soundLead() - start) * rate / 1000);
+    if (late > 0.004) opts.skip = late;
+    if (lead) cue(start - soundLead(), name, opts); else soundAt(Math.max(0, start), name, opts);
   }
 }
 

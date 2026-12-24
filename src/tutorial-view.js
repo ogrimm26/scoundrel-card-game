@@ -5,6 +5,7 @@ import { gothicText } from "./gothic.js";
 import { icon, rich, faceMarkup, costMarkup } from "./hud.js";
 import { weaponIcon } from "./weapon-view.js";
 import { playSound } from "./sound.js";
+import { pressSound } from "./sounds/table.js";
 import { FLEE, GOAL, LESSON_MS, patience, stakes } from "./tutorial.js";
 import "./tutorial.css";
 
@@ -132,7 +133,7 @@ function demonstrate() {
   if (document.hidden || app.querySelector(".pressed")) return wait(600, demonstrate);
   const { step, el, act } = now;
   restart(hand, "plays");
-  wait(step.swipe ? LESSON_MS.swipe : 0, () => { el.classList.add("pressed"); playSound("tap"); });
+  wait(step.swipe ? LESSON_MS.swipe : 0, () => { el.classList.add("pressed"); playSound(pressSound(el)); });
   wait((step.swipe ? LESSON_MS.swipe : 0) + LESSON_MS.press, () => { el.classList.remove("pressed"); act(); });
 }
 function restart(el, cls) {

@@ -3,6 +3,7 @@
 // main.js calls wakeHud() after each render instead. It compares the dock with the last one and marks what is
 // different (ui.css has the frames), and it keeps the slow loops, like the heart, from starting over.
 import { gothicText } from "./gothic.js";
+import { playSound, soundLead } from "./sound.js";
 
 const LOOP_MS = 36000;   // every loop in here lasts a whole part of this: 600, 1200, 1500, 3600 and 9000ms
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -63,6 +64,9 @@ export function countSteps(n, most = 9) {
 const face = (n) => gothicText(String(n));
 
 const COUNT_AT = 260, COUNT_MS = 45;   // after the screen shows; the tiles themselves land by then (end.css)
+const STAMP_S = 0.04;                    // the figure falls for a frame before it hits (end.css: stamp), and so does its sound
+// The first figure alone is heard counting, on beads that climb as it does, just loud enough to come through the song.
+export const beadRate = (i, n) => 0.84 + 0.5 * i / Math.max(1, n - 1);
 let counting = null;
 function countUp(modal) {
   if (reducedMotion() || document.documentElement.classList.contains("fx-skipped")) return;
@@ -71,11 +75,14 @@ function countUp(modal) {
     .map((t) => ({ ...t, whole: t.b.innerHTML }));
   if (!tiles.length) return;
   tiles.forEach((t) => { t.b.innerHTML = face(0); });
-  counting = { tiles, timers: [] };
+  counting = { tiles, timers: [], heardFrom: performance.now() + wait + COUNT_AT };
   for (const t of tiles) {
     const from = wait + COUNT_AT + (t.first ? 0 : 60);
-    t.steps.slice(0, -1).forEach((n, i) => counting.timers.push(setTimeout(() => { t.b.innerHTML = face(n); }, from + i * COUNT_MS)));
-    counting.timers.push(setTimeout(() => done(t), from + (t.steps.length - 1) * COUNT_MS));
+    t.steps.slice(0, -1).forEach((n, i) => counting.timers.push(setTimeout(() => {
+      t.b.innerHTML = face(n);
+      if (t.first) playSound("tick", { gain: 2, rate: beadRate(i, t.steps.length - 1), vary: 0.02 });
+    }, from + i * COUNT_MS)));
+    counting.timers.push(setTimeout(() => { done(t); if (t.first) stampSound(); }, from + (t.steps.length - 1) * COUNT_MS));
   }
 }
 // The true figure, exactly as the page first had it, and the first of them is stamped.
@@ -83,9 +90,12 @@ function done(t) {
   t.b.innerHTML = t.whole;
   if (t.first) t.tile.classList.add("stamped");
 }
-function stopCount() {
+const stampSound = (gain = 1) => playSound("stamp", { gain, vary: 0.02, skip: Math.min(STAMP_S, soundLead() / 1000) });
+// hurried: by a tap. The stamp comes down then, if the count was being heard at all.
+function stopCount(hurried) {
   if (!counting) return;
   counting.timers.forEach(clearTimeout);
+  if (hurried && performance.now() >= counting.heardFrom && !counting.tiles[0].tile.classList.contains("stamped")) stampSound(0.7);
   counting.tiles.forEach(done);
   counting = null;
 }

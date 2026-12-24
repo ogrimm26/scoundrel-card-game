@@ -17,6 +17,8 @@ import { updateScene } from "./scene-view.js";
 import "./ui.css";
 import { captureFx, playFx, endScreenShownAt, steady, warmFx, tapWasBlind } from "./fx.js";
 import { playSound, soundSupported, soundEnabled, setSoundEnabled } from "./sound.js";
+import { handCues } from "./sounds/strikes.js";
+import { pressSound } from "./sounds/table.js";
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
@@ -171,6 +173,10 @@ function openDialog() {
   const id = overlay?.id ?? null;
   const same = id === dialogId;
   if (!same) { if (id) dialogOpenedAt = performance.now(); else dialogClosedAt = performance.now(); }
+  // Parchment between brass rods. The end of a run or of a lesson has its own music, and shows later than its dialog is made; coming
+  // back to it from Stats is only the Stats closing.
+  const ending = overlay?.querySelector(".end-modal");
+  if (!same && (dialogId || !ending)) playSound(id && !ending ? "open" : "close", { rate: id === "menu-overlay" ? 1.12 : 1 });
   dialogId = id;
   if (away()) record.pause(); else if (!document.hidden) record.resume();
   app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = away(); });
@@ -362,7 +368,7 @@ const closeDialog = () => {
   render();
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
-const turnSound = on => { setSoundEnabled(on); if (on) playSound("switch"); feelNow(on ? "on" : "off"); };
+const turnSound = on => { setSoundEnabled(on); if (on) playSound("hello", { vary: 0 }); feelNow(on ? "on" : "off"); };
 const askLesson = () => { showMenu = false; showLessons = true; render(); };
 function startLesson(kind) {
   if (!titleUp()) return newRun(kind);
@@ -370,7 +376,7 @@ function startLesson(kind) {
   enter(kind);
 }
 const ACTIONS = {
-  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); nextStep(); render(); } },
+  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); handCues(game, sheathed).forEach(({ name, ...how }) => playSound(name, how)); nextStep(); render(); } },
   "flee-btn": () => {
     if (!allowed(FLEE)) return;
     clearCopies();
@@ -395,6 +401,7 @@ const ACTIONS = {
     const on = !hapticsEnabled();
     setHapticsEnabled(on);
     setSwitch(document.getElementById("buzz-switch"), on, buzzText(on));
+    playSound(on ? "switch_on" : "switch_off", { vary: 0 });
     if (on) feelNow("on");
   },
   "title-enter": () => enter(), "title-tutorial": askLesson,
@@ -426,7 +433,7 @@ const press = e => {
   const button = e.target.closest?.("button:not(:disabled)");
   if (!button) return;
   button.classList.add("pressed");
-  playSound("tap");
+  playSound(pressSound(button));
   if (!button.dataset.card) feelPress();   // a card answers as it is played
 };
 const release = () => document.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));

@@ -1,6 +1,8 @@
 import { SCENES, FLAME_SPRITES } from "./scene-data.js";
 import { sceneIndex, sceneFormat, coverScale } from "./scene.js";
 import { lightScene, setMood, snuff } from "./atmosphere.js";
+import { airOfScene, DEPTHS } from "./sounds/air.js";
+import { playSound, soundLead } from "./sound.js";
 import "./scene.css";
 
 // Draws the dungeon scene on its own fixed layer outside #app, so the full re-render on every click
@@ -97,6 +99,7 @@ function dropTitle() {
 // room rushes up past you, then a winding stair, and the next room comes to rest around you in the dark. There its own
 // flames catch one by one (atmosphere.js) while its name unrolls. It all happens behind the cards, and nothing waits for it.
 const FALL_MS = 240, LAND_MS = 360, NAME_AT = 280, NAME_MS = 1200;
+const TOLL_AT = 600;   // the bell that says how deep: after the landing, as the first flame catches
 
 function endDescent() {
   descentTimers.forEach(clearTimeout);
@@ -115,7 +118,9 @@ function descend(index) {
     titleTimer = setTimeout(dropTitle, NAME_MS);
   }, still ? 0 : NAME_AT);
   endDescent();
-  if (still) { paint(index); return; }
+  const toll = () => playSound("depth", { gain: 0.8, vary: 0, rate: DEPTHS[index - 1] });
+  if (still) { paint(index); toll(); return; }
+  playSound("descend", { vary: 0, skip: soundLead() / 1000 });
   root.style.setProperty("--shaft", `url("${SHAFTS[tall ? "tall" : "wide"]}")`);
   snuff();
   void root.offsetWidth;
@@ -125,6 +130,7 @@ function descend(index) {
       paint(index, performance.now() + LAND_MS - 140);
       root.classList.replace("falling", "landing");
     }, FALL_MS),
+    setTimeout(toll, TOLL_AT - soundLead()),
     setTimeout(endDescent, FALL_MS + LAND_MS + 40)
   ];
 }
@@ -135,8 +141,10 @@ export function updateScene(game) {
   setMood(game);
   const newRun = game.roomsCleared === 0 && game.actionsThisRoom === 0;
   const index = sceneIndex(game, newRun ? null : current);
-  if (index === current) return;
   const deeper = current !== null && index > current;
+  // The flames take their sound with them as they go out, and the next room's comes up as they catch. A run that ends leaves its songs alone.
+  airOfScene(SCENES[index].slug, game.status !== "playing", deeper ? { out: 0.15, wait: 0.75, fade: 2.4 } : { out: 0.8, fade: 2.2 });
+  if (index === current) return;
   current = index;
   if (deeper) descend(index);
   else {   // the first scene and a new run swap straight in
