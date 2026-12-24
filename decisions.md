@@ -139,3 +139,11 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - Both endings show the same castle, so the picture tells you which one you got: sunlit, its gate open, for a win; black under a blood moon, with the skeleton that killed you before it, for a loss. The words under it stay short.
 - The three figures are ones that differ between runs. A figure that beats all your runs so far is gold, and the line says which record it is.
 - The castle is drawn by `tools/ui/end_scene.py`; what the screen says is in `src/end.js`.
+
+## The opening screen
+
+- It is the same castle as at the end of a run, at night, before you go in: a pale moon, and blue torches at the gate because the first room behind it is lit blue. Sunlit is a win, a blood moon is a loss.
+- One tap anywhere goes in, and the cards are there about a third of a second later. Play again deals at once and never comes back here.
+- Few words: the way in, the lesson, the stats, the sound, and whose card game it is. The tutorial stays off unless it is asked for.
+- It rewards without telling: one more window is lit for each run won. The cat and the lookout answer a tap.
+- Once a player has ended a run, the line under the weapon stops giving hints and only says what happened.

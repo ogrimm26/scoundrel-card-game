@@ -104,7 +104,7 @@ export function raiseTitle(app, { running = false, wins = 0, sound = null, first
   root.setAttribute("aria-label", "Scoundrel, the opening screen");
   root.innerHTML = `<div class="t-stage" aria-hidden="true"><i class="t-layer t-sky"></i><i class="t-layer t-clouds"></i>
       <div class="t-at t-gate"><i class="t-room"></i><i class="t-bars"></i></div><i class="t-layer t-castle"></i>
-      <div class="t-windows"></div><i class="t-at t-guard"></i><i class="t-at t-cat"></i><i class="t-layer t-front"></i><canvas class="t-layer"></canvas></div>
+      <div class="t-windows"></div><i class="t-at t-guard"></i><i class="t-at t-cat"><b></b></i><i class="t-layer t-front"></i><canvas class="t-layer"></canvas></div>
     <div class="t-ui"><h1 class="t-logo" aria-label="Scoundrel"></h1>
       <div class="t-menu">
         ${button("title-enter", running ? "Continue" : "Enter the dungeon", null, "primary")}

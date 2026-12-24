@@ -13,7 +13,8 @@ self.addEventListener("install", (e) => e.waitUntil((async () => {
   // Right after an update the old page can still be served for a while. It doesn't fit these files: try again next time.
   if (!page.ok || !(await page.clone().text()).includes("__ENTRY__")) throw new Error("page and files differ");
   const store = await caches.open(STORE);
-  await store.addAll(FILES.map((f) => new Request(f, { cache: "reload" })));
+  // Names in assets/ change with their content, so the browser's own copy will do. The rest keep their names.
+  await store.addAll(FILES.map((f) => new Request(f, { cache: f.startsWith("assets/") ? "default" : "reload" })));
   await store.put("./", page);
 })()));
 
@@ -24,7 +25,7 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
 const kept = async (request) => (await caches.open(STORE)).match(request);
 
 async function page(request) {
-  const live = fetch(request);
+  const live = fetch(request, { cache: "no-cache" });   // past the 10 minutes a page may be kept by the browser
   live.catch(() => {});
   try {
     const answer = await Promise.race([live, new Promise((_, no) => setTimeout(no, PAGE_WAIT_MS))]);

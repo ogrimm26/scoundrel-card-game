@@ -174,6 +174,7 @@ function openDialog() {
   const close = overlay?.querySelector(CLOSERS);
   onBack(id ?? (titleUp() ? "title" : "game"), close ? () => close.click() : titleUp() ? null : stepOut);
   if (same) return restoreFocus();
+  if (!id && titleUp()) return document.getElementById("title-stats").focus({ preventScroll: true });
   if (id) (overlay.querySelector("#keep-playing, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
   else restoreFocus();
 }
@@ -299,7 +300,8 @@ function stepOut() {
 }
 // Through the gate, to the run that waits there or to a new one. A second tap doesn't wait for the picture.
 function enter(teach = false) {
-  goIn(underWay() ? () => { render(); warmFights(); } : () => newRun(teach));
+  const arrive = underWay() ? render : () => newRun(teach);
+  goIn(() => { arrive(); dialogClosedAt = performance.now(); });   // the rest of a double tap is not a move
 }
 
 function newRun(teach = false) {
@@ -384,10 +386,15 @@ const ACTIONS = {
     setSwitch(document.getElementById("buzz-switch"), on, buzzText(on));
     if (on) vibrate([30]);
   },
-  "title-enter": () => enter(), "title-lesson": () => enter(true), "title-new": () => { confirmRestart = true; render(); },
-  "title-stats": () => { showStats = true; render(); },
+  "title-enter": () => enter(), "title-lesson": () => enter(true), 
+  "title-new": () => {
+    if (lesson !== null) { setTutorialOn(false); return newRun(); }   // a lesson isn't counted, so there is nothing to ask
+    confirmRestart = true;
+    render();
+  },
+  "title-stats": () => { record.save(); showStats = true; render(); },
   "title-sound": () => { turnSound(!soundEnabled()); showTitleSound(soundEnabled()); },
-  "title-btn": () => { showMenu = false; stepOut(); },
+  "title-btn": () => { showMenu = lessonAsked = false; stepOut(); },
   "restart-btn": () => { if (untouched()) return newRun(); showMenu = false; confirmRestart = true; render(); },
   "confirm-restart": () => newRun(), "play-again": () => newRun(), "first-run": () => newRun(),
   "close-rules": closeDialog, "close-stats": closeDialog, "stats-overlay": closeDialog, "keep-playing": closeDialog,
@@ -398,6 +405,7 @@ app.addEventListener("click", e => {
   if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card) : undefined;   // keyboard and screen readers
   // Anywhere on the castle is the way in, but for its cat and its lookout.
   if (!button && e.target.closest("#title")) return e.target.closest(".t-menu") || petted(e.target) ? undefined : enter();
+  if (e.detail && ["flee-btn", "weapon-btn"].includes(button?.id) && performance.now() - dialogClosedAt < UNSEEN_MS) return;
   ACTIONS[button ? button.id : e.target.id]?.();
 });
 

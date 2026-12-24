@@ -17,6 +17,9 @@
 .t-front{background-image:url("./assets/title/front_wide.png")}
 .tall .t-front{background-image:url("./assets/title/front_tall.png")}
 
+/* What was still playing in the room stays behind the castle. */
+body:has(#title) :is(#fx,#scene-title){visibility:hidden}
+
 /* The gate: the room shows through its bars, which hang a little raised. */
 .t-gate{overflow:hidden;pointer-events:none}
 .t-gate i{position:absolute;inset:0;background-size:100% 100%}
@@ -29,6 +32,9 @@
 /* A lit window for each run won: the castle wakes up as you beat it. */
 .t-windows i{background:linear-gradient(#fffaf0 0 calc(1px*var(--s)),#f6e3a4 0 60%,#cba352 0)}
 .t-cat{--bw:30;--bh:26;--f:0;background:url("./assets/title/cat.png") calc(-30px*var(--s)*var(--f)) 0/900% 100%}
+/* Only the cat itself is the cat: the doorway beside it is still the way in. */
+.t-cat{pointer-events:none}
+.t-cat b{position:absolute;inset:26% 0 0 24%;pointer-events:auto}
 .t-guard{--bw:28;--bh:32;--f:0;background:url("./assets/title/guard.png") calc(-28px*var(--s)*var(--f)) 0/700% 100%}
 
 /* The name and the way in. On an upright phone the buttons are where a thumb is. */
