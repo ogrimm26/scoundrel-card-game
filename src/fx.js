@@ -115,7 +115,9 @@ const timers = new Set();                 // plain timers: they run even if the 
 const beats = new Map();                  // timer -> step waiting for a moment; a tap plays it at once
 const stale = new Set();                  // animations that would show an old state; a tap finishes them
 const exits = new Map();                  // live monster copies -> their exit (a tap hurries it)
+const watches = new Set();                // the observers watching those copies, to stop on a new run
 let lastGame = null;
+let pendingThud = null;                   // a hit's thud still to come in the running pattern
 const wear = { weaponId: null, kills: 0 };
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -191,11 +193,17 @@ function flipbook(list, x, y, frameMs, scale = P) {
 // A tap: waiting beats play now, live monster copies start crumbling now, anything showing an old
 // state is finished, and the end screen shows. Short things already flying are left to finish.
 // Listening on window in the capture phase runs this before any listener on the page.
-export function skipFx() {
-  skipFlashes();
+function flushBeats() {
   const waiting = [...beats];
   beats.clear();
   waiting.forEach(([t, fn]) => { clearTimeout(t); safe(fn); });
+}
+
+export function skipFx() {
+  skipFlashes();
+  flushBeats();
+  if (pendingThud && performance.now() < pendingThud.at) vibrate([pendingThud.ms]);   // the blow's buzz, now
+  pendingThud = null;
   stale.forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
   stale.clear();
   if (layer) layer.querySelectorAll(".fx-stale").forEach((el) => el.remove());
@@ -210,6 +218,22 @@ export function skipFx() {
 if (typeof window !== "undefined") {
   window.addEventListener("pointerdown", skipFx, true);
   window.addEventListener("keydown", skipFx, true);
+}
+
+// Everything of the old run stops at once (a new run, or a reset): nothing waits, nothing is left.
+function clearAll() {
+  pendingThud = null;
+  beats.forEach((_, t) => clearTimeout(t));
+  beats.clear();
+  timers.forEach(clearTimeout);
+  timers.clear();
+  stale.forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
+  stale.clear();
+  [...watches].forEach((stop) => stop());
+  exits.clear();
+  skipFlashes();
+  if (layer) layer.replaceChildren();
+  if (typeof document !== "undefined") document.documentElement.style.removeProperty("--fx-end-delay");
 }
 
 // ---------- reading the page ----------
@@ -441,6 +465,19 @@ function dustOut(saved, kind = "potion") {
   removeAfter(g, 40 + 7 * 30);
 }
 
+// A copy of a monster's fight copy for the effects layer, without the classes the game reads or
+// animates (so the game never takes it for its own copy, and no hit or thud replays on it).
+const GAME_GHOST_CLASS = /^(grunt-ghost|tier-ghost|leaving|tier-hit.*|tier-thud.*|pressed|selected)$/;
+function cleanCopy(ghost) {
+  const copy = ghost.cloneNode(true);
+  [...copy.classList].filter((c) => GAME_GHOST_CLASS.test(c)).forEach((c) => copy.classList.remove(c));
+  copy.classList.add("fx-ghost");
+  copy.style.visibility = "";
+  copy.style.transition = "none";
+  getLayer().appendChild(copy);
+  return copy;
+}
+
 // A beaten skeleton. On the killing blow the player's strike lands on it: a slash for a weapon, a star
 // for bare hands, and on the grunt a one-frame white silhouette (ranks 6 to A flash in their own art).
 // Then the card crumbles into bone and violet specks and a small soul rises. Normally that starts as
@@ -460,23 +497,20 @@ function defeat(e, saved, weapon, blow, quick) {
   });
   let done = false;
   const unit = artPx(ghost);
-  const stop = () => { watch.disconnect(); exits.delete(ghost); };
+  const stop = () => { watch.disconnect(); exits.delete(ghost); watches.delete(stop); };
   const exit = (hurried = false) => {
     if (done) return;
     done = true;
     stop();
-    if (ghost.isConnected) {
-      ghost.style.transition = "none";
-      crumble(ghost, rect, DUST.bone, hurried ? { steps: 4, specks: 6, unit } : { unit });
-    } else if (quick) {
-      // A fast fight over a new card: the game drops its copy as the death ends, so a copy of that
-      // last frame crumbles in its place, quickly, on the effects layer (which no tap can hit).
-      const copy = ghost.cloneNode(true);
-      copy.classList.remove("leaving");
-      copy.classList.add("fx-ghost");
-      getLayer().appendChild(copy);
-      crumble(copy, rect, DUST.bone, { steps: 4, specks: 6, unit });
-      removeAfter(copy, 4 * 30 + 30);
+    // The game removes its own copy when it likes (at once on a tap, or as a fast room-ending fight
+    // ends), so the crumble runs on a clean copy of it on the effects layer, which no tap can hit,
+    // and the game's copy is hidden. If the game cleared it for another reason, the card bursts into specks.
+    // A fast fight's copy the game has just dropped still shows its last frame, so it stands in.
+    const copy = ghost.isConnected || quick ? cleanCopy(ghost) : null;
+    if (copy) {
+      if (ghost.isConnected) ghost.style.visibility = "hidden";
+      crumble(copy, rect, DUST.bone, hurried || quick ? { steps: 4, specks: 6, unit } : { unit });
+      removeAfter(copy, (hurried || quick ? 4 : 8) * 30 + 30);
     } else {
       for (let k = 0; k < 12; k++) {
         speck(rect.left + rect.width * ((k + 0.5) / 12), rect.top + rect.height * (0.45 + (k % 3) * 0.12),
@@ -491,6 +525,7 @@ function defeat(e, saved, weapon, blow, quick) {
   watch.observe(ghost, { attributes: true, attributeFilter: ["class"] });
   watch.observe(document.body, { childList: true });
   exits.set(ghost, exit);
+  watches.add(stop);
   setTimeout(stop, 8000);                            // not a fx timer: a tap must not keep it alive
 }
 
@@ -626,7 +661,7 @@ function deal(ids, clearRoom = false) {
     const el = cardEl(id);
     if (!el) return;
     const r = el.getBoundingClientRect();
-    getLayer().querySelectorAll(":scope > .fx-ghost").forEach((g) => { if (overlap(g.getBoundingClientRect(), r)) g.remove(); });
+    getLayer().querySelectorAll(":scope > .fx-ghost:not(.fx-flee)").forEach((g) => { if (overlap(g.getBoundingClientRect(), r)) g.remove(); });
     const delay = i * 20;
     const back = add("", r.left, r.top, "fx-back fx-stale");
     place(back, { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) });
@@ -663,6 +698,7 @@ function flee(ids, saved) {
     const s = saved.cards.get(id);
     const g = ghostCard(s);
     if (!g) return;
+    g.classList.add("fx-flee");             // the new cards are dealt into the same seats: keep these
     if (reducedMotion()) { removeAfter(g, 100); return; }
     frames(g, [0, 1, 2, 3].map((k) => ({ transform: `translateY(${P * 6 * k}px)`, opacity: k === 3 ? 0 : 1 })), 40, { delay: i * 15, fill: "both" });
     removeAfter(g, 160 + i * 15);
@@ -722,9 +758,10 @@ function mountHapticsToggle() {
 // at once. It is hidden with a one-frame opacity cut, so its button can still be focused.
 function holdEndScreen(ms) {
   document.documentElement.style.setProperty("--fx-end-delay", `${Math.round(ms)}ms`);
-  later(ms, focusEndScreen);
+  later(ms + 20, focusEndScreen);   // once it is visible, so it can take the focus
 }
 function focusEndScreen() {
+  if (document.activeElement?.closest?.(".end-modal")) return;
   document.querySelector(".end-modal button")?.focus({ preventScroll: true });
 }
 
@@ -748,8 +785,11 @@ export function playFx(game, saved = { cards: new Map() }) {
 
 function run(effects, prev, game, saved) {
   if (!effects.length) return;
+  if (effects[0].fresh) { stopVibration(); clearAll(); }   // a new run: the old one's effects stop
+  else flushBeats();                // a move made with no tap or key (a screen reader's click) ends the last one's wait
+  pendingThud = null;
   document.documentElement.classList.remove("fx-skipped");
-  document.documentElement.style.setProperty("--fx-end-delay", "0ms");
+  document.documentElement.style.removeProperty("--fx-end-delay");
   const max = game.maxHealth || 20;
   const motion = !reducedMotion();
   const has = (t) => effects.find((e) => e.type === t);
@@ -763,7 +803,9 @@ function run(effects, prev, game, saved) {
   // One vibration for the move, started at the tap: a hit is a contact tick now and its thud on the
   // blow, all in one pattern, so nothing waits on a timer and the next move simply replaces it.
   const pattern = hit && !has("lose") ? hitWithContact(hit.amount, impact) : hapticPattern(effects);
-  if (pattern) vibrate(withRoomCoda(pattern, effects));
+  if (pattern && vibrate(withRoomCoda(pattern, effects)) && pattern.length === 3 && hit) {
+    pendingThud = { at: performance.now() + pattern[0] + pattern[1], ms: pattern[2] };
+  }
 
   if (!has("flee")) slideSurvivors(prev, game, saved);
   for (const e of effects) {
@@ -825,12 +867,6 @@ export function resetFx() {
   lastGame = null;
   wear.weaponId = null;
   wear.kills = 0;
-  exits.clear();
   stopVibration();
-  beats.forEach((_, t) => clearTimeout(t));
-  beats.clear();
-  timers.forEach(clearTimeout);
-  timers.clear();
-  skipFx();
-  if (layer) layer.replaceChildren();
+  clearAll();
 }

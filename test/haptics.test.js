@@ -35,6 +35,9 @@ function phone({ active = true } = {}) {
   stub("navigator", { vibrate: (p) => { calls.push(p); return true; }, userActivation: { hasBeenActive: active }, userAgent: "Mozilla/5.0 (Linux; Android 14) Mobile" });
   stub("document", { visibilityState: "visible" });
   stub("localStorage", memoryStorage());
+  const win = { matchMedia: (q) => ({ matches: q === "(pointer: coarse)" }) };
+  win.self = win; win.top = win;
+  stub("window", win);
   return calls;
 }
 // A browser window: top-level unless framed, with a touch screen unless coarse is false.
@@ -198,8 +201,8 @@ test("stopVibration cancels with vibrate(0), and is safe anywhere", () => {
 
 test("haptics are usable only on a touch phone, in its own tab", () => {
   // Under node: no window, so never.
-  stub("window", undefined);
   phone();
+  stub("window", undefined);
   assert.equal(hapticsUsable(), false);
 
   phone();
@@ -252,4 +255,21 @@ test("the switch defaults to on when storage is missing or throws", () => {
   Object.defineProperty(globalThis, "localStorage", { get() { throw new Error("SecurityError"); }, configurable: true });
   assert.equal(hapticsEnabled(), true);
   assert.doesNotThrow(() => setHapticsEnabled(true));
+});
+
+test("vibrate stays quiet where there is no switch: a desktop, or the page in a frame", () => {
+  let calls = phone();
+  browserWindow({ coarse: false });
+  assert.equal(vibrate([30]), false);
+  assert.equal(stopVibration(), false);
+  assert.deepEqual(calls, []);
+  calls = phone();
+  browserWindow({ framed: true });
+  assert.equal(vibrate([30]), false);
+  assert.deepEqual(calls, []);
+});
+
+test("the room-clear coda only follows short patterns", () => {
+  assert.deepEqual(withRoomCoda([40], [{ type: "roomClear" }]), [40, 50, 30]);
+  assert.deepEqual(withRoomCoda([35, 45, 40], [{ type: "roomClear" }]), [35, 45, 40]);
 });

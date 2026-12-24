@@ -62,6 +62,8 @@ export function hapticPattern(effects) {
 export function withRoomCoda(pattern, effects) {
   if (!pattern || !Array.isArray(effects) || !effects.some((e) => e && e.type === "roomClear")) return pattern;
   if (pattern.length === 1 && pattern[0] === PATTERNS.tick[0]) return pattern;
+  // Only on short patterns, so the buzz is over before the next tap (a hit's pattern waits for its blow).
+  if (pattern.reduce((a, b) => a + b, 0) > 80) return pattern;
   return [...pattern, 50, 30];
 }
 
@@ -127,7 +129,7 @@ export function hapticsUsable() {
 
 // Stop any pattern that is still running. Safe anywhere; returns whether the browser took it.
 export function stopVibration() {
-  if (!hapticsSupported()) return false;
+  if (!hapticsUsable()) return false;
   if (globalThis.navigator.userActivation?.hasBeenActive === false) return false;   // nothing can be running yet
   try {
     return globalThis.navigator.vibrate(0) !== false;
@@ -138,7 +140,8 @@ export function stopVibration() {
 
 export function vibrate(pattern) {
   if (!Array.isArray(pattern) || !pattern.length) return false;
-  if (!hapticsSupported() || !hapticsEnabled()) return false;
+  // Only where the switch is shown (a phone, not framed): nowhere else can it be turned off.
+  if (!hapticsUsable() || !hapticsEnabled()) return false;
   // A buzz from a background tab would be confusing, and browsers drop vibrate before the first tap.
   if (globalThis.document?.visibilityState === "hidden") return false;
   const activation = globalThis.navigator.userActivation;
