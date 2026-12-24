@@ -1,7 +1,7 @@
 /* The Stats page, and the switches in How to play. In the dock's metal and the cards' colours. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-#app .stats-content{position:relative;max-height:min(72vh,600px);overflow:auto;overscroll-behavior:contain;padding:0 4px 0 0;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
+#app .stats-content{position:relative;max-height:min(72vh,600px);max-height:min(72vh,100dvh - 104px,600px);overflow:auto;overscroll-behavior:contain;padding:0 4px 0 0;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
 #app .stats-content:focus-visible{outline:2px solid var(--bone-light)}
 #app .stats-content .end-stats{margin:4px 0 14px}
 #app .end-stat>span,#app .stat-row{position:relative}
@@ -17,7 +17,7 @@
 #app .fall.out b{background:#cba352;box-shadow:inset 0 2px 0 #f6e3a4}
 #app .falls-axis{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:4px;margin-top:4px;white-space:nowrap}
 #app .falls-axis span:nth-child(1){grid-column:1/9}
-#app .falls-axis span:nth-child(2){grid-column:9/12;text-align:right}
+#app .falls-axis span:nth-child(2){grid-column:11;text-align:center}
 #app .falls-axis span:nth-child(3){justify-self:center;color:#cba352}
 
 #app .stats-content dl{margin:0}
@@ -29,10 +29,15 @@
 #app .figure i{font-style:normal;white-space:pre;color:var(--lavender);line-height:18px}
 #app .stats-note{margin:0;padding:10px 0 2px;border-top:2px solid #5a3c2c;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--lavender)}
 
+/* The address bar can take a third of a phone held sideways; the dialogs then end above it. */
+#app .rules-content{max-height:min(66vh,100dvh - 104px,560px)}
+#app .px-overlay{overflow:auto;place-items:safe center}
+
 /* ---- switches ---- */
 #app .rules-content li.switch-row{display:block;padding:0}
 #app .switch-row button{display:grid;grid-template-columns:32px minmax(0,1fr) 44px;gap:10px;align-items:center;width:100%;min-height:56px;padding:8px 0;border:0;background:none;color:var(--bone);text-align:left;
   font:400 var(--text)/1.15 "Jersey 10",sans-serif;cursor:pointer;touch-action:manipulation}
+#app .switch-row .px-icon{align-self:start}
 #app .switch-row small{display:block;font-size:inherit}
 #app .switch-row button:focus-visible{outline:2px solid var(--bone-light)}
 #app .px-switch{width:44px;height:24px;background:url("./assets/ui/switch.png") 0 0/88px 24px no-repeat;image-rendering:pixelated}
@@ -41,3 +46,6 @@
 #app .end-modal .choice-list{width:100%}
 #app .end-modal .end-stats{margin-bottom:0}
 #app .end-modal .choice-list.two{grid-template-columns:auto minmax(0,1fr)}
+
+/* The narrowest phones: three buttons beside the title. */
+@media(max-width:347px){#app .px-topbar{padding:6px 4px 0 6px;gap:4px}#app .px-topbar .top-actions{gap:2px}}

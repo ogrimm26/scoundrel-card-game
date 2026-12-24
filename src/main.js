@@ -8,7 +8,7 @@ import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
 import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
-  statsModalMarkup, lessonMarkup, lessonDoneMarkup, setSwitch, tutorialText, buzzText } from "./hud.js";
+  statsModalMarkup, lessonMarkup, lessonLine, lessonDoneMarkup, setSwitch, tutorialText, buzzText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
 import { vibrate, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
@@ -20,7 +20,7 @@ import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
 import { createRecord } from "./stats.js";
 import { statsMarkup } from "./stats-view.js";
-import { LESSON, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
+import { LESSON, GOAL, WEAPON, FLEE, tutorialGame, tutorialOn, setTutorialOn } from "./tutorial.js";
 import "./tutorial.css";
 import "./atmosphere.css";   // last, over ui.css and cards.css
 
@@ -114,7 +114,7 @@ function render() {
   const step = LESSON[lesson];
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
-  show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled));
+  show(part("hud"), hudMarkup(game, canFlee && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step, GOAL)));
   show(part("dialog"), showStats ? statsModalMarkup(statsMarkup())
     : showRules ? rulesModalMarkup(game, { tutorial: { on: tutorialOn(), now: untouched() }, buzz: hapticsUsable() ? hapticsEnabled() : null })
     : lesson !== null && !step ? lessonDoneMarkup() : confirmRestart ? confirmRestartMarkup()
@@ -155,7 +155,7 @@ function openDialog() {
   dialogId = id;
   if (id) record.pause(); else if (!document.hidden) record.resume();
   app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = Boolean(id); });
-  if (id) (overlay.querySelector("#keep-playing") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
+  if (id) (overlay.querySelector("#keep-playing, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
   else restoreFocus();
 }
 app.addEventListener("click", e => {
@@ -203,6 +203,7 @@ function point(step) {
   app.querySelectorAll(".pointer").forEach(el => el.remove());
   const el = step && (document.getElementById(step.tap) ?? app.querySelector(`[data-card="${step.tap}"]`));
   if (!el) return;
+  part("heard").textContent = step.say;
   el.classList.add("pointed");
   el.insertAdjacentHTML("beforeend", '<i class="pointer" aria-hidden="true"></i>');
 }
@@ -263,6 +264,8 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
 function newRun() {
   clearCopies();
   lesson = tutorialOn() ? 0 : null;
+  stepAt = performance.now();
+  part("heard").textContent = "";
   game = lesson === null ? createGame() : tutorialGame();
   record.start(lesson === null);
   sheathed = toggled = false;
@@ -306,9 +309,9 @@ window.addEventListener("pointerup", e => {
 });
 
 const closeDialog = () => {
+  const lessonNext = showRules && tutorialOn() && untouched();
   showRules = showStats = confirmRestart = false;
-  if (lesson === null && tutorialOn() && untouched()) return newRun();
-  render();
+  if (lessonNext) newRun(); else render();
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
 const ACTIONS = {

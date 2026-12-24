@@ -49,12 +49,14 @@ test("every step can be played, and what it says is what the rules do", () => {
   assert.deepEqual(at(FLEE).before.room.map((c) => rankLabel(c.rank)).sort(), ["A", "J", "K", "Q"]);
   assert.deepEqual(at(FLEE).after.deck.slice(-4).map((c) => c.id).sort(), at(FLEE).before.room.map((c) => c.id).sort());
   assert.equal(strikeLimit(at("♠-7").before), 7);
+  assert.equal(at("♠-7").cost, 1);
+  assert.equal(at("♥-7").before.health, 10);
+  assert.equal(strikeLimit(at("♦-8").after), Infinity);
   const two = at(WEAPON).before.room.find((c) => c.rank === 2);
   assert.ok(strikeLimit(resolveCard(at(WEAPON).before, two.id, "weapon")) < 2, "it could strike nothing after the 2");
   assert.equal(at("♣-2").cost, 2);
-  assert.equal(strikeLimit(at("♣-2").after), 6);
-  assert.equal(strikeLimit(at("♦-8").after), Infinity);
-  assert.equal(at("♦-8").after.status, "playing");
+  assert.equal(strikeLimit(at("♣-2").after), Infinity);
+  assert.equal(at("♣-2").after.status, "playing");
 });
 
 test("each step is short enough for three lines on a small phone", () => {

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, resolveCard, fleeRoom, isMonster } from "../src/game.js";
-import { createRecord, parseStats, loadStats, percent, duration, nemesis, closestFall, fallSteps, winRate, runsOf, STATS_KEY, IDLE_MS } from "../src/stats.js";
+import { createRecord, parseStats, loadStats, percent, duration, nemesis, closestFall, typicalFall, fallSteps, winRate, runsOf, STATS_KEY, IDLE_MS } from "../src/stats.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const at = (room, extra = {}) => ({ ...createGame(), deck: [], room, ...extra });
@@ -39,7 +39,7 @@ test("a death counts as a loss, by its killer and the cards left, and ends the s
   play(record, at([card("♠", 13), card("♥", 2)], { health: 5, deck: [card("♠", 4)] }), "♠-13");
   const s = stats();
   assert.deepEqual([s.won, s.lost, s.streak, s.bestStreak], [2, 1, 0, 2]);
-  assert.deepEqual(s.falls, { 2: 1 });
+  assert.deepEqual(s.falls, { 3: 1 });   // the killer still stands
   assert.deepEqual(s.killers, { 13: 1 });
   assert.equal(s.slain, 0);
 });
@@ -115,6 +115,8 @@ test("damaged or foreign saved text still gives a full record", () => {
     assert.equal(s.ms, 0);
     assert.deepEqual(Object.keys(s), Object.keys(empty));
   }
+  assert.deepEqual(parseStats('{"lost":1,"killers":{"99":1,"1":4,"13":2},"falls":{"0":1,"45":1}}').killers, { 13: 2 });
+  assert.equal(parseStats('{"won":1e300}').won, Number.MAX_SAFE_INTEGER);
   assert.equal(parseStats('{"won":3,"falls":{"12":2}}').falls[12], 2);
 });
 
@@ -149,8 +151,11 @@ test("random whole runs: every run lands in exactly one tally, and the counts ad
 });
 
 test("figures read plainly", () => {
-  assert.equal(percent(1 / 300), "under 1%");
+  assert.equal(percent(1 / 3000), "under 0.1%");
   assert.equal(percent(299 / 300), "over 99%");
+  assert.equal(percent(1 / 27), "3.7%");
+  assert.equal(percent(3 / 50), "6%");
+  assert.equal(percent(0.0996), "10%");
   assert.equal(percent(0), "0%");
   assert.equal(percent(1), "100%");
   assert.equal(winRate({ won: 1, lost: 2, left: 1 }), 0.25);
@@ -159,7 +164,10 @@ test("figures read plainly", () => {
   assert.deepEqual(nemesis({ killers: { 7: 2, 13: 2, 5: 1 } }), { rank: 13, times: 2 });
   assert.equal(nemesis({ killers: {} }), null);
   assert.equal(closestFall({ falls: { 12: 1, 3: 2 } }), 3);
-  const steps = fallSteps({ falls: { 43: 1, 40: 1, 39: 1, 0: 4 } });
+  assert.equal(typicalFall({ falls: { 30: 2, 12: 1, 3: 2 } }), 12);
+  assert.equal(typicalFall({ falls: { 30: 2, 12: 2 } }), 12);
+  assert.equal(typicalFall({ falls: {} }), null);
+  const steps = fallSteps({ falls: { 44: 1, 41: 1, 40: 1, 1: 4 } });
   assert.equal(steps.length, 11);
   assert.deepEqual([steps[0].n, steps[1].n, steps[10].n], [2, 1, 4]);
 });

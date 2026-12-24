@@ -4,7 +4,7 @@
 // What counts:
 // - A run starts with its first move (a card played or a room fled). Dealing again before that leaves no trace.
 // - A death is a loss. Leaving a run that has started, with New run, is "given up": its own tally, not a loss,
-//   but it does count against the win rate and ends a winning streak, so giving up never hides a bad run.
+//   but it does count against the win rate and ends a winning streak.
 // - A run cut off because the page closed is neither: nobody chose that. Its time and its fights still count.
 // - The lesson is dealt to teach, so none of it counts (main.js never starts a record for it).
 // - Time is time spent playing: not while the page is hidden or a dialog is open, and at most IDLE_MS for any
@@ -18,9 +18,9 @@ export const IDLE_MS = 60_000;
 export const DECK_SIZE = 44;
 
 const COUNTS = ["won", "lost", "left", "ms", "slain", "blocked", "healed", "streak", "bestStreak", "bestHealth"];
-const whole = (n) => Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-const tally = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {})
-  .filter(([k]) => /^\d+$/.test(k)).map(([k, n]) => [k, whole(n)]).filter(([, n]) => n));
+const whole = (n) => Number.isFinite(n) && n > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.floor(n)) : 0;
+const tally = (o, min, max) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {})
+  .filter(([k]) => /^\d+$/.test(k) && k >= min && k <= max).map(([k, n]) => [k, whole(n)]).filter(([, n]) => n));
 
 // Any saved text, however old or damaged, becomes a full record.
 export function parseStats(text) {
@@ -30,8 +30,8 @@ export function parseStats(text) {
     v: 1,
     ...Object.fromEntries(COUNTS.map((k) => [k, whole(saved[k])])),
     fastest: whole(saved.fastest) || null,   // ms of the quickest win
-    falls: tally(saved.falls),               // losses by how many cards were left
-    killers: tally(saved.killers)            // losses by the killer's rank
+    falls: tally(saved.falls, 1, DECK_SIZE),               // losses by how many cards were left
+    killers: tally(saved.killers, 2, 14)            // losses by the killer's rank
   };
 }
 
@@ -108,9 +108,7 @@ export function createRecord({ store = browserStore, now = () => performance.now
         });
         run = null;
       }
-    },
-    // Whether a run is under way that New run would give up.
-    get underWay() { return Boolean(run?.moves); }
+    }
   };
 }
 
@@ -119,10 +117,10 @@ export function createRecord({ store = browserStore, now = () => performance.now
 export const runsOf = (s) => s.won + s.lost + s.left;
 export const winRate = (s) => runsOf(s) ? s.won / runsOf(s) : null;
 
-// A share as a whole percentage that never rounds a win away, nor a loss.
+// A share as a percentage, to a tenth below 10%, where Scoundrel's win rates live. It never rounds a win away, nor a loss.
 export function percent(share) {
-  const p = Math.round(share * 100);
-  return share > 0 && p === 0 ? "under 1%" : share < 1 && p === 100 ? "over 99%" : `${p}%`;
+  const p = share * 100, shown = p < 9.95 ? Math.round(p * 10) / 10 : Math.round(p);
+  return p > 0 && shown === 0 ? "under 0.1%" : p < 100 && shown === 100 ? "over 99%" : `${shown}%`;
 }
 
 export function duration(ms) {
@@ -143,11 +141,18 @@ export const closestFall = (s) => {
   return left.length ? Math.min(...left) : null;
 };
 
-// Losses in steps of four cards, from the first room down: [{ from: 43, to: 40, n }, ... { from: 3, to: 0, n }].
+// The median loss, by cards left; of two middle ones, the better.
+export function typicalFall(s) {
+  const sorted = Object.entries(s.falls).map(([left, n]) => [Number(left), n]).sort((a, b) => a[0] - b[0]);
+  let half = sorted.reduce((sum, [, n]) => sum + n, 0) / 2;
+  return sorted.find(([, n]) => (half -= n) <= 0)?.[0] ?? null;
+}
+
+// Losses in steps of four cards, from the first room down: [{ from: 44, to: 41, n }, ... { from: 4, to: 1, n }].
 export const FALL_STEP = 4;
 export function fallSteps(s) {
   const steps = Array.from({ length: DECK_SIZE / FALL_STEP }, (_, i) => {
-    const from = DECK_SIZE - 1 - i * FALL_STEP;
+    const from = DECK_SIZE - i * FALL_STEP;
     return { from, to: from - FALL_STEP + 1, n: 0 };
   });
   for (const [left, n] of Object.entries(s.falls)) {

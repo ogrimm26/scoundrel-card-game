@@ -369,20 +369,20 @@ ICON_GRIDS = {
 }
 
 ICON_GRIDS |= {
-    # three brass bars on a base: the Stats page
+    # the Stats page's own chart: runs lost, and the brass one that got out
     "stats": [
         "................",
         "................",
         "..........443...",
         "..........432...",
         "..........432...",
-        "......443.432...",
-        "......432.432...",
-        "......432.432...",
-        "..443.432.432...",
-        "..432.432.432...",
-        "..432.432.432...",
-        "..321.321.321...",
+        "......EEd.432...",
+        "......ddb.432...",
+        "......ddb.432...",
+        "..EEd.ddb.432...",
+        "..ddb.ddb.432...",
+        "..ddb.ddb.432...",
+        "..bbe.bbe.321...",
         "................",
         "..ooooooooooo...",
         "................",
@@ -396,12 +396,12 @@ ICON_GRIDS |= {
         ".....iaaaai.....",
         "..o..iOooci..o..",
         ".o...ioooci...o.",
-        "..o..iooeci..o..",
-        ".o...iooeci...o.",
+        "..o..ioocci..o..",
+        ".o...ioccci...o.",
         "..o..ioccci..o..",
-        ".o...iccchi...o.",
+        ".o...icccci...o.",
         ".....iaaaai.....",
-        ".....iioiii.....",
+        ".....iiooii.....",
         ".....iiiiii.....",
         "................",
         "................",
@@ -418,7 +418,7 @@ def switch_frames():
             for x in range(x0, x0 + 9):
                 edge = x in (x0, x0 + 8) or y in (2, 9)
                 g[y][x] = "a" if edge else "O" if y == 3 and on else "o" if on else "i" if y < 7 else "c"
-        for x, y in ((x0 + 3, 5), (x0 + 5, 5), (x0 + 3, 6), (x0 + 5, 6)):
+        for x, y in ((x0 + 4, 5), (x0 + 4, 6)):
             g[y][x] = "r" if on else "f"
         return ["".join(r) for r in g]
     return one(False), one(True)

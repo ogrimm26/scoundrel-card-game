@@ -26,16 +26,19 @@ export function tutorialGame(random = Math.random) {
 export const WEAPON = "weapon-btn", FLEE = "flee-btn";
 
 // tap: the card to play, or the button to press. Every number in here is checked against the rules in the tests.
+// Three lines at most on a 360 px phone, so 100 characters.
 export const LESSON = [
-  { tap: "♣-5", say: "Skeletons strike back. With bare hands, the 5♣ costs you its full 5 health. Tap it." },
-  { tap: "♦-6", say: "Diamonds are weapons. Pick up the 6♦ and it takes 6 off every blow." },
-  { tap: "♠-9", say: "The number on a card is what it will cost. For the 9♠ that's now 3, not 9. Strike it." },
-  { tap: "♠-8", say: "The fourth card stayed. Your weapon killed a 9, so now it only strikes 8 or lower. Take the 8♠." },
-  { tap: "♥-7", say: "A red skull means the J♣ would kill you, so it asks for a second tap. Drink the 7♥ instead." },
-  { tap: "♥-3", say: "Only the first potion in a room heals. Spend the 3♥ anyway, and the J♣ waits for the next room." },
-  { tap: FLEE, say: "J, Q, K, A: too much. Before you touch a card you can flee, but never two rooms in a row." },
-  { tap: "♠-7", say: "Those four wait at the bottom now. Your weapon strikes 7 or lower, so work down: the 7♠ first." },
-  { tap: WEAPON, say: "Killing the 2♣ would leave your weapon nothing lower to strike. Tap it to put it away." },
-  { tap: "♣-2", say: "Now take the 2♣ with your bare hands. It costs 2, and your weapon stays good for 6 or lower." },
-  { tap: "♦-8", say: "A new weapon starts fresh and strikes anything. Take the 8♦, and that's the lesson." }
+  { tap: "♣-5", say: "Spades and clubs are monsters. The number by the heart is what you lose: 5 for the 5♣. Tap it." },
+  { tap: "♦-6", say: "Diamonds are weapons. Striking with the 6♦ takes 6 off the damage. Pick it up." },
+  { tap: "♠-9", say: "The 9♠ now costs 3, not 9. Strike it. Three cards clear a room, and the fourth stays." },
+  { tap: "♠-8", say: "Three more joined the 7♥. Your weapon killed a 9, so now it only strikes 8 or lower. Take the 8♠." },
+  { tap: "♥-7", say: "J is 11 and you have 10 health: the red skull means death. Hearts heal, so drink the 7♥." },
+  { tap: "♥-3", say: "Only a room's first potion heals, and never past 20. Spend the 3♥ to leave the J♣ for later." },
+  { tap: FLEE, say: "Q, K and A are 12, 13 and 14. Flee: only from an untouched room, and never twice in a row." },
+  { tap: "♠-7", say: "Those four went to the bottom. Your weapon now strikes 7 or lower, so the 7♠ costs 1. Take it." },
+  { tap: "♦-8", say: "A new weapon replaces the old one and can strike anything again. Take the 8♦." },
+  { tap: WEAPON, say: "Killing the 2♣ with it would leave it nothing lower to strike. Tap the weapon to put it away." },
+  { tap: "♣-2", say: "Now the 2♣ costs you 2, and your 8♦ can still strike anything. Fight it barehanded." }
 ];
+// What the dock says meanwhile.
+export const GOAL = "To win, clear all 44 cards with health left.";

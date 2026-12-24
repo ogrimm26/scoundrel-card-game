@@ -108,11 +108,12 @@ export function narration(game, sheathed, toggled = false) {
   return game.log[0];
 }
 
-export function hudMarkup(game, canFlee, sheathed, toggled) {
+// say replaces the line under the weapon (the lesson's).
+export function hudMarkup(game, canFlee, sheathed, toggled, say = null) {
   return `<section class="hud panel" aria-label="Your adventurer">
     ${healthMarkup(game)}
     ${armsMarkup(game, sheathed)}
-    <p class="narration" role="status">${rich(narration(game, sheathed, toggled))}</p>
+    <p class="narration" role="status">${say ?? rich(narration(game, sheathed, toggled))}</p>
     <button id="flee-btn" class="px-btn" ${canFlee ? "" : "disabled"}>${icon("flee")}<span>Flee</span></button>
   </section>`;
 }
@@ -135,9 +136,12 @@ const modal = (id, label, body, { close = null, cls = "" } = {}) =>
 
 // The lesson stands in the top bar's place, so the rest of the screen is the one the player will use.
 export function lessonMarkup(step) {
-  return `<header class="topbar lesson panel"><p role="status">${rich(step.say)}</p>
+  return `<header class="topbar lesson panel"><p>${rich(step.say)}</p>
     <button class="px-btn" id="skip-lesson"><span>Skip</span></button></header>`;
 }
+
+// On a phone held sideways there is no room up there, so the dock says it instead (tutorial.css shows one or the other).
+export const lessonLine = (step, goal) => `<span class="goal">${goal}</span><span class="say">${rich(step.say)}</span>`;
 
 // A switch as a whole row, so it is easy to hit. setSwitch() turns it in place, so the list keeps its scroll.
 const switchRow = (id, picture, name, on, text) => `<li class="switch-row"><button id="${id}" role="switch" aria-checked="${on}">${icon(picture)}<span><b>${name}</b><small>${text}</small></span><i class="px-switch" aria-hidden="true"></i></button></li>`;
@@ -167,7 +171,7 @@ export function rulesModalMarkup(game, { tutorial, buzz = null }) {
 
 export function confirmRestartMarkup() {
   return modal("confirm-overlay", "Start a new run", `<h2>Start a new run?</h2>
-    <p class="modal-copy">Your current run will be lost, and counted as given up.</p>
+    <p class="modal-copy">This run will count as given up.</p>
     <div class="choice-list two">
       <button class="px-btn" id="keep-playing"><span>Keep playing</span></button>
       <button class="px-btn primary" id="confirm-restart">${icon("restart")}<span>New run</span></button>

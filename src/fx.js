@@ -731,7 +731,7 @@ function holdEndScreen(ms) {
 }
 function focusEndScreen() {
   if (document.activeElement?.closest?.(".end-modal")) return;
-  document.querySelector(".end-modal button")?.focus({ preventScroll: true });
+  (document.querySelector("#play-again") ?? document.querySelector(".end-modal button"))?.focus({ preventScroll: true });
 }
 
 // ---------- the entry point ----------

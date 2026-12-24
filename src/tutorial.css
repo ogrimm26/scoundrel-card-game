@@ -7,12 +7,18 @@
 #app .pointed .grunt-flame{display:none}
 #app .room-cards .pointer{top:-36px}
 #app :is(.socket,.px-btn).pointed{position:relative}
-#app .pointer.hop{animation:pointer-hop .32s step-end}
+#app .px-btn.pointed{outline-offset:0}
+#app .arms:has(.socket.pointed) .hud-label:first-child{visibility:hidden}
+#app .narration .say{display:none}
+#app .pointer.hop{animation:pointer-hop .32s step-end,pointer-bob .8s step-end .32s infinite}
 @keyframes pointer-bob{50%{transform:translateY(4px)}}
 @keyframes pointer-hop{0%{transform:translateY(-8px)}25%{transform:translateY(4px)}50%{transform:translateY(-6px)}75%{transform:translateY(2px)}}
 #app .lesson-done .modal-copy{margin-top:4px}
 @media(orientation:landscape) and (max-height:520px){
-  #app:has(.lesson){grid-template-rows:auto minmax(0,1fr)}
-  #app .topbar.lesson{max-width:760px;margin-top:2px;min-height:0}
+  #app .lesson p,#app .narration .goal{display:none}
+  #app .narration .say{display:inline}
+  #app .topbar.lesson{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto auto;display:block;width:auto;min-height:0;margin:6px 8px 0 0;padding:0;border:0}
+  #app #skip-lesson{padding-left:0;padding-right:0}
 }
+@media(max-width:347px){#app .topbar.lesson{gap:4px}#app #skip-lesson{padding-left:0;padding-right:0}}
 @media(prefers-reduced-motion:reduce){#app .pointer{animation:none!important}}
