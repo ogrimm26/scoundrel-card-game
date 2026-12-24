@@ -31,6 +31,7 @@ export function createGame(random = Math.random) {
     maxHealth: 20,
     weapon: null,
     weaponLastKill: null,
+    weaponKills: [],
     potionsUsed: false,
     fledLastRoom: false,
     roomsCleared: 0,
@@ -85,6 +86,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
     state.health -= damage;
     if (useWeapon) {
       state.weaponLastKill = card.rank;
+      state.weaponKills = [...(state.weaponKills ?? []), card];
       note(state, damage === 0
         ? `Your ${cardName(state.weapon)} dispatches the ${cardName(card)} without a scratch.`
         : `You strike with ${cardName(state.weapon)}. The ${cardName(card)} deals ${damage} damage.`);
@@ -102,6 +104,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
     if (state.weapon) state.discard.push(state.weapon);
     state.weapon = card;
     state.weaponLastKill = null;
+    state.weaponKills = [];
     note(state, `You equip the ${cardName(card)}. Your previous weapon is abandoned.`);
   }
 

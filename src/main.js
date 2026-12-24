@@ -1,17 +1,30 @@
-import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon, remainingCards } from "./game.js";
+import { createGame, resolveCard, fleeRoom, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { fightClips } from "./grunt.js";
-import { gruntFrame, gruntArt, playGruntFight } from "./grunt-view.js";
+import { gruntFrame, gruntArt, playGruntFight, dropGruntFights } from "./grunt-view.js";
 import { potionCardArt } from "./potion-view.js";
 import { skeletonArt, tierClips } from "./skeleton.js";
-import { tierArt, playTierFight } from "./skeleton-view.js";
-import { gothicIndex, gothicText } from "./gothic.js";
+import { tierArt, playTierFight, dropTierFights } from "./skeleton-view.js";
+import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
+import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, fightModalMarkup, rulesModalMarkup, confirmRestartMarkup, endModalMarkup } from "./hud.js";
+import { canStrike, damageFrom, tapMode } from "./arms.js";
+import { SEATS, seatCards, emptySeat } from "./seats.js";
+import { updateScene } from "./scene-view.js";
+import "./ui.css";
+import { weaponArt } from "./weapon.js";
+import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
+import "./cards.css";
 
 let game = createGame();
 let selected = null;
 let showRules = false;
-let suppressCardClick = false;
+let confirmRestart = false;
+let seats = [];
+let sheathed = false;   // the weapon is put away: taps fight barehanded
+let toggled = false;    // ... and that was the last thing done
+let dealtAt = 0;        // when cards were last dealt, and which
+let dealt = [];
 const app = document.querySelector("#app");
 
 function cardArt(card) {
@@ -27,24 +40,19 @@ function cardArt(card) {
       <rect x="3" y="13" width="10" height="2" fill="#292a25"/>
     </svg>`;
   }
-  if (isPotion(card)) return potionCardArt(card);
-  return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-    <rect x="7" y="1" width="2" height="10" fill="#dce4dc"/><rect x="6" y="3" width="4" height="6" fill="#f1e8c9"/>
-    <rect x="3" y="10" width="10" height="2" fill="#9b7044"/><rect x="7" y="12" width="2" height="3" fill="#9b7044"/>
-    <rect x="5" y="11" width="6" height="1" fill="#e1c18a"/><rect x="6" y="2" width="4" height="1" fill="#fff7dc"/>
-  </svg>`;
+  return potionCardArt(card);
 }
 
 function cardMarkup(card, index) {
   const monster = isMonster(card);
   const type = monster ? "MONSTER" : isPotion(card) ? "POTION" : "WEAPON";
   const tone = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
-  const disabled = game.status !== "playing" || selected !== null;
-  const gesture = monster ? "Swipe right: strike · left: brace" : isPotion(card) ? "Swipe up: drink" : "Swipe up: equip";
+  const disabled = game.status !== "playing";
   const skeleton = skeletonArt(card);
+  const weapon = weaponArt(card);
   const cornerTop = `<span class="corner">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
   const cornerBottom = `<span class="corner bottom">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
-  const open = `<button class="playing-card ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton ? " skeleton-card" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${cardName(card)}, ${type.toLowerCase()}. ${gesture}">`;
+  const open = `<button class="playing-card ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""} ${selected === card.id ? "selected" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}`;
   if (skeleton) {
     // Skeleton monsters: the pixel card frame, the animated skeleton centred, gothic indexes.
     const art = skeleton.kind === "grunt" ? gruntArt(skeleton.weapon) : tierArt(skeleton.rank);
@@ -54,6 +62,7 @@ function cardMarkup(card, index) {
     ${cornerBottom}
   </button>`;
   }
+  if (weapon) return `${open}${cornerTop}<span class="card-center">${weaponCardArt(card)}</span>${cornerBottom}</button>`;
   return `${open}
     ${cornerTop}
     ${cardArt(card)}
@@ -63,140 +72,184 @@ function cardMarkup(card, index) {
   </button>`;
 }
 
-function render() {
-  const hpPct = game.health / game.maxHealth * 100;
-  const roomFull = game.room.length === 4;
-  app.innerHTML = `
-    <div class="ambient"></div>
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="Scoundrel home"><span class="brand-mark">S</span><span>SCOUNDREL<small>A DUNGEON IN 44 CARDS</small></span></a>
-      <div class="top-actions"><button class="text-button" id="rules-btn">HOW TO PLAY</button><button class="icon-button" id="restart-btn" aria-label="Restart game" title="New run">↻</button></div>
-    </header>
-    <main class="game-shell">
-      <section class="intro"><div class="eyebrow"><span></span> THE DESCENT BEGINS</div><h1>Fortune favours<br><em>the reckless.</em></h1><p>One deck. Forty-four cards. One way out.</p></section>
-      <section class="status-row">
-        <div class="stat health-stat"><div class="stat-head"><span>VITALITY</span><b class="gothic-health" role="img" aria-label="${game.health} of 20 health">${gothicText(`${game.health}/20`)}</b></div><div class="health-track"><i style="width:${hpPct}%"></i></div></div>
-        <div class="stat"><span>YOUR BLADE</span><b>${game.weapon ? `${cardName(game.weapon)} <small>· ${game.weapon.rank} power${game.weaponLastKill === null ? "" : ` · bound below ${game.weaponLastKill}`}</small>` : '<small class="muted">Unarmed</small>'}</b></div>
-        <div class="stat"><span>DUNGEON</span><b>${remainingCards(game)} <small>cards left</small></b></div>
-      </section>
-      <section class="room-section">
-        <div class="room-heading"><div><span class="eyebrow">CURRENT ENCOUNTER</span><h2>The room <span>${game.room.length}/4</span></h2></div><div class="room-progress"><i style="width:${(4-game.room.length)/4*100}%"></i></div></div>
-        <div class="room-table">
-          <div class="room-cards">${game.room.map(cardMarkup).join("") || '<div class="empty-room">The corridor stretches into darkness…</div>'}</div>
-          <div class="table-caption"><span>CHOOSE YOUR FATE</span><span>${game.room.length > 1 ? `${game.room.length-1} MORE TO RESOLVE` : "ROOM COMPLETE"}</span></div>
-        </div>
-        <div class="room-controls"><span class="hint">${game.deck.length === 0 ? "Final descent: clear every remaining threat." : game.fledLastRoom ? "You cannot flee two rooms in succession." : "Swipe monsters right to strike or left to brace. Swipe potions and weapons up."}</span><button id="flee-btn" class="flee-button" ${!roomFull || game.fledLastRoom || game.status !== "playing" ? "disabled" : ""}>↗ &nbsp; FLEE THIS ROOM</button></div>
-      </section>
-      <section class="lower-grid">
-        <div class="action-panel">
-          <div class="panel-heading"><span class="eyebrow">YOUR ADVENTURER</span><span class="live-dot">IN THE DUNGEON</span></div>
-          <div class="adventurer-row">
-            <div class="weapon-slot">${game.weapon ? `<div class="mini-card ${game.weapon.suit === "♦" ? "red" : ""}" role="img" aria-label="${cardName(game.weapon)}">${gothicIndex(rankLabel(game.weapon.rank), game.weapon.suit)}</div>` : '<div class="weapon-empty">—</div>'}</div>
-            <div><strong>${game.weapon ? "Armed and dangerous" : "No weapon equipped"}</strong><p>${game.weapon ? game.weaponLastKill === null ? "Your blade is fresh. It can take on any monster." : `Last kill: ${game.weaponLastKill}. Only weaker monsters can be fought with it.` : "A weapon might be hiding in the next room."}</p></div>
-          </div>
-          <div class="rule-note"><span>✦</span> A weapon can only fight monsters weaker than its last kill.</div>
-        </div>
-        <div class="log-panel"><div class="panel-heading"><span class="eyebrow">FIELD NOTES</span><span class="log-count">${game.roomsCleared} ROOMS CLEARED</span></div><div class="log-list">${game.log.slice(0,4).map((line,i)=>`<p class="${i===0?"latest":""}">${line}</p>`).join("")}</div></div>
-      </section>
-      <footer><span>SCoundrel <i>·</i> A solo card adventure</span><span>NO LUCK WITHOUT RISK</span></footer>
-    </main>
-    ${selected ? actionModal() : ""}
-    ${showRules ? rulesModal() : ""}
-    ${game.status !== "playing" ? endModal() : ""}
-  `;
-  bind();
+// The page is built once. Each render then rewrites only the parts whose markup changed, so a tap costs
+// little and the cards that stay on the table keep moving without a restart.
+app.innerHTML = `<div class="part" data-part="top"></div>
+  <main class="game-shell">
+    <section class="room-table"><div class="room-cards">${'<div class="part" data-part="seat"></div>'.repeat(SEATS)}</div></section>
+    <div class="part" data-part="hud"></div>
+  </main>
+  <div class="part" data-part="dialog"></div>`;
+const part = name => app.querySelector(`[data-part="${name}"]`);
+const places = [...app.querySelectorAll('[data-part="seat"]')];
+const shown = new Map();
+function show(el, html) {
+  if (shown.get(el) === html) return;
+  shown.set(el, html);
+  el.innerHTML = html;
 }
+
+function render() {
+  const canFlee = game.room.length === 4 && !game.fledLastRoom && game.status === "playing";
+  const before = seats;
+  rememberFocus();
+  seats = seatCards(before, game.room);
+  const fresh = seats.filter((card, i) => card && card.id !== before[i]?.id).map(card => card.id);
+  if (fresh.length) { dealt = fresh; dealtAt = performance.now(); }
+  show(part("top"), topbarMarkup(game));
+  seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
+  show(part("hud"), hudMarkup(game, canFlee, sheathed, toggled));
+  show(part("dialog"), selected ? actionModal() : showRules ? rulesModalMarkup(game) : confirmRestart ? confirmRestartMarkup()
+    : game.status !== "playing" ? endModalMarkup(game) : "");
+  wakeWeapons(app);
+  openDialog();
+  updateScene(game);
+}
+
+// Rewriting a part takes the focus from the button in it. For keyboards and screen readers, put it back on the
+// same button, or on the next card when that one is gone.
+let focused = null;
+function rememberFocus() {
+  const el = document.activeElement;
+  if (el?.matches(".topbar button, .game-shell button")) focused = { id: el.id, seat: places.findIndex(place => place.contains(el)) };
+  else if (!dialogId) focused = null;
+}
+function restoreFocus() {
+  if (!focused || app.contains(document.activeElement)) return;
+  const cards = [...places.slice(focused.seat), ...places].map(place => place.querySelector("button"));
+  const el = focused.id ? document.getElementById(focused.id) : cards.find(Boolean);
+  (el && !el.disabled ? el : cards.find(Boolean))?.focus({ preventScroll: true });
+}
+
+// While a dialog is open, the game behind it can't be reached and its safe choice has the focus. A second tap of
+// a double tap must not land on a dialog that the first one opened, nor on the card behind one that it closed.
+const SETTLE_MS = 300, DEADLY_SETTLE_MS = 500;
+let dialogId = null;
+let dialogOpenedAt = 0;
+let dialogClosedAt = 0;
+function openDialog() {
+  const overlay = part("dialog").firstElementChild;
+  const id = overlay?.id ?? null;
+  if (id === dialogId) return restoreFocus();
+  if (id) dialogOpenedAt = performance.now(); else dialogClosedAt = performance.now();
+  dialogId = id;
+  app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = Boolean(id); });
+  if (id) (overlay.querySelector("#cancel-action, #keep-playing") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
+  else restoreFocus();
+}
+app.addEventListener("click", e => {
+  if (e.detail === 0 || !e.target.closest(".overlay")) return;
+  const settle = e.target.closest("[data-mode]") ? DEADLY_SETTLE_MS : SETTLE_MS;
+  if (performance.now() - dialogOpenedAt < settle) e.stopPropagation();
+}, true);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.querySelector("#cancel-action, #close-rules, #keep-playing")?.click();
+  if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
+});
 
 function actionModal() {
   const card = game.room.find(c=>c.id===selected);
-  if (!card) return "";
-  if (isMonster(card)) {
-    const canWeapon = game.weapon && (game.weaponLastKill === null || card.rank < game.weaponLastKill);
-    const damage = canWeapon ? Math.max(0,card.rank-game.weapon.rank) : card.rank;
-    return `<div class="overlay" id="action-overlay"><div class="modal"><button class="modal-close" id="cancel-action">×</button><span class="eyebrow">A MONSTER APPROACHES</span><h2>How will you fight?</h2><p class="modal-copy">The ${cardName(card)} has ${card.rank} strength.</p><div class="choice-list">${canWeapon ? `<button class="choice" data-mode="weapon"><span class="choice-icon">⚔</span><span><b>Strike with your weapon</b><small>${damage} damage · ${cardName(game.weapon)} (${game.weapon.rank} power)</small></span><strong>→</strong></button>` : ""}<button class="choice" data-mode="bare"><span class="choice-icon">✦</span><span><b>Fight barehanded</b><small>${card.rank} damage · ${canWeapon ? "Preserve your weapon's binding" : "No usable weapon"}</small></span><strong>→</strong></button></div></div></div>`;
-  }
-  return `<div class="overlay" id="action-overlay"><div class="modal"><span class="eyebrow">${isPotion(card)?"A MOMENT OF RESPITE":"A NEW WEAPON"}</span><h2>${isPotion(card)?"Drink this potion?":"Equip this weapon?"}</h2><p class="modal-copy">${isPotion(card) ? game.potionsUsed ? "You have already used a potion this room. This one will have no effect." : `Recover up to ${card.rank} health.` : `This ${card.rank}-power weapon will replace your current weapon.`}</p><div class="choice-list"><button class="choice" id="confirm-card"><span class="choice-icon">${isPotion(card)?"♥":"♦"}</span><span><b>${isPotion(card)?"Drink potion":"Equip weapon"}</b><small>Resolve this card</small></span><strong>→</strong></button><button class="choice secondary" id="cancel-action"><span><b>Not yet</b><small>Return to the room</small></span></button></div></div></div>`;
+  return card ? fightModalMarkup(game, card) : "";
 }
 
-function rulesModal() {
-  return `<div class="overlay" id="rules-overlay"><div class="modal rules-modal"><button class="modal-close" id="close-rules">×</button><span class="eyebrow">THE SURVIVOR'S HANDBOOK</span><h2>Rules of the dungeon</h2><div class="rules-content"><p><b>THE ROOM</b> Four cards are dealt. Resolve any three in any order; the fourth joins the next room.</p><p><b>MONSTERS · ♠ ♣</b> Fight barehanded and take their full value in damage, or use a weapon if its binding allows it.</p><p><b>WEAPONS · ♦</b> Equip a weapon to reduce damage by its value. After a weapon kills a monster, it can only fight monsters of strictly lower value. A new weapon resets the binding.</p><p><b>POTIONS · ♥</b> Heal by their value, up to 20 HP. Only the first potion in each room works.</p><p><b>FLEE</b> Return all four cards to the bottom of the dungeon. You cannot flee two rooms in a row.</p><p><b>VICTORY</b> Clear the entire dungeon without losing all your health.</p></div></div></div>`;
-}
+// Fight copies still playing from the last room would cover the new cards.
+const clearCopies = () => { dropGruntFights(); dropTierFights(); };
 
-function endModal() {
-  const won = game.status === "won";
-  return `<div class="overlay"><div class="modal end-modal"><span class="eyebrow">${won?"DUNGEON CLEARED":"THE END OF THE DESCENT"}</span><h2>${won?"You made it out.":"The dungeon wins."}</h2><p class="modal-copy">${won?"Against all odds, you survived all 44 cards.":"Your adventure ends here. Every run teaches you something."}</p><div class="end-score"><b>${game.health}</b><span>FINAL HEALTH</span></div><button class="primary-button" id="play-again">↻ &nbsp; PLAY AGAIN</button></div></div>`;
-}
-
-// Resolve a monster. The game state moves on at once; the skeleton's attack and death then play on a
-// copy of its card that ignores the pointer, so input is never blocked (see grunt-view.js).
-function fightMonster(cardId, mode) {
+// Play a card at once. A monster is struck with the weapon or fought barehanded; only a fight that would
+// kill the player stops to ask first. The game state moves on immediately, and the skeleton's attack and
+// death then play on a copy of its card that ignores the pointer, so input is never blocked.
+function play(cardId, { mode = null, asked = false } = {}) {
   const card = game.room.find(c => c.id === cardId);
-  if (!card) return;
+  if (!card || game.status !== "playing") return;
+  toggled = false;
+  if (!isMonster(card)) {
+    if (isWeapon(card)) sheathed = false;
+    const rooms = game.roomsCleared;
+    game = resolveCard(game, cardId);
+    if (game.roomsCleared > rooms) clearCopies();
+    render();
+    return;
+  }
+  const used = (mode ?? tapMode(game, card, sheathed)) === "weapon" && canStrike(game, card) ? "weapon" : "bare";
+  if (!asked && damageFrom(game, card, used) >= game.health) { selected = cardId; render(); return; }
   const cardEl = document.querySelector(`[data-card="${cardId}"]`);
-  const canWeapon = game.weapon && (game.weaponLastKill === null || card.rank < game.weaponLastKill);
-  const used = mode === "weapon" && canWeapon ? "weapon" : "bare";
   const before = game;
   game = resolveCard(game, cardId, used);
   selected = null;
+  const refilled = game.roomsCleared > before.roomsCleared && game.room.length > 0;   // a new card lies in its place
+  if (refilled) clearCopies();
   const art = skeletonArt(card);
-  if (art?.kind === "grunt") playGruntFight(cardEl, art.weapon, fightClips(before, game, card));
-  else if (art?.kind === "tier") playTierFight(cardEl, tierClips(before, game, card));
+  if (art?.kind === "grunt") playGruntFight(cardEl, art.weapon, fightClips(before, game, card), refilled);
+  else if (art?.kind === "tier") playTierFight(cardEl, tierClips(before, game, card), refilled);
   render();
-  showImpact(used === "weapon" ? "slash" : "block", used === "weapon" ? "STRIKE!" : "BRACE!");
 }
 
-function resolveGesture(cardId, direction) {
-  const card = game.room.find(c => c.id === cardId);
-  if (!card) return;
-  if (isMonster(card)) return fightMonster(cardId, direction === "right" ? "weapon" : "bare");
-  game = resolveCard(game, cardId);
+function newRun() {
+  clearCopies();
+  game = createGame();
   selected = null;
+  sheathed = toggled = false;
+  confirmRestart = false;
+  seats = [];
   render();
-  showImpact(isPotion(card) ? "heal" : "equip", isPotion(card) ? "RESTORED" : "EQUIPPED");
 }
 
-function showImpact(kind, label) {
-  const layer = document.createElement("div");
-  layer.className = `impact impact-${kind}`;
-  layer.innerHTML = `<span>${kind === "slash" ? "⚔" : kind === "block" ? "⬡" : kind === "heal" ? "✦" : "✧"}</span><b>${label}</b>`;
-  document.querySelector(".room-table")?.append(layer);
-  setTimeout(() => layer.remove(), 850);
-}
+const SWIPE_PX = 48;
+const UNSEEN_MS = 200;   // the second tap of a double tap must not play a card that was dealt under the finger
+const presses = new Map();   // the presses on cards that are under way, one for each finger
 
-function bind() {
-  document.querySelectorAll("[data-card]").forEach(el => {
-    el.addEventListener("click", () => { if (suppressCardClick) { suppressCardClick = false; return; } selected = el.dataset.card; render(); });
-    let startX = 0, startY = 0;
-    el.addEventListener("pointerdown", e => { startX = e.clientX; startY = e.clientY; el.dataset.dragging = "1"; });
-    el.addEventListener("pointerup", e => {
-      if (el.dataset.dragging !== "1") return;
-      delete el.dataset.dragging;
-      const dx = e.clientX - startX, dy = e.clientY - startY;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return;
-      e.preventDefault();
-      suppressCardClick = true;
-      setTimeout(() => { suppressCardClick = false; }, 350);
-      const card = game.room.find(c => c.id === el.dataset.card);
-      if (!card) return;
-      if (isMonster(card)) resolveGesture(card.id, dx > 0 ? "right" : "left");
-      else if (dy < 0) resolveGesture(card.id, "up");
-      else { selected = card.id; render(); }
-    });
-    el.addEventListener("pointercancel", () => delete el.dataset.dragging);
+// A fight copy may still cover the card dealt beneath it. A tap there only clears the copy away. This runs on
+// window, before the copies' own listeners on document remove them.
+let covered = false;
+window.addEventListener("pointerdown", e => {
+  covered = [...document.querySelectorAll(".grunt-ghost")].some(copy => {
+    const r = copy.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   });
-  document.querySelectorAll("[data-mode]").forEach(el => el.addEventListener("click", () => fightMonster(selected, el.dataset.mode)));
-  document.getElementById("confirm-card")?.addEventListener("click", () => {
-    const card = game.room.find(c => c.id === selected);
-    game = resolveCard(game, selected); selected = null; render();
-    showImpact(card && isPotion(card) ? "heal" : "equip", card && isPotion(card) ? "RESTORED" : "EQUIPPED");
-  });
-  document.querySelectorAll("#cancel-action").forEach(el => el.addEventListener("click", () => { selected = null; render(); }));
-  document.getElementById("flee-btn")?.addEventListener("click", () => { game = fleeRoom(game); render(); });
-  document.getElementById("restart-btn")?.addEventListener("click", () => { if (confirm("Start a new run? Your current adventure will be lost.")) { game = createGame(); selected = null; render(); } });
-  document.getElementById("play-again")?.addEventListener("click", () => { game = createGame(); selected = null; render(); });
-  document.getElementById("rules-btn")?.addEventListener("click", () => { showRules = true; render(); });
-  document.getElementById("close-rules")?.addEventListener("click", () => { showRules = false; render(); });
-  document.getElementById("rules-overlay")?.addEventListener("click", e => { if (e.target.id === "rules-overlay") { showRules = false; render(); } });
-}
+}, true);
+app.addEventListener("pointerdown", e => {
+  const id = e.target.closest("[data-card]")?.dataset.card;
+  const unseen = covered || performance.now() - dialogClosedAt < UNSEEN_MS
+    || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
+  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY });
+});
+window.addEventListener("pointercancel", e => { presses.delete(e.pointerId); });
+// Cards act when the finger lifts, with no wait for the browser's click. Up to SWIPE_PX of slip is still a tap.
+window.addEventListener("pointerup", e => {
+  const press = presses.get(e.pointerId);
+  presses.delete(e.pointerId);
+  if (!press || dialogId) return;
+  const { id, x, y } = press;
+  const dx = e.clientX - x, dy = e.clientY - y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id);
+  const monster = "♠♣".includes(id[0]);
+  if (monster && Math.abs(dx) > Math.abs(dy)) play(id, { mode: dx > 0 ? "weapon" : "bare" });
+  else if (!monster && -dy > Math.abs(dx)) play(id);
+});
+
+const closeDialog = () => { selected = null; showRules = false; confirmRestart = false; render(); };
+const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
+const ACTIONS = {
+  "weapon-btn": () => { sheathed = !sheathed; toggled = true; render(); },
+  "flee-btn": () => { clearCopies(); toggled = false; game = fleeRoom(game); render(); },
+  "rules-btn": () => { showRules = true; render(); },
+  "restart-btn": () => { if (untouched()) return newRun(); confirmRestart = true; render(); },
+  "confirm-restart": newRun, "play-again": newRun,
+  "cancel-action": closeDialog, "close-rules": closeDialog, "keep-playing": closeDialog,
+  "action-overlay": closeDialog, "rules-overlay": closeDialog, "confirm-overlay": closeDialog   // the dimmed backdrop
+};
+app.addEventListener("click", e => {
+  const button = e.target.closest("button");
+  if (button?.dataset.mode) return play(selected, { mode: button.dataset.mode, asked: true });
+  if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card) : undefined;   // keyboard and screen readers
+  ACTIONS[button ? button.id : e.target.id]?.();
+});
+
+// Every button goes down the moment it is touched, before the finger lifts.
+const press = e => e.target.closest?.("button:not(:disabled)")?.classList.add("pressed");
+const release = () => document.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
+document.addEventListener("pointerdown", press, true);
+document.addEventListener("pointerup", release, true);
+document.addEventListener("pointercancel", release, true);
 
 render();
