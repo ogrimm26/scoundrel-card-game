@@ -45,10 +45,10 @@ const SUIT_CLASS = { "♠": "suit-spade", "♣": "suit-club", "♥": "suit-heart
 export const suitClass = (card) => SUIT_CLASS[card.suit];
 
 // A monster's face (the top of its own sprite) with its rank and suit.
-const faceMarkup = (card) => {
+export const faceMarkup = (card, index = true) => {
   const art = skeletonArt(card);
-  return `<span class="portrait ${suitClass(card)}">${art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank)}</span>
-    <span class="index">${gothicIndex(rankLabel(card.rank), card.suit)}</span>`;
+  return `<span class="portrait ${suitClass(card)}">${art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank)}</span>${index
+    ? `<span class="index">${gothicIndex(rankLabel(card.rank), card.suit)}</span>` : ""}`;
 };
 
 // What a tap on a card does to your health, shown on the card, so one tap is all it takes. A skull stands
@@ -136,22 +136,13 @@ export function topbarMarkup(game) {
 const modal = (id, label, body, { close = null, cls = "" } = {}) =>
   `<div class="overlay px-overlay" id="${id}"><div class="modal px-modal ${cls}" role="dialog" aria-modal="true" aria-label="${label}">${body}${close ? `<button class="px-btn icon-only modal-close" id="${close}" aria-label="Close">${icon("close")}</button>` : ""}</div></div>`;
 
-// The lesson stands in the top bar's place, so the rest of the screen is the one the player will use.
-export function lessonMarkup(step) {
-  return `<header class="topbar lesson panel"><p>${rich(step.say)}</p>
-    <button class="px-btn" id="skip-lesson"><span>Skip</span></button></header>`;
-}
-
-// On a phone held sideways there is no room up there, so the dock says it instead (tutorial.css shows one or the other).
-export const lessonLine = (step, goal) => `<span class="goal">${goal}</span><span class="say">${rich(step.say)}</span>`;
-
 // A switch as a whole row, so it is easy to hit. setSwitch() turns it in place, so the list keeps its scroll.
 const switchRow = (id, picture, name, on, text) => `<li><button id="${id}" role="switch" aria-checked="${on}">${icon(picture)}<span><b>${name}</b><small>${text}</small></span><i class="px-switch" aria-hidden="true"></i></button></li>`;
 export function setSwitch(button, on, text) {
   button.setAttribute("aria-checked", String(on));
   button.querySelector("small").textContent = text;
 }
-export const tutorialText = (on, now) => !on ? "Off. Learn by playing, one tap at a time."
+export const tutorialText = (on, now) => !on ? "Off. A hand shows you how to play."
   : now ? "On. It starts when you close this." : "On. It starts with your next run.";
 export const soundText = (on) => on ? "On. Blows, blades and bones." : "Off.";
 export const buzzText = (on) => on ? "On. Blows you can feel." : "Off.";
@@ -215,9 +206,4 @@ export function endModalMarkup(game, run) {
 
 export const statsModalMarkup = (body) => modal("stats-overlay", "Stats", body, { close: "close-stats", cls: "stats-modal" });
 
-export function lessonDoneMarkup() {
-  return modal("lesson-overlay", "You know the rules", `<span class="end-emblem">${icon("sword")}</span>
-    <h2>You know the rules</h2>
-    <p class="modal-copy">Clear all 44 cards and you get out alive. Most runs don't. The next one is shuffled, and it counts.</p>
-    <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("restart")}<span>Start a real run</span></button></div>`, { cls: "end-modal lesson-done" });
-}
+export const lessonDoneMarkup = (body) => modal("lesson-overlay", "You have seen the game. Your turn", body, { cls: "end-modal lesson-done" });

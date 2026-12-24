@@ -154,3 +154,14 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - A blow is as long as its damage is high. One that leaves you at 5 health or less ends on a heartbeat.
 - It never holds up a tap. The next move replaces whatever is left, and a tap brings a blow still on its way forward.
 - A single new card is not felt. A whole new room is.
+
+## The tutorial
+
+- It shows the game, it doesn't explain it. Players said they won't sit and read, so a hand plays on the real table, and whoever only watches sees the whole lesson in about a minute. Tapping along is quicker and always allowed.
+- One idea a step: a sum in pictures and six words at most, on one line. What the step is not about goes dark and stands still, and the health it will cost blinks before it is lost.
+- Every rule is seen to happen rather than stated: the weapon that can no longer reach a card, the potion that heals nothing, the blade that is still sharp because it was spared.
+- The long version stays under How to play, for those who want it.
+
+## The Stats page
+
+- Names and figures only. Nothing on it is explained, and it says nothing about where the numbers are kept.

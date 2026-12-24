@@ -22,12 +22,10 @@
 
 #app .stats-content dl{margin:0}
 #app .stat-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:4px 0;border-top:2px solid #5a3c2c;font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--bone)}
-#app .stat-row small{display:block;font-size:inherit;color:var(--lavender);margin-top:2px}
 #app .stat-row dd{margin:0;display:flex;align-items:center;gap:8px;flex:none}
 #app .figure{display:flex;align-items:flex-end;color:var(--bone-light);--gothic-shadow:var(--ink)}
 #app .figure .gothic{height:24px}
 #app .figure i{font-style:normal;white-space:pre;color:var(--lavender);line-height:18px}
-#app .stats-note{margin:0;padding:10px 0 2px;border-top:2px solid #5a3c2c;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--lavender)}
 
 /* The address bar can take a third of a phone held sideways; the dialogs then end above it. */
 #app .rules-content{max-height:min(66vh,100dvh - 104px,560px)}
