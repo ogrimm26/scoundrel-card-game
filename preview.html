@@ -3728,6 +3728,9 @@ html body .playing-card.playing-card.playing-card .corner {
 .tall .t-front {
   background-image: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAHgBAMAAABp2v2OAAAAG1BMVEUAAAAKBhASChgbDyIkFTA6I0dZQGqKeKC5qcwC4t30AAAAAXRSTlMAQObYZgAABH1JREFUeNrt2jFvI0UYxvH/TNYRhQWzkIh25RohQ0tBIihTWCjur7qGD0DJ90AU6S/S3Qcw2BENTXQuKFEU6aiOCG9OETI+O0uxTuxkNyRCOzOIPL/mTm4ezzvvzOysAyIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIvIPTM1nKUXuPTip+S7f8Ne33oNt9aMPYdN5D96oDvjr6XT68c8RRjw74LtGM9LUPWiOG+/f2p6pGfHmk4OnTQbX90x1jvm12+X7aXMDru+ZmhG/ns1mTa7j+p6pzLHZ5zfoz58H30AGTUdsPjl4Ort/js075b/NTXJ9zwRYTq9nkD/gkDAOYNJYU+8DUOmZ5MFnx781ePCWGYaFdK3CIYPNvgPY3vUTsHymmFSXkzlhCmyeTtfWk/2zseTWZu3qtBTkpJAXYStuy5a/jvNV8cqILGzAIdAF4O3IU/D2bpmdro+4WO0sy4o37+2I7d214t5ax61eq+cnOC/Kah4un6Dt+lHR6u+NPhp566e8uCqu2XfJ+mjnA8BmwOXvfh9nD1ebcu9ibwDFefHHpa9DawOgOyybKukz7DPsM+iOKPLaK01DG0m/OOrDWe9FubxSumM2FtB9mQPm8yMHJM2VutUG+LL4gY0F0P1lh2fsDpPVzHu6qM07AIPrOZ4P6HNGMjHFhK2JvxonJ1enRdLOgdwxoNsPdR5PrutZTCbAICGCScQnkEnMRx8F+70yvbzzAdp2vBwS9z+5X54Eudk8vubyX9PykDgOH3x1SGgDUbCCA20grb2Lr04DHBI/ueTmlW0+6v4YaF+p3J1Cz3GvtTcYUeQef4CZf7L+hqA/v3AMdxl0xxS5hyuM+RTgOEl3ONuiOPrsBZC0Q96dyqRkh2ckbf93p9Ktu9Pzu+5O8+ajixwmJO1zx4DeUfUN/RcALIYN3xyS9vXdiZTRorpgj8HlfpfShC0sjMkWwLj8cBxkFeeF9b6Jz+/dubJTAJdjDLjzppbxsmdenVWC3Rt7M7tZy+fLDwDs5f0VzbLm9i6ABZYxLMrAxSo4W77INeBo/o2IMZUeMjbjPSjegLWdjDS9/pYNyOrKmAFJZ/Xx6r9pk4N1ptyNs8tzwL17utbVtgMZXJ5WvkJj6bfLmJzYq2qsXTVOsA31lr0ZaAGsBZeU9+H6W3JjTZ0C72MdmKtX896fMovz+mYznnM7UN87AYJvTJrNEBERERH5v3HxXpS7OLnmsf00YGL+GGIiBRv3qObYRf3BywXvaFysUps4wW5ZahNlRdnlNwiZbcwyOPBSdjfWsQsdHfl0cib4arYx1vAqOMJJYW99kVADjlBqFyPYxWouUxfswg466IjTtdHZOKs4eLCpGbEJ29e2vtmD7tUpkYJ5fMEm3ohNpGDnt7XN3SN2kUZs/BbbRerqm2O69UdGzkRax8bjeF2kDcTE2bkqN4b/0F7tAqylR3k6/Q1VmAt5ZsgOvAAAAABJRU5ErkJggg==);
 }
+body:has(#title) :is(#fx, #scene-title) {
+  visibility: hidden;
+}
 .t-gate {
   overflow: hidden;
   pointer-events: none;
@@ -3766,6 +3769,14 @@ html body .playing-card.playing-card.playing-card .corner {
   --bh:26;
   --f:0;
   background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQ4AAAAaBAMAAAC0r6+vAAAAG1BMVEUAAAAKBhAjQF9antx0KDuUyPKcPUzcz7bq9//hOu2KAAAAAXRSTlMAQObYZgAAAjNJREFUeNrtlr9u2zAQxn90HFSaTLbongIGPHjKmySDpwBFCxR9AC96Bi+Fl3TwGxQd6q2Llw5F1q59g04VRxlGwg4U/0hRaAlFNt9g4yPPvLuPdx8NJzvZyUDIPl6j/w4DQCKWeez9HHkgU8e394x8tjyOkCVjJNN8tLgdBLkEXnWFBZACqT1SMWhSNeridhD8pZS6D2FdxI4mlQj9FFejdk1D4ctiyax4g5IghU9Euk+hZbubart+HbXwGYDQeZ4bKpfpEDi5/Hz/YfXuR0YlMiCrAPZ5BZADVeZc95nJAyHiz4M/BMYhSdHMuSdk/YI9gIZiv0517fni8C0anfLxvMyWzJZhMQ0T8+vTkJZyDSa05uHr9oiOXd1ydRsW0/BixEXHuGvYO6IEumZgcd1vwsf25uwZztJwOt1NpztfZHH49L34AlKzBs7fb0F7BmI9lQnBGydlaKI7VnewC+jvCn6vDOg64jaaiuaIl4lQZwB5eXNX3txVyvavg4isiqG13H45Z97O5/P5T/K8Yp/BQ70dfKvez5RVG6OV0THEYg9jafLOKD5uKK2vly2/d4SG5r2YBcAGPSGG9T17aK+p5Vx7pt+6vs+RUoVS0pXjYK3OHgrV7ayUkn7Pmj8Y1evvh39vN83lTbPCrt0u/QDKsv2fo38eTiJlSzFNS0DN086y7ggt4yxMSakH6Id7JBu/Uc2yVLPMlnMDhdYZxgfIUG+A/uwaOtzlXHo5F2g5vEX/AWS+wRAQsW0uAAAAAElFTkSuQmCC) calc(-30px*var(--s)*var(--f)) 0/900% 100%;
+}
+.t-cat {
+  pointer-events: none;
+}
+.t-cat b {
+  position: absolute;
+  inset: 26% 0 0 24%;
+  pointer-events: auto;
 }
 .t-guard {
   --bw:28;
@@ -3824,6 +3835,7 @@ html body .playing-card.playing-card.playing-card .corner {
 .t-menu {
   width: min(100%, 336px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   pointer-events: auto;
   cursor: default;
@@ -7562,7 +7574,7 @@ html body #app .playing-card:disabled {
     root2.setAttribute("aria-label", "Scoundrel, the opening screen");
     root2.innerHTML = `<div class="t-stage" aria-hidden="true"><i class="t-layer t-sky"></i><i class="t-layer t-clouds"></i>
       <div class="t-at t-gate"><i class="t-room"></i><i class="t-bars"></i></div><i class="t-layer t-castle"></i>
-      <div class="t-windows"></div><i class="t-at t-guard"></i><i class="t-at t-cat"></i><i class="t-layer t-front"></i><canvas class="t-layer"></canvas></div>
+      <div class="t-windows"></div><i class="t-at t-guard"></i><i class="t-at t-cat"><b></b></i><i class="t-layer t-front"></i><canvas class="t-layer"></canvas></div>
     <div class="t-ui"><h1 class="t-logo" aria-label="Scoundrel"></h1>
       <div class="t-menu">
         ${button("title-enter", running ? "Continue" : "Enter the dungeon", null, "primary")}
@@ -7795,6 +7807,7 @@ html body #app .playing-card:disabled {
     const close = overlay?.querySelector(CLOSERS);
     onBack(id ?? (titleUp() ? "title" : "game"), close ? () => close.click() : titleUp() ? null : stepOut);
     if (same2) return restoreFocus();
+    if (!id && titleUp()) return document.getElementById("title-stats").focus({ preventScroll: true });
     if (id) (overlay.querySelector("#keep-playing, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
     else restoreFocus();
   }
@@ -7906,10 +7919,11 @@ html body #app .playing-card:disabled {
     render();
   }
   function enter(teach = false) {
-    goIn(underWay() ? () => {
-      render();
-      warmFights();
-    } : () => newRun(teach));
+    const arrive2 = underWay() ? render : () => newRun(teach);
+    goIn(() => {
+      arrive2();
+      dialogClosedAt = performance.now();
+    });
   }
   function newRun(teach = false) {
     clearCopies();
@@ -8026,10 +8040,15 @@ html body #app .playing-card:disabled {
     "title-enter": () => enter(),
     "title-lesson": () => enter(true),
     "title-new": () => {
+      if (lesson !== null) {
+        setTutorialOn(false);
+        return newRun();
+      }
       confirmRestart = true;
       render();
     },
     "title-stats": () => {
+      record.save();
       showStats = true;
       render();
     },
@@ -8038,7 +8057,7 @@ html body #app .playing-card:disabled {
       showTitleSound(soundEnabled());
     },
     "title-btn": () => {
-      showMenu = false;
+      showMenu = lessonAsked = false;
       stepOut();
     },
     "restart-btn": () => {
@@ -8062,6 +8081,7 @@ html body #app .playing-card:disabled {
     const button2 = e.target.closest("button");
     if (button2?.dataset.card) return e.detail === 0 ? play(button2.dataset.card) : void 0;
     if (!button2 && e.target.closest("#title")) return e.target.closest(".t-menu") || petted(e.target) ? void 0 : enter();
+    if (e.detail && ["flee-btn", "weapon-btn"].includes(button2?.id) && performance.now() - dialogClosedAt < UNSEEN_MS) return;
     ACTIONS[button2 ? button2.id : e.target.id]?.();
   });
   var press = (e) => {
