@@ -246,7 +246,7 @@ const socketEl = () => document.querySelector("[data-fx-weapon]") || document.qu
 const weaponParts = () => {
   const s = socketEl();
   if (!s) return [];
-  const parts = [...s.querySelectorAll(".px-icon:not(.ghost), .index, .weapon-icon")];
+  const parts = [...s.querySelectorAll(".px-icon:not(.ghost), .index, .weapon-icon:not(.ghost)")];
   if (parts.length) return parts;
   const mini = s.querySelector(".mini-card");
   return mini ? [mini] : [];
