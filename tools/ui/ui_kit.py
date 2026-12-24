@@ -465,6 +465,20 @@ def switch_frames():
         return ["".join(r) for r in g]
     return [one(k) for k in range(4)]
 
+# The lesson's pointer: a brass arrowhead over the one thing to tap.
+POINTER = [
+    "...........",
+    "...44443...",
+    "...43332...",
+    "...43332...",
+    ".444333222.",
+    "..4333322..",
+    "...43322...",
+    "....332....",
+    ".....2.....",
+    "...........",
+]
+
 # The tutorial's hand: it plays the lesson in front of you. Bone, like everything that moves down here, in a crimson cuff
 # with a brass band. The tip of its finger is at TIP. The second frame presses: the finger goes into the screen.
 HAND = [
@@ -777,6 +791,7 @@ def main(out, prev):
         for k, one in enumerate(ims):
             im.paste(one, (k * one.width, 0))
         return im
+    sprites["pointer"] = grid_img(outline(POINTER))
     sprites["hand"] = sheet(hand_frames())
     sprites["hand_ring"] = sheet(tap_ring())
     sprites["hand_swipe"] = sheet(chevrons())

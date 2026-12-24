@@ -1,38 +1,28 @@
-// The tutorial start: the game shown on the real table, for people who would rather watch than read. A hand comes to the
-// one thing to tap and shows the tap; tap along, or leave it alone and it plays the move itself. The top bar shows
-// what the move does as a sum of pictures, with a few words under it. The deck is dealt so that every rule comes up in
-// turn. It is off unless the player turns it on, and it turns itself off once it is finished or skipped.
-// Pure, except for the one switch it keeps. tutorial-view.js shows it.
+// The two tutorials, both played on the real table with a dealt deck, so that every rule comes up in turn. Each step lets one
+// move through. The player picks one on the opening screen or in the menu.
+// - Simplified shows the game, for people who would rather watch than read: a hand makes each move, and the top bar has a sum of
+//   pictures and a few words. Tap along, or leave it alone and it plays itself.
+// - Detailed tells it: a brass pointer marks the one thing to tap, and the top bar says why. It waits for every tap.
+// Pure: tutorial-view.js shows them.
 import { createGame, createDeck, shuffle, isMonster, isPotion } from "./game.js";
 import { damageFrom, healingFrom, tapMode } from "./arms.js";
-import { read, write } from "./store.js";
 
-const KEY = "scoundrel.tutorial";
-export const tutorialOn = () => read(KEY) === "on";
-export const setTutorialOn = (on) => { write(KEY, on ? "on" : "off"); };
-
-// The first cards of the lesson's dungeon, in the order they are dealt. The rest are shuffled.
-export const OPENING = [
+// ---- Simplified ----
+// The first cards of its dungeon, in the order they are dealt. The rest are shuffled.
+const SIMPLIFIED_OPENING = [
   "♣-5", "♦-6", "♠-9", "♥-7",   // room 1; the 7♥ stays
   "♣-11", "♠-8", "♥-3",         // room 2; the J♣ stays
   "♠-12", "♣-13", "♠-14",       // the room to flee
   "♠-10", "♣-2", "♦-8", "♥-5"   // room 3
 ];
 
-export function tutorialGame(random = Math.random) {
-  const cards = createDeck();
-  const first = OPENING.map((id) => cards.find((c) => c.id === id));
-  const deck = [...first, ...shuffle(cards.filter((c) => !OPENING.includes(c.id)), random)];
-  return { ...createGame(random), room: deck.slice(0, 4), deck: deck.slice(4) };
-}
-
-export const FLEE = "flee-btn";
+export const WEAPON = "weapon-btn", FLEE = "flee-btn";
 
 // tap: the card to play, or the button to press. swipe: this one is swiped, to fight it barehanded.
 // say: one line on a 360 px phone. pics: the sum over it, left to right (tutorial-view.js: picture). lead: shown first, while a
 // new room is dealt. look: what else lights up, because the line is about it. lit: the cards that stay lit beside the
 // one to tap; the others go dark. Every figure in here is checked against the rules in the tests.
-export const LESSON = [
+const SIMPLIFIED = [
   { tap: "♣-5", lead: { say: "Clear all 44 cards.", pics: ["deck", "44"] },
     say: "Monsters hurt you.", pics: ["♣-5", "to", "-5"] },
   { tap: "♦-6", say: "Grab a weapon.", pics: ["♦-6", "to", "shield"] },
@@ -60,3 +50,40 @@ export function stakes(game, { tap, swipe }) {
 // who tapped the last one is playing along, and is left alone for longer.
 export const LESSON_MS = { settle: 560, lead: 1900, watch: 4400, along: 9000, press: 130, swipe: 420 };
 export const patience = (alongside) => alongside ? LESSON_MS.along : LESSON_MS.watch;
+
+// ---- Detailed ----
+const DETAILED_OPENING = [
+  "♣-5", "♦-6", "♠-9", "♥-7",   // room 1; the 7♥ stays
+  "♣-11", "♠-8", "♥-3",         // room 2; the J♣ stays
+  "♠-12", "♣-13", "♠-14",       // the room to flee
+  "♠-7", "♣-2", "♦-8", "♥-5"    // room 3
+];
+
+// tap as above, or the weapon. Three lines at most on a 360 px phone, so 100 characters.
+const DETAILED = [
+  { tap: "♣-5", say: "Spades and clubs are monsters. The number by the heart is what you lose: 5 for the 5♣. Tap it." },
+  { tap: "♦-6", say: "Diamonds are weapons. Striking with the 6♦ takes 6 off the damage. Pick it up." },
+  { tap: "♠-9", say: "The 9♠ now costs 3, not 9. Strike it. Three cards clear a room, and the fourth stays." },
+  { tap: "♠-8", say: "Three more joined the 7♥. Your weapon killed a 9, so now it only strikes 8 or lower. Take the 8♠." },
+  { tap: "♥-7", say: "J is 11 and you have 10 health: the red skull means death. Hearts heal, so drink the 7♥." },
+  { tap: "♥-3", say: "Only a room's first potion heals, and never past 20. Spend the 3♥ to leave the J♣ for later." },
+  { tap: FLEE, say: "Q, K and A are 12, 13 and 14. Flee: only from an untouched room, and never twice in a row." },
+  { tap: "♠-7", say: "Those four went to the bottom. Your weapon now strikes 7 or lower, so the 7♠ costs 1. Take it." },
+  { tap: "♦-8", say: "A new weapon replaces the old one and can strike anything again. Take the 8♦." },
+  { tap: WEAPON, say: "Killing the 2♣ with it would leave it nothing lower to strike. Tap the weapon to put it away." },
+  { tap: "♣-2", say: "Now the 2♣ costs you 2, and your 8♦ can still strike anything. Fight it barehanded." }
+];
+// What the dock says meanwhile.
+export const GOAL = "To win, clear all 44 cards with health left.";
+
+export const LESSONS = {
+  simplified: { name: "Simplified", opening: SIMPLIFIED_OPENING, steps: SIMPLIFIED },
+  detailed: { name: "Detailed", opening: DETAILED_OPENING, steps: DETAILED }
+};
+
+export function tutorialGame(kind, random = Math.random) {
+  const { opening } = LESSONS[kind], cards = createDeck();
+  const first = opening.map((id) => cards.find((c) => c.id === id));
+  const deck = [...first, ...shuffle(cards.filter((c) => !opening.includes(c.id)), random)];
+  return { ...createGame(random), room: deck.slice(0, 4), deck: deck.slice(4) };
+}

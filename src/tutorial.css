@@ -1,7 +1,9 @@
-/* The lesson (tutorial-view.js): a sum of pictures and a few words where the top bar is, the same height at every step so the
+/* Simplified (tutorial-view.js); Detailed is at the end.
+   The lesson: a sum of pictures and a few words where the top bar is, the same height at every step so the
    cards never shift, and a hand that shows the move. What the step is not about stands still in the dark. Hard steps only.
    The hand, its ring, the chevrons and the signs are made by tools/ui/ui_kit.py. */
 #app .topbar.lesson{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;height:auto;max-width:460px;width:calc(100% - 16px);margin:6px auto 0;padding:0 2px;min-height:92px}
+#app .topbar.told{max-width:560px;padding:2px;min-height:calc(3.3*var(--text) + 24px)}
 #app .tell{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0}
 #app .l-say{font:400 28px/1 "Jersey 10",sans-serif;color:var(--bone-light);white-space:nowrap;animation:say .16s steps(8,start)}
 #app .l-sum{display:flex;align-items:center;justify-content:center;gap:6px;height:40px}
@@ -23,7 +25,7 @@
 #app .playing-card.unlit *{animation-play-state:paused!important}
 #app .pointed{outline:2px solid #f6e3a4;outline-offset:2px}
 #app .px-btn.pointed{outline-offset:0}
-#app .playing-card.pointed{animation:l-nudge 1.5s .24s step-end infinite}
+#app:has(.shown) .playing-card.pointed{animation:l-nudge 1.5s .24s step-end infinite}
 @keyframes l-nudge{46%{transform:translate(2px,2px)}60%{transform:none}}
 #app :is(.socket,.reach).look{outline:2px solid #cba352;outline-offset:2px;animation:l-look .8s step-end infinite}
 @keyframes l-look{50%{outline-color:#f6e3a4}}
@@ -59,7 +61,7 @@
 
 /* The bar on top says it all, so an upright phone's dock gives its line to the cards. On its side, the dock says it. */
 #app .narration .tell{display:none}
-@media(orientation:portrait){#app:has(.lesson) .narration{display:none}}
+@media(orientation:portrait){#app:has(.shown) .narration{display:none}}
 @media(orientation:landscape) and (max-height:520px){
   #app .lesson .tell,#app .narration .goal{display:none}
   #app .narration .tell{display:grid}
@@ -82,3 +84,24 @@
   #app .hand.swipes u{visibility:visible;background-position-x:-92px}
   #app .pip.stake{background:linear-gradient(var(--bone-light) 0 4px,var(--ember) 0 12px,var(--scarlet) 0)}
 }
+
+/* ---- Detailed: its words stand where the top bar is, three lines tall at every step so the cards never shift, and a brass
+   pointer and rim mark the one thing to tap. ---- */
+#app .told p{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone-light)}
+#app .pointer{position:absolute;z-index:3;left:calc(50% - 11px);top:-24px;width:22px;height:20px;pointer-events:none;image-rendering:pixelated;background:url("./assets/ui/pointer.png") 0 0/100% 100%;animation:pointer-bob .96s step-end infinite}
+#app:has(.told) .pointed .grunt-flame{display:none}
+#app .room-cards .pointer{top:-36px}
+#app :is(.socket,.px-btn).pointed{position:relative}
+#app:has(.told) .arms:has(.socket.pointed) .hud-label:first-child,#app:has(.told) .arms:has(#flee-btn.pointed) .flee-label{visibility:hidden}
+#app .narration .say{display:none}
+@media(orientation:portrait) and (max-height:800px){#app:has(.told) .narration{display:none}}
+#app .pointer.hop{animation:pointer-hop .32s step-end,pointer-bob .96s step-end .32s infinite}
+/* It hangs a moment, drops and taps twice. */
+@keyframes pointer-bob{0%,100%{transform:translateY(-4px)}42%{transform:translateY(0)}50%{transform:translateY(6px)}62%{transform:translateY(2px)}71%{transform:translateY(6px)}83%{transform:translateY(0)}92%{transform:translateY(-2px)}}
+@keyframes pointer-hop{0%{transform:translateY(-12px)}12.5%{transform:translateY(-14px)}25%{transform:translateY(6px)}50%{transform:translateY(-8px)}75%{transform:translateY(6px)}87.5%{transform:translateY(0)}}
+@media(orientation:landscape) and (max-height:520px){#app .told p{display:none}#app .narration .say{display:inline}}
+@media(prefers-reduced-motion:reduce){#app .pointer{animation:none!important}}
+
+/* The choice between the two. */
+#app .lessons-modal .choice-list .px-btn{min-height:60px;font-size:24px}
+#app .lessons-modal .modal-copy{margin-top:12px}

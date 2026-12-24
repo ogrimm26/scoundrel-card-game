@@ -142,14 +142,12 @@ export function setSwitch(button, on, text) {
   button.setAttribute("aria-checked", String(on));
   button.querySelector("small").textContent = text;
 }
-export const tutorialText = (on, now) => !on ? "Off. A hand shows you how to play."
-  : now ? "On. It starts when you close this." : "On. It starts with your next run.";
 export const soundText = (on) => on ? "On. Blows, blades and bones." : "Off.";
 export const buzzText = (on) => on ? "On. Blows you can feel." : "Off.";
 
-// The menu drops from its button, and the button closes it again. tutorial is { on, now }; sound and buzz are
+// The menu drops from its button, and the button closes it again. sound and buzz are
 // true or false where the browser can play sound and the phone can vibrate, and null elsewhere.
-export function menuMarkup({ tutorial, sound = null, buzz = null }) {
+export function menuMarkup({ sound = null, buzz = null }) {
   const go = (id, picture, name) => `<li><button id="${id}">${icon(picture)}<b>${name}</b></button></li>`;
   return `<div class="overlay px-overlay menu-overlay" id="menu-overlay" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="px-btn icon-only" id="close-menu" aria-label="Close the menu">${icon("close")}</button>
@@ -158,7 +156,7 @@ export function menuMarkup({ tutorial, sound = null, buzz = null }) {
       ${go("rules-btn", "book", "How to play")}
       ${go("restart-btn", "restart", "New run")}
       ${go("title-btn", "flee", "Opening screen")}
-      ${switchRow("tutorial-switch", "sword", "Tutorial start", tutorial.on, tutorialText(tutorial.on, tutorial.now))}
+      ${go("tutorial-btn", "sword", "Tutorial")}
       ${sound === null ? "" : switchRow("sound-switch", "sound", "Sound", sound, soundText(sound))}
       ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
     </ul></div></div>`;
@@ -206,4 +204,10 @@ export function endModalMarkup(game, run) {
 
 export const statsModalMarkup = (body) => modal("stats-overlay", "Stats", body, { close: "close-stats", cls: "stats-modal" });
 
-export const lessonDoneMarkup = (body) => modal("lesson-overlay", "You have seen the game. Your turn", body, { cls: "end-modal lesson-done" });
+export const lessonDoneMarkup = (body) => modal("lesson-overlay", "Tutorial finished", body, { cls: "end-modal lesson-done" });
+
+// Which tutorial. A run it would end is mentioned first.
+export const lessonsMarkup = (lessons, running) => modal("lessons-overlay", "Tutorial", `<h2>Tutorial</h2>
+    ${running ? '<p class="modal-copy">This run will count as given up.</p>' : ""}
+    <div class="choice-list">${Object.entries(lessons).map(([kind, { name }]) =>
+      `<button class="px-btn wide" id="lesson-${kind}">${icon(kind === "detailed" ? "book" : "sword")}<span>${name}</span></button>`).join("")}</div>`, { close: "close-lessons", cls: "lessons-modal" });

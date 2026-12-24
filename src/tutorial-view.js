@@ -1,11 +1,11 @@
-// The lesson on the screen (tutorial.js says what is in it): the hand that shows each tap, the pictures and few words where the
-// top bar is, and the light on what matters. It draws over the game and changes nothing in it; main.js plays the moves.
+// The tutorials on the screen (tutorial.js says what is in them). Simplified: the hand that shows each tap, the pictures and few
+// words where the top bar is, and the light on what matters. Detailed, whose steps have no pictures: the text there, and a pointer. It draws over the game and changes nothing in it; main.js plays the moves.
 import { rankLabel } from "./game.js";
 import { gothicText } from "./gothic.js";
-import { icon, faceMarkup, costMarkup } from "./hud.js";
+import { icon, rich, faceMarkup, costMarkup } from "./hud.js";
 import { weaponIcon } from "./weapon-view.js";
 import { playSound } from "./sound.js";
-import { FLEE, LESSON_MS, patience, stakes } from "./tutorial.js";
+import { FLEE, GOAL, LESSON_MS, patience, stakes } from "./tutorial.js";
 import "./tutorial.css";
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -28,12 +28,14 @@ const lines = ({ say, pics }) => `<span class="l-sum" aria-hidden="true">${pics.
 
 // It stands in the top bar's place, so the rest of the screen is the one the player will use. Held sideways a phone has
 // no room there, and the dock shows it instead (tutorial.css). The two are filled in by tell().
-export const lessonMarkup = () => `<header class="topbar lesson panel"><span class="tell"></span>
+export const lessonMarkup = (step) => `<header class="topbar lesson ${step.pics ? "shown" : "told"} panel">${step.pics ? '<span class="tell"></span>' : `<p>${rich(step.say)}</p>`}
   <button class="px-btn" id="skip-lesson"><span>Skip</span></button></header>`;
-export const lessonLine = '<span class="goal">Clear all 44 cards to win.</span><span class="tell"></span>';
+export const lessonLine = (step) => step.pics ? '<span class="goal">Clear all 44 cards to win.</span><span class="tell"></span>'
+  : `<span class="goal">${GOAL}</span><span class="say">${rich(step.say)}</span>`;
 
 // What a screen reader hears of a step, all at once.
-export const spoken = ({ lead, say, tap, swipe }) => {
+export const spoken = ({ lead, say, tap, swipe, pics }) => {
+  if (!pics) return say;
   const [, suit, rank] = /^(.)-(\d+)$/.exec(tap) ?? [];
   const what = suit ? `the ${{ 11: "jack", 12: "queen", 13: "king", 14: "ace" }[rank] ?? rank} of ${{ "♠": "spades", "♣": "clubs", "♥": "hearts", "♦": "diamonds" }[suit]}` : "Flee";
   return `${lead ? `${lead.say} ` : ""}${say} ${swipe ? "Fight" : suit ? "Play" : "Press"} ${what}${swipe ? " barehanded" : ""}.`;
@@ -43,7 +45,7 @@ let app = null, hand = null, timers = [];
 let now = null;                 // the step on show: { step, el, act }
 let from = null;                // where the hand last was, so it comes from there
 const wait = (ms, fn) => { timers.push(setTimeout(fn, ms)); };
-const target = (tap) => tap === FLEE ? document.getElementById(FLEE) : app.querySelector(`[data-card="${tap}"]`);
+const target = (tap) => document.getElementById(tap) ?? app.querySelector(`[data-card="${tap}"]`);
 
 function tell(what) { app.querySelectorAll(".tell").forEach((el) => { el.innerHTML = lines(what); }); }
 function light(lit) { app.querySelectorAll(".playing-card").forEach((el) => el.classList.toggle("unlit", !lit.includes(el.dataset.card))); }
@@ -54,6 +56,7 @@ export function clearLesson() {
   timers = [];
   hand?.remove();
   hand = now = null;
+  app?.querySelectorAll(".pointer").forEach((el) => el.remove());
   app?.querySelectorAll(".pointed,.unlit,.look,.stake").forEach((el) => el.classList.remove("pointed", "unlit", "look", "stake"));
 }
 
@@ -62,6 +65,7 @@ export function clearLesson() {
 export function showStep(root, game, step, { fresh, alongside, act }) {
   app = root;
   clearLesson();
+  if (!step.pics) return point(target(step.tap));
   now = { step, el: null, act, alongside };
   const still = reducedMotion();
   const lead = fresh ? step.lead : null;
@@ -82,6 +86,12 @@ export function showStep(root, game, step, { fresh, alongside, act }) {
     if (!still) wait(patience(alongside), demonstrate);
   };
   if (still && !lead) arrive(); else wait(lead ? LESSON_MS.lead : fresh ? LESSON_MS.settle : 120, arrive);
+}
+
+// Detailed: a brass pointer over the one thing to tap, at once.
+function point(el) {
+  el?.classList.add("pointed");
+  el?.insertAdjacentHTML("beforeend", '<i class="pointer" aria-hidden="true"></i>');
 }
 
 // The pips the move will take, or fill, blink.
@@ -130,12 +140,22 @@ function restart(el, cls) {
   void el.offsetWidth;
   el.classList.add(cls);
 }
-// A tap anywhere else: the hand hops, and shows it once more.
-export function hop() { if (hand) restart(hand, "hop"); }
+// A tap anywhere else: the hand hops, and shows it once more. So does the pointer.
+export function hop() {
+  const el = hand ?? app?.querySelector(".pointer");
+  if (el) restart(el, "hop");
+}
 // The next lesson's hand comes in from below again.
 export function forgetHand() { from = null; }
 
-export const lessonDone = `<span class="end-emblem l-sum">${icon("cards")}${number(44)}${picture("to")}${icon("flee")}</span>
+const DONE = {
+  simplified: `<span class="end-emblem l-sum">${icon("cards")}${number(44)}${picture("to")}${icon("flee")}</span>
     <h2>Your turn</h2>
     <p class="modal-copy">Clear all 44 cards. Stay alive.</p>
-    <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("sword")}<span>Start a real run</span></button></div>`;
+    <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("sword")}<span>Start a real run</span></button></div>`,
+  detailed: `<span class="end-emblem">${icon("sword")}</span>
+    <h2>You know the rules</h2>
+    <p class="modal-copy">Clear all 44 cards and you get out alive. Most runs don't. The next one is shuffled, and it counts.</p>
+    <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("restart")}<span>Start a real run</span></button></div>`
+};
+export const lessonDone = (kind) => DONE[kind];
