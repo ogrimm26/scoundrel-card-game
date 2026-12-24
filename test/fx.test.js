@@ -1,8 +1,9 @@
+import { GRUNT_CLIPS } from "../src/grunt-data.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { planEffects, isFreshGame } from "../src/fx-plan.js";
 import { createGame, resolveCard, fleeRoom } from "../src/game.js";
-import { impactMs, attackMs, setTierTimings } from "../src/fx-timing.js";
+import { impactMs, attackMs, setTierTimings, quickScale } from "../src/fx-timing.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const stateWith = (room, extra = {}) => ({
@@ -157,4 +158,13 @@ test("the blow lands inside the attack: grunt from its sheet, tiers from their t
   assert.equal(attackMs(12), 530);
   for (const r of [2, 5, 6, 14]) assert.ok(impactMs(r) > 0 && impactMs(r) < attackMs(r));
   setTierTimings({});
+});
+
+test("a fight that ends the room scales its timing to the game's 320 ms quick fight", () => {
+  const g = GRUNT_CLIPS;
+  const total = g.attack.reduce((a, b) => a + b, 0) + g.death.slice(0, -1).reduce((a, b) => a + b, 0) + 400;
+  assert.equal(quickScale(3, true), 320 / total);
+  assert.ok(impactMs(3) * quickScale(3, true) < 320);
+  assert.ok(quickScale(3, false) > quickScale(3, true));
+  assert.equal(quickScale(99, true), 1);   // no clips known: no change
 });

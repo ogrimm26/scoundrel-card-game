@@ -21,3 +21,15 @@ export function attackMs(rank) {
   const clip = tierData.TIER_CLIPS?.[rank]?.attack;
   return clip ? sum(clip) : 260;
 }
+
+// A fight that ends the room plays over the new card at speed: the game's skeleton code fits the whole
+// fight (attack, if any, then the long death with its last frame held 400 ms) into 320 ms. The blow
+// and the kill come that much sooner, so the effects scale by the same factor.
+const QUICK_MS = 320, LAST_HOLD_MS = 400;
+export function quickScale(rank, attacked) {
+  const clips = rank <= 5 ? GRUNT_CLIPS : tierData.TIER_CLIPS?.[rank];
+  if (!clips?.death) return 1;
+  const death = [...clips.death.slice(0, -1), LAST_HOLD_MS];
+  const total = sum(death) + (attacked && clips.attack ? sum(clips.attack) : 0);
+  return Math.min(1, QUICK_MS / total);
+}

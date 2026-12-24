@@ -1,6 +1,6 @@
 import { planEffects } from "./fx-plan.js";
 import { textBitmap, bitmapSvg } from "./gothic.js";
-import { impactMs, attackMs } from "./fx-timing.js";
+import { impactMs, attackMs, quickScale } from "./fx-timing.js";
 import { screenFlash, hitFlash, ringFlash, findMonsterGhost, skipFlashes } from "./fx-flash.js";
 import { hapticPattern, hitWithContact, withRoomCoda, vibrate, stopVibration, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import "./fx.css";
@@ -446,13 +446,13 @@ function dustOut(saved, kind = "potion") {
 // Then the card crumbles into bone and violet specks and a small soul rises. Normally that starts as
 // the skeleton's own death ends (its copy gets "leaving"); a tap starts it at once, twice as fast. If
 // the game removes the copy first (a new room), the card bursts into specks where it stood.
-function defeat(e, saved, weapon) {
+function defeat(e, saved, weapon, blow, quick) {
   const ghost = findMonsterGhost();
   const rect = saved.cards.get(e.cardId)?.rect;
   if (!ghost || !rect || reducedMotion()) return;
   ghost.removeAttribute("disabled");                // a copy made while a dialog was open would be dimmed
   const tier = ghost.classList.contains("tier-ghost") || ghost.dataset.tier !== undefined;
-  beat(e.attacked ? attackMs(e.rank) : 40, () => {
+  beat(blow, () => {
     if (!ghost.isConnected) return;
     const c = centre(rect);
     flipbook(weapon ? SPRITES.slash : SPRITES.star, c.x, c.y, 50);
@@ -468,6 +468,15 @@ function defeat(e, saved, weapon) {
     if (ghost.isConnected) {
       ghost.style.transition = "none";
       crumble(ghost, rect, DUST.bone, hurried ? { steps: 4, specks: 6, unit } : { unit });
+    } else if (quick) {
+      // A fast fight over a new card: the game drops its copy as the death ends, so a copy of that
+      // last frame crumbles in its place, quickly, on the effects layer (which no tap can hit).
+      const copy = ghost.cloneNode(true);
+      copy.classList.remove("leaving");
+      copy.classList.add("fx-ghost");
+      getLayer().appendChild(copy);
+      crumble(copy, rect, DUST.bone, { steps: 4, specks: 6, unit });
+      removeAfter(copy, 4 * 30 + 30);
     } else {
       for (let k = 0; k < 12; k++) {
         speck(rect.left + rect.width * ((k + 0.5) / 12), rect.top + rect.height * (0.45 + (k % 3) * 0.12),
@@ -745,8 +754,11 @@ function run(effects, prev, game, saved) {
   const motion = !reducedMotion();
   const has = (t) => effects.find((e) => e.type === t);
   const hit = has("hit"), defeated = has("defeat");
-  const impact = hit && motion ? impactMs(hit.rank) : 0;
-  const blow = defeated && motion ? (defeated.attacked ? attackMs(defeated.rank) : 40) : 0;
+  // A fight that ends the room and leaves a new card in its place plays at speed (see quickScale).
+  const quick = motion && defeated && prev && game.status === "playing" && game.roomsCleared > prev.roomsCleared && game.room.length > 0;
+  const scale = quick ? quickScale(defeated.rank, defeated.attacked) : 1;
+  const impact = hit && motion ? Math.round(impactMs(hit.rank) * scale) : 0;
+  const blow = defeated && motion ? Math.round((defeated.attacked ? attackMs(defeated.rank) : 40) * scale) : 0;
 
   // One vibration for the move, started at the tap: a hit is a contact tick now and its thud on the
   // blow, all in one pattern, so nothing waits on a timer and the next move simply replaces it.
@@ -789,7 +801,7 @@ function run(effects, prev, game, saved) {
       case "equip": equip(saved.cards.get(e.cardId), e.replaced ? saved.socket : null); break;
       case "block": beat(blow, block); break;
       case "weaponKill": countKill(e.weaponId); beat(impact || blow, weaponKillFlash); break;
-      case "defeat": defeat(e, saved, !!has("weaponKill")); break;
+      case "defeat": defeat(e, saved, !!has("weaponKill"), blow, quick); break;
       case "flee": flee(e.ids, saved); break;
       case "deal": deal(e.ids, !!has("roomClear")); break;
       case "win": {
