@@ -16,6 +16,7 @@ import { captureFx, playFx } from "./fx.js";
 import { weaponArt } from "./weapon.js";
 import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
+import "./atmosphere.css";   // last, over ui.css and cards.css
 
 let game = createGame();
 let selected = null;

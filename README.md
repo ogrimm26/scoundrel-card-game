@@ -31,6 +31,7 @@ npm run build
 - `src/main.js`: browser UI and interaction flow.
 - `src/hud.js`, `src/ui.css`, `src/arms.js`, `src/seats.js`: the phone-first screen: top bar, cards in fixed places, the dock with health, weapon and its last kill, and the dialogs. Sprites in `src/assets/ui` come from `tools/ui/ui_kit.py`.
 - `src/scene*.js`, `src/scene.css`: the five dungeon scenes behind the cards, in a wide and a tall version, drawn by `tools/backgrounds`. `FIGHTS_PER_SCENE` in `src/scene.js` sets how often the scene changes.
+- `src/light.js`, `src/atmosphere.js`, `src/atmosphere.css`: the light over those scenes. Each room has its own colour, set in `LOOKS` in `src/light.js`, with sparks, dust and water. Low health and an ace in the room change it. It draws on one canvas behind the cards and never holds up a tap.
 - `src/style.css`: the base card styles (`ui.css` replaces most of the rest).
 - `src/grunt*.js`, `src/grunt.css`: the animated skeleton grunt on monster cards of rank 2 to 5.
 - `src/skeleton*.js`, `src/skeleton.css`: the skeleton soldiers, commanders and tyrant on ranks 6 to A, and the card frame they share.
