@@ -109,6 +109,7 @@ export function resolveCard(game, cardId, mode = "weapon") {
   }
 
   if (state.health <= 0) {
+    state.overkill = -state.health;   // the score counts it
     state.health = 0;
     state.status = "lost";
     note(state, "Your light goes out. The dungeon claims another soul.");
@@ -123,8 +124,11 @@ export function resolveCard(game, cardId, mode = "weapon") {
   return state;
 }
 
+// Only from an untouched room, never twice in a row, and never with an empty dungeon: the same four cards would come back.
+export const canFlee = (game) => game.status === "playing" && !game.fledLastRoom && game.room.length === 4 && game.deck.length > 0;
+
 export function fleeRoom(game) {
-  if (game.status !== "playing" || game.fledLastRoom || game.room.length !== 4) return game;
+  if (!canFlee(game)) return game;
   const state = structuredClone(game);
   state.deck.push(...state.room);
   state.room = [];
@@ -140,4 +144,15 @@ export function fleeRoom(game) {
 // The cards still to clear. A monster that killed you was not cleared.
 export function remainingCards(game) {
   return game.deck.length + game.room.length + (game.status === "lost" ? 1 : 0);
+}
+
+// The printed scoring. A win scores the health left, and the last card's value too if that was a potion and health is
+// full. A loss scores the health after the last blow, zero or below, less every monster still in the room and the dungeon.
+export function scoreGame(game) {
+  if (game.status === "won") {
+    const last = game.discard.find((card) => card.id === game.lastAction?.cardId);
+    return game.health + (last && isPotion(last) && game.health === game.maxHealth ? last.rank : 0);
+  }
+  if (game.status !== "lost") return null;
+  return [...game.room, ...game.deck].filter(isMonster).reduce((score, card) => score - card.rank, 0 - (game.overkill ?? 0));
 }
