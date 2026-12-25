@@ -245,7 +245,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .reach b{display:grid;justify-items:start;gap:4px;font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--bone-light)}
 #app .reach .gothic{height:calc(12px*3);--gothic-shadow:var(--ink)}
 
-#app .narration{margin:0;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
+#app .narration{margin:0;min-height:1.1em;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--bone);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden}
 @media(max-width:347px){#app .narration{min-height:2.2em;-webkit-line-clamp:2}}
 
 /* ---- modals ---- */
