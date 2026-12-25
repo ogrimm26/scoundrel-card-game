@@ -18,15 +18,18 @@ html:root{
   --crimson:#74283b;--dusty:#8a78a0;--crimson-light:#9c3d4c;--bone-shadow:#a08f8c;--lavender:#b9a9cc;
   --bone:#dccfb6;--bone-light:#f6eedb;--ember:#f2907f;--scarlet:#c8424f;
   --gold:var(--crimson-light);
-  font-family:"Jersey 10",ui-sans-serif,sans-serif;font-weight:400;color:var(--bone);background:var(--void);overscroll-behavior:none
+  font-family:"Jersey 10",ui-sans-serif,sans-serif;font-weight:400;color:var(--bone);background:var(--void);overscroll-behavior:none;
+  /* iPhones: no zoom on a double tap anywhere (two fingers still zoom), no bubble on a long press, and text that keeps its size when
+     the phone is turned. The page is never taller than what shows, so there is nothing to drag. */
+  touch-action:manipulation;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%
 }
-html body{background:none;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+html body{min-height:0;background:none;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 html body:before,html body:after{display:none}
 
 /* ---- sprites ---- */
 #app .gothic{display:block;width:auto;overflow:visible}
 #app .px-icon{display:inline-block;flex:none;width:calc(16px*var(--u));height:calc(16px*var(--u));
-  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(240px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
+  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(256px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
 #app .px-icon.inline{vertical-align:middle;margin-left:6px}
 #app .panel{border:solid transparent;border-width:calc(5px*var(--u));border-image:url("./assets/ui/panel.png") 5 fill/calc(5px*var(--u)) stretch;image-rendering:pixelated;background:none}
 
@@ -83,12 +86,13 @@ html body:before,html body:after{display:none}
 @keyframes wordmark-gleam{0%,100%{background-position-x:calc(80px*var(--u))}94%{background-position-x:0}94.6%{background-position-x:calc(-78px*var(--u))}95.2%{background-position-x:calc(-156px*var(--u))}95.8%{background-position-x:calc(-234px*var(--u))}96.4%{background-position-x:calc(-312px*var(--u))}97%{background-position-x:calc(-390px*var(--u))}97.6%{background-position-x:calc(-468px*var(--u))}98.2%{background-position-x:calc(-546px*var(--u))}98.8%{background-position-x:calc(-624px*var(--u))}99.4%{background-position-x:calc(-702px*var(--u))}}
 #app .place{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender);text-shadow:0 2px 0 var(--ink)}
 #app .place i{font-style:normal;color:var(--ember)}
-#app .px-topbar .top-actions{display:flex;gap:8px}
+#app .px-topbar .top-actions{display:flex;flex:none;gap:8px}   /* with the browser's text enlarged, the count gives way, not the button */
+#app .wordmark{min-width:0}
 @media(orientation:portrait){
   #app .px-topbar{height:36px;padding:4px 8px 0 12px;align-items:flex-start}
   #app .wordmark{display:flex;align-items:baseline;gap:10px;margin-top:4px}
   #app .wordmark-art{flex:none}
-  #app .place{white-space:nowrap;position:relative;top:-5px}
+  #app .place{white-space:nowrap;position:relative;top:-5px;min-width:0;overflow:hidden;padding:2px;margin:-2px}
 }
 @media(max-width:480px){#app .wide-only{display:none}}
 
@@ -103,6 +107,12 @@ html body:before,html body:after{display:none}
   --card-h:var(--fit);height:100%;min-height:0;display:grid;justify-content:center;align-content:end;gap:var(--flame) var(--gap);padding:var(--flame) 0 10px;
   --share:calc((100cqw - 16px - var(--gap)*(var(--cols) - 1))/var(--cols));
   grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),max(calc(var(--card-h)/1.4),min(var(--card-min),var(--share))))}
+/* iPhones that stop at iOS 15 have no cqw: what the top bar, the dock and the edges leave is worked out from the screen instead. */
+@supports not (width:1cqw){
+  #app .room-cards{--w:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));--h:calc(100dvh - 206px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    --share:calc((var(--w) - 16px - var(--gap)*(var(--cols) - 1))/var(--cols));--fit:min(calc((var(--h) - 10px)/var(--rows) - var(--flame)),calc(var(--share)*1.4),var(--card-max))}
+}
+@supports not (width:1cqw){@media(orientation:landscape) and (max-height:520px){#app .room-cards{--w:calc(100vw - 224px - env(safe-area-inset-left) - env(safe-area-inset-right));--h:calc(100dvh - 140px - env(safe-area-inset-bottom))}}}
 @supports(width:round(down,1px,2px)){#app .room-cards{--card-h:round(down,var(--fit),2px);grid-template:repeat(var(--rows),var(--card-h))/repeat(var(--cols),round(down,calc(var(--card-h)/1.4),2px))}}
 #app .part{display:contents}
 #app .room-cards>*>*{align-self:stretch;justify-self:stretch}
@@ -124,6 +134,8 @@ html body .playing-card .card-center>*{flex:none}
 /* What a tap costs or gives, on the card's foot. */
 #app .cost{position:absolute;z-index:2;left:50%;bottom:4px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;color:var(--lavender);--gothic-shadow:var(--ink);pointer-events:none}
 #app .cost .gothic{height:calc(12px*2)}
+/* On a card too short for the price to stand under the figure (160px), it stands before the figure on a dark plate. */
+#app .room-cards .cost{--plate:clamp(0px,calc((160px - var(--card-h))*99),4px);background:linear-gradient(var(--shade) 0 0) 0 0/calc(var(--plate)*99) 100% no-repeat;box-shadow:0 0 0 var(--plate) var(--shade)}
 #app .cost:is(.hurts,.heals,.deadly) .gothic{margin-left:16px}
 #app .cost:is(.hurts,.heals,.deadly):before,#app .cost.heals:after{content:"";position:absolute;left:24px;top:50%;width:10px;height:4px;margin-top:-2px;background:currentColor;box-shadow:2px 2px 0 var(--ink)}
 #app .cost.deadly:before{left:34px}
@@ -164,12 +176,14 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 
 /* ---- dock ---- */
 #app .hud{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;align-items:center;width:100%;max-width:560px;margin:0 auto;padding:2px}
-#app .hp{display:flex;align-items:center;gap:8px}
+#app .hp{display:flex;align-items:center;gap:6px}
 #app .hp-heart{display:inline-block;flex:none;width:calc(9px*var(--u));height:calc(9px*var(--u));background:url("./assets/ui/heart.png") 0 0/calc(27px*var(--u)) 100% no-repeat;image-rendering:pixelated}
 #app .hp-pips{display:flex;flex:1;gap:2px}
 #app .pip{display:block;flex:1;height:16px;background:var(--ink);box-shadow:inset 0 0 0 2px var(--violet-dark)}
 #app .pip.full{background:linear-gradient(var(--ember) 0 4px,var(--scarlet) 0 12px,var(--crimson-light) 0);box-shadow:none}
-#app .hp-num{color:var(--bone-light);--gothic-shadow:var(--ink);margin-left:2px}
+/* Always as wide as 20/20, or every pip would move aside and change its size as the figure gets shorter. */
+#app .hp-num{min-width:calc(35px*var(--u));color:var(--bone-light);--gothic-shadow:var(--ink)}
+#app .hp-num .gothic{margin-left:auto}
 #app .hp-num .gothic{height:calc(12px*var(--u))}
 #app .hp.low .hp-num{color:var(--ember)}
 /* The heart beats: two soft thumps and a rest, closer together from half health down. At low health it burns with the pips
@@ -249,9 +263,17 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .px-modal .modal-copy{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);margin:0}
 #app .px-modal .modal-close{position:absolute;top:0;right:0;font-size:0}
 #app .px-modal .choice-list{display:grid;gap:8px;margin-top:14px}
-#app .px-modal .choice-list.two{grid-template-columns:1fr 1fr}
-#app .rules-content{list-style:none;margin:0;padding:0 4px 0 0;max-height:min(66vh,560px);overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
-#app .rules-content li{display:grid;grid-template-columns:32px 1fr;gap:10px;padding:8px 0;border-top:2px solid var(--violet-dark)}
+#app .px-modal .choice-list.two{display:flex;flex-wrap:wrap}   /* side by side, or under each other where the text is enlarged */
+#app .px-modal .choice-list.two>*{flex:1 1 0}
+#app .rules-content{list-style:none;margin:0;padding:0 4px 0 0;max-height:min(74vh,640px);overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
+#app .rules-content:focus-visible{outline:2px solid var(--bone-light)}
+#app .rules-content li{padding:10px 0 12px;border-top:2px solid var(--violet-dark)}
+#app .rules-content .l-sum{justify-content:flex-start;margin-bottom:4px;padding-left:2px}
+#app .rules-content .l-sum>*{animation:none}
+@media(orientation:landscape){
+  #app .rules-modal{width:min(100%,800px)}
+  #app .rules-content{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+}
 #app .rules-content p{font:400 var(--text)/1.15 "Jersey 10",sans-serif;color:var(--bone);border:0;padding:0;margin:0}
 #app .rules-content b{display:block;font:400 24px/1 "Jersey 10",sans-serif;color:var(--bone-light);margin-bottom:2px}
 #app .rules-content p>span:not(.card-name){display:block;margin-top:4px}
@@ -279,7 +301,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
   #app .game-shell{padding:0 12px 12px}
   #app .hud{max-width:760px;grid-template-columns:minmax(0,auto) minmax(0,1fr);column-gap:16px}
   #app .hp,#app .arms{grid-column:1}
-  #app .arms{grid-template-columns:auto auto minmax(102px,1fr) 60px}
+  #app .arms{grid-template-columns:auto auto minmax(110px,1fr) 60px}
   #app .px-topbar{align-items:flex-start}
   #app .arms{grid-row:2}
   #app .narration{grid-row:1/3;grid-column:2;-webkit-line-clamp:4}
@@ -299,10 +321,32 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 @media(orientation:landscape) and (max-height:520px) and (max-width:800px){
   #app .room-table{margin-right:64px;--gap:8px}
 }
+/* A phone's browser keeps a bar for itself, which leaves 290 to 345px. The dock is then one row, the weapon and the way out on
+   the left, health and the line on the right, and the cards get what that saves. Not in the lesson: its sums need the height. */
+@media(orientation:landscape) and (max-height:360px){
+  #app .room-table{margin:0 68px;--gap:8px;--flame:26px}
+  #app .place .wide-only{display:none}
+}
+@media(orientation:landscape) and (max-height:360px) and (min-width:621px){
+  #app:not(:has(.lesson)) .hud{grid-template-rows:auto minmax(0,1fr)}
+  #app:not(:has(.lesson)) .arms{grid-area:1/1/3/2}
+  #app:not(:has(.lesson)) .hp{grid-area:1/2}
+  #app:not(:has(.lesson)) .narration{grid-area:2/2;align-self:start;-webkit-line-clamp:3}
+}
+@media(orientation:landscape) and (max-height:319px) and (min-width:621px){
+  #app:not(:has(.lesson)) .hud-label{display:none}
+  #app:not(:has(.lesson)) .narration{line-height:1;-webkit-line-clamp:2}
+}
+/* The narrowest: the figure stands a little to the right, so that its skull is clear of the rank. */
+@media(orientation:landscape) and (max-height:360px) and (max-width:620px){
+  html body .playing-card.playing-card{--art-x:4px}   /* a fight's copy of the card is on the body */
+}
 
 @media(prefers-reduced-motion:reduce){
   #app :is(.hp.low .pip.full,.hp-num,.reach>b,.slain,.slain .portrait,.slain .index,.narration,.lesson p,.px-btn,.px-icon,.px-overlay,.px-modal){animation:none!important}
   #app :is(.hp>.hp-heart,.wordmark-art,.px-modal,.px-btn,.menu li button):is(:before,:after){animation:none!important}
 }
+/* Forced colours: the text takes the system's, but what is a picture made of plain colour keeps its own. */
+@media(forced-colors:active){#app :is(.hp-pips,.cost,.falls-plot,.end-view,.l-gone,.weapon-icon){forced-color-adjust:none}}
 /* A long press must not pick out words. */
 #app{user-select:none;-webkit-user-select:none}

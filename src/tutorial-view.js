@@ -1,30 +1,13 @@
 // The tutorials on the screen (tutorial.js says what is in them). Simplified: the hand that shows each tap, the pictures and few
 // words where the top bar is, and the light on what matters. Detailed, whose steps have no pictures: the text there, and a pointer. It draws over the game and changes nothing in it; main.js plays the moves.
-import { rankLabel } from "./game.js";
-import { gothicText } from "./gothic.js";
-import { icon, rich, faceMarkup, costMarkup } from "./hud.js";
-import { weaponIcon } from "./weapon-view.js";
+import { cardName } from "./game.js";
+import { icon, rich, aloud, costMarkup, picture, number } from "./hud.js";
 import { playSound } from "./sound.js";
 import { pressSound } from "./sounds/table.js";
 import { FLEE, GOAL, LESSON_MS, patience, stakes } from "./tutorial.js";
 import "./tutorial.css";
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const SIGNS = ["to", "less", "makes", "yes", "no"];   // src/assets/ui/signs.png, left to right
-const number = (n, cls = "") => `<span class="l-num ${cls}">${gothicText(String(n))}</span>`;
-
-// One picture of a sum: a card ("♠-9"), health lost or won ("-3", "+7"), a sign, or a thing.
-export function picture(name) {
-  const [, suit, rank] = /^([♠♣♥♦])-(\d+)$/.exec(name) ?? [];
-  if (suit === "♠" || suit === "♣") return `<span class="l-pic">${faceMarkup({ suit, rank: +rank }, false)}${number(rankLabel(+rank))}</span>`;
-  if (suit === "♦") return `<span class="l-pic">${weaponIcon({ suit, rank: +rank })}${number(rank, "red")}</span>`;
-  if (suit === "♥") return `<span class="l-pic">${icon("potion")}${number(rank, "red")}</span>`;
-  if (/^[-+]\d+$/.test(name)) return `<span class="l-pic cost ${name[0] === "-" ? "hurts" : "heals"}"><i class="hp-heart"></i>${gothicText(name.slice(1))}</span>`;
-  if (/^\d+$/.test(name)) return number(name);
-  if (SIGNS.includes(name)) return `<i class="l-sign" style="--k:${SIGNS.indexOf(name)}"></i>`;
-  if (name === "gone") return '<i class="l-gone"></i>';
-  return icon({ deck: "cards" }[name] ?? name);
-}
 const lines = ({ say, pics }) => `<span class="l-sum" aria-hidden="true">${pics.map(picture).join("")}</span><span class="l-say">${say}</span>`;
 
 // It stands in the top bar's place, so the rest of the screen is the one the player will use. Held sideways a phone has
@@ -36,9 +19,9 @@ export const lessonLine = (step) => step.pics ? '<span class="goal">Clear all 44
 
 // What a screen reader hears of a step, all at once.
 export const spoken = ({ lead, say, tap, swipe, pics }) => {
-  if (!pics) return say;
+  if (!pics) return aloud(say);
   const [, suit, rank] = /^(.)-(\d+)$/.exec(tap) ?? [];
-  const what = suit ? `the ${{ 11: "jack", 12: "queen", 13: "king", 14: "ace" }[rank] ?? rank} of ${{ "♠": "spades", "♣": "clubs", "♥": "hearts", "♦": "diamonds" }[suit]}` : "Flee";
+  const what = suit ? `the ${aloud(cardName({ suit, rank: +rank }))}` : "Flee";
   return `${lead ? `${lead.say} ` : ""}${say} ${swipe ? "Fight" : suit ? "Play" : "Press"} ${what}${swipe ? " barehanded" : ""}.`;
 };
 
@@ -152,11 +135,11 @@ export function forgetHand() { from = null; }
 const DONE = {
   simplified: `<span class="end-emblem l-sum">${icon("cards")}${number(44)}${picture("to")}${icon("flee")}</span>
     <h2>Your turn</h2>
-    <p class="modal-copy">Clear all 44 cards. Stay alive.</p>
+    <p class="modal-copy" id="about">Clear all 44 cards. Stay alive.</p>
     <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("sword")}<span>Start a real run</span></button></div>`,
   detailed: `<span class="end-emblem">${icon("sword")}</span>
     <h2>You know the rules</h2>
-    <p class="modal-copy">Clear all 44 cards and you get out alive. Most runs don't. The next one is shuffled, and it counts.</p>
+    <p class="modal-copy" id="about">Clear all 44 cards and you get out alive. Most runs don't. The next one is shuffled, and it counts.</p>
     <div class="choice-list"><button class="px-btn primary wide" id="first-run">${icon("restart")}<span>Start a real run</span></button></div>`
 };
 export const lessonDone = (kind) => DONE[kind];

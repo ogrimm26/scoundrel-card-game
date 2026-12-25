@@ -1,7 +1,7 @@
 import { planEffects } from "./fx-plan.js";
 import { textBitmap } from "./gothic.js";
 import { fightShots, fightTimes, blowKind } from "./fight.js";
-import { skipFights } from "./fight-view.js";
+import { skipFights, dropFights } from "./fight-view.js";
 import { weaponKind, hasRunes, flightPath, wearLevel, tallyMarks, EQUIP_FRAMES, EQUIP_FRAME_MS, ICON_ROWS } from "./weapon.js";
 import { ICON_ORDER } from "./weapon-data.js";
 import { heartsFor, pipFillsAt, burstRow, stopperRow, BOIL_MS, HEART_FRAMES, HEART_FRAME_MS } from "./potion.js";
@@ -15,6 +15,8 @@ import { hash, bonesOf, throwOf, tossPath, BONE, BONE_PX, BONE_TURNS, BONE_KINDS
 import { moveBeats } from "./feel.js";
 import { feel, hurryVibration, stopVibration } from "./haptics.js";
 import { LOW_HEALTH } from "./light.js";
+import { holdMood, landMood } from "./atmosphere.js";
+import { holdDock } from "./hud-view.js";
 import "./fx.css";
 
 // Game-feel effects: damage, healing, equipping, weapon wear, dealing, fleeing, winning and losing.
@@ -109,6 +111,7 @@ const SOULS = { soul: { src: fxSheet("soul"), w: 17, h: 20, ms: 66 }, elite: { s
 // ---------- the layer, timers and skipping ----------
 let layer = null;
 const timers = new Set();                 // plain timers: they run even if the player taps
+const rings = new Set();                  // the same, for sounds that a tap has brought forward
 const beats = new Map();                  // timer -> step waiting for a moment; a tap plays it at once
 const cues = new Set();                   // sounds that lead up to a moment; a tap drops them, since the moment comes at once
 const shakes = new Set();                 // the running screen shakes, stopped before anything is measured
@@ -118,7 +121,7 @@ const watches = new Set();                // the observers watching those copies
 let lastGame = null;
 let front = null;                         // the layer over an open dialog (see getFront)
 let endShownAt = 0;                       // when the last end screen came, or will come, into view
-const wear = { weaponId: null, kills: 0 };
+const wear = { weaponId: null, kills: 0, spent: false };
 
 const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const snap = (v) => Math.round(v / P) * P;
@@ -128,13 +131,19 @@ export function warmFx() {
   prepareSounds();
   safe(warmItems);
   if (typeof Image !== "undefined") [...Object.values(POPS), ...Object.values(SOULS), { src: BONES }, { src: GLINTS }].forEach(({ src }) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); });
-  // What is worked out once for this screen: the red edge and the burning of a card, a piece at a time while nothing else happens.
+  warmShapes(800);
+}
+// What is worked out once for this screen: the red edge and the burning of a card, a piece at a time while nothing else happens.
+// Once more when the phone has been turned (settle), or the next tap would have to do it.
+let warming = 0;
+function warmShapes(wait) {
   if (typeof document === "undefined" || reducedMotion()) return;
   const card = () => { const el = document.querySelector("[data-card]"); return [rectOf(el), artPx(el)]; };
   const todo = [() => rimSheet(true), () => rimSheet(false), ...[8, 6, 5, 4].map((steps) => () => burnOf(...card(), steps))];
   const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 200));
   const next = () => { const fn = todo.shift(); if (fn) { safe(fn); idle(next); } };
-  setTimeout(() => idle(next), 800);
+  clearTimeout(warming);
+  warming = setTimeout(() => idle(next), wait);
 }
 
 function getLayer() {
@@ -160,10 +169,10 @@ function getFront() {
 // Effects must never break the game, so every delayed step is guarded too.
 function safe(fn) { try { fn(); } catch (err) { console.error("fx", err); } }
 
-function later(ms, fn) {
+function later(ms, fn, among = timers) {
   if (!ms) { safe(fn); return null; }
-  const t = setTimeout(() => { timers.delete(t); safe(fn); }, ms);
-  timers.add(t);
+  const t = setTimeout(() => { among.delete(t); safe(fn); }, ms);
+  among.add(t);
   return t;
 }
 
@@ -188,6 +197,8 @@ function cue(ms, name, opts) {
   const t = setTimeout(() => { cues.delete(t); playSound(name, opts); }, ms);
   cues.add(t);
 }
+// The room's light changes with what causes it (atmosphere.js).
+function keep(part, ms) { if (ms) { holdMood(part); beat(ms, () => landMood(part)); } }
 const dropCues = () => { cues.forEach(clearTimeout); cues.clear(); };
 // A sound for a moment: it starts a little before the picture, by as much as the phone needs to get it out.
 const heard = new Map();                  // sounds waiting for a moment: timer -> { at, name, opts }
@@ -204,7 +215,7 @@ function flushSounds() {
   heard.clear();
   waiting.forEach(([t, { name, opts }], i) => {
     clearTimeout(t);
-    later(i * APART_MS, () => playSound(name, opts?.rushed ? { ...opts, gain: opts.rushed } : opts));
+    later(i * APART_MS, () => playSound(name, opts?.rushed ? { ...opts, gain: opts.rushed } : opts), rings);
   });
 }
 
@@ -283,6 +294,34 @@ if (typeof window !== "undefined") {
   window.addEventListener("keydown", skipFx, true);
 }
 
+// The phone was turned, or the window pulled to another size: whatever is in the air was measured on the page as it was, so
+// all of it ends here, and what was still to come has come. The sounds play on.
+const sizeNow = () => (typeof window !== "undefined" ? `${window.innerWidth}x${window.innerHeight}` : "");
+let size = sizeNow();
+function settle() {
+  const same = size === sizeNow();
+  size = sizeNow();
+  if (!same) warmShapes(400);
+  if (same || !lastGame || !(beats.size || timers.size || document.querySelector(".grunt-ghost"))) return;
+  dropUnborn();
+  flushBeats();
+  timers.forEach(clearTimeout);
+  timers.clear();
+  [...watches].forEach((stop) => stop());
+  exits.clear();
+  dropFights();
+  skipFlashes();
+  faceDown.clear();
+  document.getAnimations?.().forEach((a) => { if (!("animationName" in a) && !("transitionProperty" in a)) a.finish(); });   // ours: a style sheet's have a name
+  layer?.replaceChildren();
+  front?.replaceChildren();
+  endShownAt = Math.min(endShownAt, performance.now());
+  document.documentElement.classList.add("fx-skipped");
+  focusEndScreen();
+  applyWear();
+}
+if (typeof window !== "undefined") window.addEventListener("resize", () => safe(settle));
+
 // Everything of the old run stops at once (a new run, or a reset): nothing waits, nothing is left.
 function clearAll() {
   dropUnborn();
@@ -292,8 +331,7 @@ function clearAll() {
   heard.forEach((_, t) => clearTimeout(t));
   heard.clear();
   stopSounds();
-  timers.forEach(clearTimeout);
-  timers.clear();
+  [timers, rings].forEach((set) => { set.forEach(clearTimeout); set.clear(); });
   stale.forEach((a) => { try { a.finish(); } catch { a.cancel(); } });
   stale.clear();
   [...watches].forEach((stop) => stop());
@@ -548,7 +586,7 @@ function gainHealth(from, to, max, hearts, boxes) {
   run.slice(full ? from : 0).forEach((r, i) => {
     const el = add("", r.left, r.top, "fx-pip fx-stale");
     place(el, r);
-    el.style.background = C.ink;
+    Object.assign(el.style, { background: C.ink, boxShadow: `inset 0 0 0 ${P}px ${C.plum}` });   // as an empty pip looks (ui.css)
     const pop = { background: C.white, boxShadow: `0 0 0 ${P}px ${C.white}` }, warm = { background: C.ember, boxShadow: "none" };
     frames(el, [pop, pop, warm], 24, { delay: at(from + i) });
     removeAfter(el, at(from + i) + 72);
@@ -824,6 +862,8 @@ function defeat(e, saved, weapon, blow, quick) {
     if (done) return;
     done = true;
     stop();
+    // The last card of the dungeon needn't burn behind the end screen.
+    if (lastGame?.status === "won" && (hurried || performance.now() >= endShownAt)) { ghost.style.visibility = "hidden"; return; }
     // The game removes its own copy when it likes (at once on a tap, or as a fast room-ending fight
     // ends), so the fire runs on a clean copy of it on the effects layer, which no tap can hit,
     // and the game's copy is hidden. If the game cleared it for another reason, the card bursts into bones.
@@ -956,19 +996,19 @@ function block(cardId) {
 }
 
 // Each kill leaves a notch on the socket's rim and wears the blade a little, only for show: a nick in its edge, more after
-// the third and the fifth, and when it can strike nothing more the light goes out of it. The count moves on at once, so a
-// tap still leaves the mark; only the spark waits for the blow.
+// the third and the fifth, and when it can strike nothing more the light goes out of it. The count moves on at once, but
+// the mark is cut when the blade strikes (a tap brings that on).
 function countKill(id) {
   if (wear.weaponId !== id) { wear.weaponId = id; wear.kills = 0; }
   wear.kills += 1;
-  applyWear();
 }
 
 const spent = () => !!lastGame?.weapon && strikeLimit(lastGame) < 2;
 // after: the weapon has just rung with a block, so its notch is cut a moment later.
 function weaponKillFlash(after = 0) {
+  wear.spent = spent();
+  applyWear(!reducedMotion());
   if (reducedMotion()) return;
-  applyWear(true);
   later(after, () => {
     const icon = iconEl(), mark = socketEl()?.querySelector(".fx-wear .new");
     // A blow that also hurt is shaking the screen, this layer with it: measure from the layer, or it counts twice.
@@ -1007,7 +1047,7 @@ function applyWear(fresh = false) {
   const away = host.classList.contains("sheathed");
   if (wear.awayOf === wear.weaponId && away !== wear.away) slideBlade(away);
   wear.away = away; wear.awayOf = wear.weaponId;
-  if (!away) host.querySelector(".weapon-icon")?.style.setProperty("--wi-y", spent() ? ICON_ROWS.spent : ICON_ROWS.worn[wearLevel(wear.kills)]);
+  if (!away) host.querySelector(".weapon-icon")?.style.setProperty("--wi-y", wear.spent ? ICON_ROWS.spent : ICON_ROWS.worn[wearLevel(wear.kills)]);
   const marks = tallyMarks(wear.kills);
   if (!marks.length) return;
   // Strokes cut into the socket's lower rim, in art pixels: bone where the light falls in, gold at the foot, ink beside them.
@@ -1099,7 +1139,7 @@ function deal(ids, under = null, after = 0) {
   let nth = 0;
   seats.forEach(({ id, el, r }) => {
     const ace = isAce(id);
-    if (under && overlap(under, r)) { if (ace) later(QUICK_FIGHT_MS, () => aceFlare(id, r)); return; }
+    if (under && overlap(under, r)) { if (ace) { keep("tyrant", QUICK_FIGHT_MS); later(QUICK_FIGHT_MS, () => aceFlare(id, r)); } return; }
     let delay = after + nth++ * DEAL_GAP_MS;
     left.filter(({ at }) => overlap(at, r)).forEach(({ g }) => {
       // What is left of the last card goes as the new one comes down on it. One your tap has just struck down is seen
@@ -1114,6 +1154,7 @@ function deal(ids, under = null, after = 0) {
       ["lean", 0, -P * 2], ["edge", 0, -P * 3], ["slant", 0, -P]];
     const up = steps.length * DEAL_MS, shown = t0 + delay + up;
     faceDown.set(id, shown);
+    if (ace) keep("tyrant", delay + up);                                    // the flames don't tell before the card does
     const unseen = frames(el, [{ opacity: 0 }], delay + up + DEAL_GAP_MS, { fill: "none", stale: true });
     // Each card is taken up as the one before it lands, not all of them in the frame of the tap.
     later(Math.max(0, delay - DEAL_GAP_MS), () => {
@@ -1303,11 +1344,12 @@ function ashfall() {
 // shows it at once. main.js asks when it came into view, so a tap or key meant for the game never answers it.
 const AFTER_LOSS_MS = 420, AFTER_WIN_MS = 640;   // the blow that fells you is seen out; so is the last skeleton's fall
 const QUICK_FIGHT_MS = 320 + 150;   // a fight over a new card (fight.js), and its card's crumble
+const SHOWN_MS = 20;                // it is drawn a frame after its time has come
 export const endScreenShownAt = () => endShownAt;
 function holdEndScreen(ms) {
   endShownAt = performance.now() + ms;
   document.documentElement.style.setProperty("--fx-end-delay", `${Math.round(ms)}ms`);
-  later(ms + 20, focusEndScreen);   // once it is visible, so it can take the focus
+  later(ms + SHOWN_MS, focusEndScreen);   // once it is visible, so it can take the focus
 }
 function focusEndScreen() {
   if (document.activeElement?.closest?.(".end-modal")) return;
@@ -1320,10 +1362,11 @@ export function playFx(game, saved = { cards: new Map() }, lessonOver = false) {
   const prev = lastGame;
   lastGame = game;
   try {
-    if (game?.weapon?.id !== wear.weaponId) { wear.weaponId = game?.weapon?.id ?? null; wear.kills = 0; }
+    if (game?.weapon?.id !== wear.weaponId) { wear.weaponId = game?.weapon?.id ?? null; wear.kills = game?.weaponKills.length ?? 0; }   // a kept run's blade has been used
+    const effects = planEffects(prev, game);
+    if (!effects.some((e) => e.type === "weaponKill")) wear.spent = spent();
     applyWear();
     if (prev === game) return [];
-    const effects = planEffects(prev, game);
     run(effects, prev, game, saved, lessonOver);
     return effects;
   } catch (err) {
@@ -1367,6 +1410,10 @@ function run(effects, prev, game, saved, lessonOver) {
     dealt: (i) => DEAL_GAP_MS * i + (has("flee") ? FLEE_DEAL_MS : 0) + DEAL_LAND,
     foe: hit && blowKind(hit.rank), mine: has("weaponKill") ? weaponKind(prev.weapon.rank) : "fist", taken: weaponKind(game.weapon?.rank) });
   if (!has("flee")) slideSurvivors(prev, game, saved);
+  // What the dock and the room's light say changes when it is seen to happen, not at the tap (hud-view.js, atmosphere.js).
+  const dock = hit || defeated ? { health: impact, reach: blow, kill: blow, line: Math.max(impact, blow) } : {};
+  if (hit) keep("health", impact);
+  if (defeated?.rank === 14) keep("tyrant", blow);
   for (const e of effects) {
     switch (e.type) {
       case "hit": {
@@ -1390,7 +1437,7 @@ function run(effects, prev, game, saved, lessonOver) {
         floatNumber("+", e.amount, footOf(card?.rect), game.roomsCleared > prev.roomsCleared);
         const hearts = heartMotes(dustOut(card, "potion", rank), rank, e.from, e.to, boxes.map(centre));
         gainHealth(e.from, e.to, max, hearts, boxes);
-        if (hearts.length) swellHeart(pipFillsAt(hearts, e.from), rank >= 8);
+        if (hearts.length) { const first = pipFillsAt(hearts, e.from); swellHeart(first, rank >= 8); keep("health", first); dock.health = first; }
         break;
       }
       case "fizzle": {
@@ -1400,24 +1447,26 @@ function run(effects, prev, game, saved, lessonOver) {
         if (p) ringFlash(p, "lavender", { from: 2, to: 4, steps: 2, rays: false });
         break;
       }
-      case "equip": equip(game.weapon, saved.cards.get(e.cardId), e.replaced ? prev.weapon : null); break;
+      case "equip": equip(game.weapon, saved.cards.get(e.cardId), e.replaced ? prev.weapon : null); if (motion) dock.rank = dock.reach = dock.kill = EQUIP_LAND_MS; break;
       case "block": beat(blow, () => block(e.cardId)); break;
-      case "weaponKill": countKill(e.weaponId); beat(impact || blow, () => weaponKillFlash(has("block") ? 130 : 0)); break;
+      case "weaponKill": countKill(e.weaponId); beat(blow, () => weaponKillFlash(has("block") ? 130 : 0)); break;
       case "defeat": defeat(e, saved, has("weaponKill") ? weaponKind(prev.weapon.rank) : null, blow, quick); break;
       case "flee": flee(e.ids, saved); break;
       case "deal": deal(e.ids, quick ? saved.cards.get(defeated.cardId)?.rect : null, has("flee") ? FLEE_DEAL_MS : 0); break;
       case "roomClear": later(blow + 60, () => roomClear(prev, game, saved)); break;
       case "win": {
-        beat(motion ? times?.land ?? 0 : 0, () => screenFlash("lilac", { opacity: 0.3, into: getFront() }));
-        beat(endAt, celebrate);      // with the end screen, as the light comes up on the castle
+        // As the last skull lands, or the last card has done its work.
+        beat(motion ? times?.land ?? (has("equip") ? EQUIP_LAND_MS : BOIL_MS + (HEART_FRAMES - 1) * HEART_FRAME_MS) : 0, () => screenFlash("lilac", { opacity: 0.3, into: getFront() }));
+        beat(endAt + SHOWN_MS, celebrate);      // with the end screen, as the light comes up on the castle
         break;
       }
       case "lose": {
-        beat(endAt, ashfall);
+        beat(endAt + SHOWN_MS, ashfall);
         break;
       }
     }
   }
+  holdDock(dock, beat);
 }
 
 // ---------- the sounds of a move ----------
@@ -1435,7 +1484,7 @@ function sounds(effects, t) {
   }
 }
 
-// For the preview page and tests: forget the last state, as if the page had just loaded.
+// Forget the last state, as if the page had just loaded: when the player leaves a run that is over, and in the preview page and tests.
 export function resetFx() {
   lastGame = null;
   wear.weaponId = null;

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SCENES, FLAME_SPRITES } from "../src/scene-data.js";
-import { RAMPS, BANDS, LOOKS, lookOf, moodOf, sceneLights, createField, lightRows, shadeRows, createAir, stepAir, airPixels } from "../src/light.js";
+import { RAMPS, BANDS, LOOKS, lookOf, moodOf, sceneLights, createField, lightRows, shadeRows, createAir, stepAir, airPixels, cleanPixels } from "../src/light.js";
 import { createGame } from "../src/game.js";
 
 const W = 240, H = 200;
@@ -83,4 +83,14 @@ test("sparks and dust stay few, whole and in palette for a long while", () => {
     }
     assert.ok(air.specks.length > 0, slug);
   }
+});
+
+test("a picture that a private browser hands back a hair off gets its own colours back, and a clean one is left alone", () => {
+  const own = [[27, 15, 34], [36, 21, 48], [58, 35, 71], [10, 6, 16], [18, 10, 24]], clean = new Uint8ClampedArray(120 * 90 * 4);
+  for (let i = 0; i < clean.length / 4; i++) clean.set(i % 50 ? [...own[(i >> 3) % own.length], 255] : [0, 0, 0, 0], i * 4);
+  assert.deepEqual(cleanPixels(clean.slice()), clean);
+  let s = 9;
+  const noisy = clean.map((v, i) => { s = (s * 1664525 + 1013904223) >>> 0; return i % 4 === 3 || !clean[i - i % 4 + 3] || s % 100 >= 30 ? v : v + (s & 256 ? 1 : -1); });
+  assert.notDeepEqual(noisy, clean);
+  assert.deepEqual(cleanPixels(noisy), clean);
 });

@@ -5,8 +5,9 @@ import { sceneFormat, coverScale } from "./scene.js";
 import { createAir, stepAir, airPixels, rgb } from "./light.js";
 import { TITLE, GO_IN, GO_IN_MS, litWindows, placeTitle, logoScale } from "./title-data.js";
 import { icon } from "./hud.js";
-import { playSound } from "./sound.js";
+import { playSound, wakeEarly } from "./sound.js";
 import { airOfTitle } from "./sounds/air.js";
+import { musicOfTitle } from "./music.js";
 import { feelNow } from "./haptics.js";
 import "./title.css";
 
@@ -99,6 +100,8 @@ export function raiseTitle(app, { running = false, wins = 0, sound = null, first
   ctx = stage.querySelector("canvas").getContext?.("2d") ?? null;
   app.append(root);
   airOfTitle(true, { fade: 2, out: 0.6 });
+  musicOfTitle(true);
+  wakeEarly();
   layout();
   window.addEventListener("resize", layout);
   document.addEventListener("visibilitychange", run);
@@ -116,6 +119,7 @@ export function lowerTitle() {
   root.remove();
   root = stage = ctx = air = null;
   airOfTitle(false);
+  musicOfTitle(false);
 }
 
 export function showTitleSound(on) {
@@ -132,6 +136,7 @@ export function goIn(done) {
   if (going) return arrive();
   playSound("gate", { vary: 0 });
   airOfTitle(false, { out: 0.5, wait: GO_IN_MS / 1000, fade: 2.2 });   // the night stays outside, and the dungeon's own air comes up
+  musicOfTitle(false);
   feelNow("gate");
   if (reducedMotion()) { lowerTitle(); return done(); }
   clearTimeout(timer);

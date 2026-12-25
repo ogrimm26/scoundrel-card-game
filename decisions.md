@@ -164,6 +164,10 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - Every rule is seen to happen rather than stated: the weapon that can no longer reach a card, the potion that heals nothing, the blade that is still sharp because it was spared.
 - The long version stays under How to play, for those who want it.
 
+## A run is never lost
+
+- Closing the page, a reload or a phone that clears its memory costs nothing: the opening screen says Continue, and the room is as it was. Only New run gives a run up.
+
 ## The Stats page
 
 - Names and figures only. Nothing on it is explained, and it says nothing about where the numbers are kept.
@@ -177,3 +181,11 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - What is heard most is the quietest and has several takes, never the same one twice in a row. The background has no moment an ear could recognise when it comes round, and what stirs in it waits for a lull.
 - It has to work on a phone's small speaker, so nothing that matters is only in the deep.
 - Loudness, on the loudest 50 ms: taps and cards about -30 dB, swings -20, blows and strikes -15 to -9, the tyrant -4, the background under -38.
+
+## Music
+
+- Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
+- They share the game's own motif, the one in the songs of winning and losing, and its key, so a blade or a bell never clashes with the music.
+- Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
+- It stays under the blows and steps back for the big ones. Behind a dialog it sounds as if a door had been shut.
+- It has a switch of its own, because many players have music of their own on. No music plays without Sound.

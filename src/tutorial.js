@@ -76,6 +76,19 @@ const DETAILED = [
 // What the dock says meanwhile.
 export const GOAL = "To win, clear all 44 cards with health left.";
 
+// How to play, behind the menu: the same pictures as Simplified, a line each. The figures are checked against the rules too.
+export const RULES = [
+  { say: "Clear all 44 cards and you get out alive.", pics: ["deck", "44", "to", "flee"] },
+  { say: "Four cards make a room. Clear any three, and the last one stays.", pics: ["gone", "gone", "gone", "♥-7"] },
+  { say: "A monster costs you its rank. J is\u00a011, Q\u00a012, K\u00a013 and A\u00a014.", pics: ["♣-11", "to", "-11"] },
+  { say: "A weapon takes its own rank off that.", pics: ["♠-9", "less", "♦-6", "makes", "-3"] },
+  { say: "Each kill dulls it: after a 9 it can only strike 8 or lower. A new weapon is sharp again.", pics: ["♦-6", "to", "♠-8", "yes", "♣-11", "no"] },
+  { say: "Swipe a monster left to fight it barehanded and spare your blade. Or tap the weapon to put it away.", pics: ["♣-2", "swipe", "-2"] },
+  { say: "Only the first potion in a room heals, and never past 20.", pics: ["♥-7", "yes", "♥-3", "no"] },
+  { say: "A red skull means death, so it takes two taps.", pics: ["♠-14", "to", "x14"] },
+  { say: "Flee a room you haven't touched, but never two in a row. Its cards come back at the end.", pics: ["♠-12", "♣-13", "♠-14", "to", "flee"] }
+];
+
 export const LESSONS = {
   simplified: { name: "Simplified", opening: SIMPLIFIED_OPENING, steps: SIMPLIFIED },
   detailed: { name: "Detailed", opening: DETAILED_OPENING, steps: DETAILED }

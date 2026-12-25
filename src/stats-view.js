@@ -2,7 +2,7 @@
 // nothing explained. Rows appear once there is something to say in them.
 import { rankLabel } from "./game.js";
 import { gothicText } from "./gothic.js";
-import { loadStats, runsOf, winRate, percent, duration, nemesis, closestFall, typicalFall, fallSteps } from "./stats.js";
+import { loadStats, runsOf, winRate, percent, duration, short, nemesis, closestFall, typicalFall, fallSteps } from "./stats.js";
 import { skeletonArt } from "./skeleton.js";
 import { gruntArt } from "./grunt-view.js";
 import { tierArt } from "./skeleton-view.js";
@@ -17,7 +17,7 @@ function chartMarkup(s) {
   const spoken = steps.filter((b) => b.n).map((b) => b.out ? `${b.n} escaped` : `${b.n} fell with ${b.from} to ${b.to} cards left`).join(", ");
   return `<figure class="falls" role="img" aria-label="Where you fell, or got out: ${spoken}.">
     <figcaption>Where you fell, or got out</figcaption>
-    <div class="falls-plot">${steps.map((b) => `<span class="fall${b.out ? " out" : ""}${b.n ? "" : " none"}" style="--h:${b.n ? Math.max(1, Math.round(b.n / top * 24)) : 0}">${b.n ? `<em>${b.n}</em>` : ""}<b></b></span>`).join("")}</div>
+    <div class="falls-plot">${steps.map((b) => `<span class="fall${b.out ? " out" : ""}${b.n ? "" : " none"}" style="--h:${b.n ? Math.max(1, Math.round(b.n / top * 24)) : 0}">${b.n ? `<em>${short(b.n)}</em>` : ""}<b></b></span>`).join("")}</div>
     <div class="falls-axis"><span>44 cards left</span><span>1</span><span>Out</span></div>
   </figure>`;
 }

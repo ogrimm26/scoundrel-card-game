@@ -2,6 +2,7 @@ import { SCENES, FLAME_SPRITES } from "./scene-data.js";
 import { sceneIndex, sceneFormat, coverScale } from "./scene.js";
 import { lightScene, setMood, snuff } from "./atmosphere.js";
 import { airOfScene, DEPTHS } from "./sounds/air.js";
+import { musicOfRun } from "./music.js";
 import { playSound, soundLead } from "./sound.js";
 import "./scene.css";
 
@@ -135,15 +136,17 @@ function descend(index) {
   ];
 }
 
-export function updateScene(game) {
+// at: the scene a kept run was left in. It stands there at once, with no way down to it: this page has not seen the moves before.
+export function updateScene(game, at = null) {
   if (typeof document === "undefined") return;
   if (!root) mount();
   setMood(game);
   const newRun = game.roomsCleared === 0 && game.actionsThisRoom === 0;
-  const index = sceneIndex(game, newRun ? null : current);
-  const deeper = current !== null && index > current;
+  const index = at ?? sceneIndex(game, newRun ? null : current);
+  const deeper = at === null && current !== null && index > current;
   // The flames take their sound with them as they go out, and the next room's comes up as they catch. A run that ends leaves its songs alone.
   airOfScene(SCENES[index].slug, game.status !== "playing", deeper ? { out: 0.15, wait: 0.75, fade: 2.4 } : { out: 0.8, fade: 2.2 });
+  musicOfRun(index, game.status !== "playing");
   if (index === current) return;
   current = index;
   if (deeper) descend(index);

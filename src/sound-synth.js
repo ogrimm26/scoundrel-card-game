@@ -7,7 +7,8 @@
 //   duck      how far the background steps back for it, 0 to 1
 //   loop      it goes on without a seam, for the background
 //   late      made last, as nobody can need it yet
-import { Track } from "./sounds/track.js";
+import { Track, hall } from "./sounds/track.js";
+import { renderNote } from "./music/instruments.js";
 import * as blows from "./sounds/blows.js";
 import * as strikes from "./sounds/strikes.js";
 import * as table from "./sounds/table.js";
@@ -23,6 +24,10 @@ export function renderSound(name, sampleRate = 32000, seed = 1) {
   const { s, make } = ALL[name];
   return make(new Track(sampleRate, s, seed));
 }
+
+// What sound.js has made ahead, here or beside the page (sound-worker.js), as a list of channels: a sound { name, variant }, the echo of a
+// hall { hall: [seconds, dark] }, or one note of an instrument { tone, note }. rate: samples a second.
+export const makeJob = (job) => job.hall ? hall(job.rate, job.hall[0], 11, job.hall[1]) : [job.tone ? renderNote(job.tone, job.note, job.rate) : renderSound(job.name, job.rate, job.variant + 1)];
 
 // Every sound of a move, as { name, at, lead, rushed, ...options for playSound }. at: when its moment is, in ms from the tap.
 // lead: it only leads up to something, so the next tap drops it; the others are brought forward, at the volume "rushed".

@@ -5,7 +5,8 @@
 // - A run starts with its first move (a card played or a room fled). Dealing again before that leaves no trace.
 // - A death is a loss. Leaving a run that has started, with New run, is "given up": its own tally, not a loss,
 //   but it does count against the win rate and ends a winning streak.
-// - A run cut off because the page closed is neither: nobody chose that. Its time and its fights still count.
+// - A run cut off because the page closed is none of these: it is kept (run.js) and goes on as the same run, with the time and
+//   the fights it had. If it can't be kept, nobody chose that: it is in no tally, but its time and its fights still count.
 // - The lesson is dealt to teach, so none of it counts (main.js never starts a record for it).
 // - Time is time spent playing: not while the page is hidden or a dialog is open, and at most IDLE_MS for any
 //   one pause between touches, so a phone left on a table adds a minute, not an evening.
@@ -38,6 +39,15 @@ export function parseStats(text) {
 
 export const loadStats = (store = browserStore) => parseStats(store.read(STATS_KEY));
 
+// What one move came to: { card, slain, blocked, healed }.
+export function tallyMove(before, after) {
+  const { cardId, mode } = after.lastAction ?? {};
+  const card = after.actionsThisRoom === 0 && after.fledLastRoom ? null : before.room.find((c) => c.id === cardId) ?? null;
+  const slain = card && isMonster(card) && after.status !== "lost";   // what kills you is not slain
+  return { card, slain: slain ? 1 : 0, blocked: slain ? card.rank - damageFrom(before, card, mode) : 0,
+    healed: card && isPotion(card) ? after.health - before.health : 0 };
+}
+
 const add = (o, key) => { o[key] = (o[key] ?? 0) + 1; };
 
 export function createRecord({ store = browserStore, now = () => performance.now() } = {}) {
@@ -66,6 +76,7 @@ export function createRecord({ store = browserStore, now = () => performance.now
     store.write(STATS_KEY, JSON.stringify(stats));
   }
 
+  const fresh = () => ({ moves: 0, ms: 0, slain: 0, blocked: 0, unsaved: nothing() });
   const end = (records) => { ended = { ms: run.ms, slain: run.slain, blocked: run.blocked, records }; };
 
   return {
@@ -77,10 +88,20 @@ export function createRecord({ store = browserStore, now = () => performance.now
         clock();
         save((s) => { s.left += 1; s.streak = 0; });
       }
-      run = counted ? { moves: 0, ms: 0, slain: 0, blocked: 0, unsaved: nothing() } : null;
+      run = counted ? fresh() : null;
       ended = null;
       if (mark !== null) mark = now();
     },
+    // A run that was kept (run.js: { moves, ms, slain, blocked }) goes on, or with null none does. What was played here until
+    // now goes on in another tab or ended there, so nothing is given up. All it has done so far is counted already, but its end.
+    pickUp(kept) {
+      clock();
+      save();
+      run = { ...fresh(), ...(kept && { moves: kept.moves.length, ms: kept.ms, slain: kept.slain, blocked: kept.blocked }) };
+      ended = null;
+    },
+    // The time played in this run so far.
+    time() { clock(); return run?.ms ?? 0; },
     touch: clock,
     pause() { clock(); mark = null; },
     resume() { mark ??= now(); },
@@ -90,16 +111,10 @@ export function createRecord({ store = browserStore, now = () => performance.now
       if (!run || before === after || before.status !== "playing") return;
       clock();
       run.moves += 1;
-      const { cardId, mode } = after.lastAction ?? {};
-      const card = after.actionsThisRoom === 0 && after.fledLastRoom ? null : before.room.find((c) => c.id === cardId);
-      if (card && isMonster(card) && after.status !== "lost") {   // what kills you is not slain
-        const blocked = card.rank - damageFrom(before, card, mode);
-        run.slain += 1;
-        run.blocked += blocked;
-        run.unsaved.slain += 1;
-        run.unsaved.blocked += blocked;
-      }
-      if (card && isPotion(card)) run.unsaved.healed += after.health - before.health;
+      const { card, ...did } = tallyMove(before, after);
+      run.slain += did.slain;
+      run.blocked += did.blocked;
+      for (const [k, n] of Object.entries(did)) run.unsaved[k] += n;
       if (after.status === "won") {
         save((s) => {
           end({ first: !s.won, health: s.won > 0 && after.health > s.bestHealth, quick: s.fastest !== null && Math.floor(run.ms) < s.fastest });
@@ -119,7 +134,7 @@ export function createRecord({ store = browserStore, now = () => performance.now
           if (card) add(s.killers, card.rank);
         });
         run = null;
-      }
+      } else save();   // with every move, as the run itself is kept
     }
   };
 }
@@ -134,6 +149,9 @@ export function percent(share) {
   const p = share * 100, shown = p < 9.95 ? Math.round(p * 10) / 10 : Math.round(p);
   return p > 0 && shown === 0 ? "under 0.1%" : p < 100 && shown === 100 ? "over 99%" : `${shown}%`;
 }
+
+// A count that has to stand on a bar 24px wide: 940, 3k, 12k.
+export const short = (n) => n < 1000 ? String(n) : `${Math.floor(n / 1000)}k`;
 
 export function duration(ms) {
   const s = Math.floor(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60);

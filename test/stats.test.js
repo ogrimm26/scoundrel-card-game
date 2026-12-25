@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGame, resolveCard, fleeRoom, isMonster } from "../src/game.js";
-import { createRecord, parseStats, loadStats, percent, duration, nemesis, closestFall, typicalFall, fallSteps, winRate, runsOf, STATS_KEY, IDLE_MS } from "../src/stats.js";
+import { createRecord, parseStats, loadStats, percent, duration, short, nemesis, closestFall, typicalFall, fallSteps, winRate, runsOf, STATS_KEY, IDLE_MS } from "../src/stats.js";
 import { endSummary, clockFace } from "../src/end.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
@@ -155,6 +155,7 @@ test("figures read plainly", () => {
   assert.equal(percent(1 / 3000), "under 0.1%");
   assert.equal(percent(299 / 300), "over 99%");
   assert.equal(percent(1 / 27), "3.7%");
+  assert.deepEqual([7, 940, 3000, 12999].map(short), ["7", "940", "3k", "12k"], "a count over a bar stays short");
   assert.equal(percent(3 / 50), "6%");
   assert.equal(percent(0.0996), "10%");
   assert.equal(percent(0), "0%");
