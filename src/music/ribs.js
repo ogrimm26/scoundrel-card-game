@@ -8,7 +8,7 @@
 export default {
   name: "ribs", bpm: 234, beats: 6, gain: 0.6,
   voices: {
-    hc: { play: "harpsichord", gain: 1.8, x: -0.25, wet: 0.2 },         // the first dancer
+    hc: { play: "pipes", gain: 0.82, x: -0.15, wet: 0.35 },         // the first dancer
     bo: { play: "bones", gain: 0.8, x: 0.35, wet: 0.2 },              // the second
     lh: { play: "harpsichord", gain: 0.6, x: -0.4, wet: 0.2 },       // the first one's left hand
     org: { play: "organ", gain: 0.25, x: 0.15, wet: 0.3 },
