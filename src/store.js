@@ -16,14 +16,21 @@ export function read(key) {
   return null;
 }
 
+// Whether it will still be there on the next visit.
 export function write(key, value) {
   try {
     const store = local();
     if (store) {
       store.setItem(key, value);
       memory.delete(key);
-      return;
+      return true;
     }
   } catch { /* full or refused */ }
   memory.set(key, value);
+  return false;
+}
+
+export function remove(key) {
+  memory.delete(key);
+  try { local()?.removeItem(key); } catch { /* refused */ }
 }

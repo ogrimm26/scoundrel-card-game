@@ -5,7 +5,7 @@
 #app .topbar.lesson{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;height:auto;max-width:460px;width:calc(100% - 16px);margin:6px auto 0;padding:0 2px;min-height:92px}
 #app .topbar.told{max-width:560px;padding:2px;min-height:calc(3.3*var(--text) + 24px)}
 #app .tell{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0}
-#app .l-say{font:400 28px/1 "Jersey 10",sans-serif;color:var(--bone-light);white-space:nowrap;animation:say .16s steps(8,start)}
+#app .l-say{font:400 28px/1 "Jersey 10",sans-serif;color:var(--bone-light);text-align:center;animation:say .16s steps(8,start)}
 #app .l-sum{display:flex;align-items:center;justify-content:center;gap:6px;height:40px}
 #app .l-sum>*{flex:none;animation:l-pop .16s step-end backwards}
 #app .l-sum>:nth-child(2){animation-delay:.08s}#app .l-sum>:nth-child(3){animation-delay:.16s}#app .l-sum>:nth-child(4){animation-delay:.24s}#app .l-sum>:nth-child(n+5){animation-delay:.32s}
@@ -16,8 +16,10 @@
 #app .l-num,#app .l-pic.cost{color:var(--bone-light);--gothic-shadow:var(--ink)}
 #app .l-num.red{color:var(--ember)}
 #app .l-num .gothic,#app .l-pic.cost .gothic{height:24px}
+#app .l-pic.cost.deadly{color:var(--ember)}
 #app .l-pic.cost{position:relative;left:auto;bottom:auto;transform:none}
 #app .l-sign{display:block;width:26px;height:22px;background:url("./assets/ui/signs.png") calc(-26px*var(--k)) 0/130px 22px no-repeat;image-rendering:pixelated}
+#app .l-swipe{display:block;width:46px;height:22px;margin:0 4px;background:url("./assets/ui/hand_swipe.png") -92px 0/184px 22px no-repeat;image-rendering:pixelated}
 #app .l-gone{display:block;width:26px;height:36px;border:2px solid var(--violet);background:var(--ink)}
 
 /* What the step is about. */
@@ -28,6 +30,7 @@
 #app:has(.shown) .playing-card.pointed{animation:l-nudge 1.5s .24s step-end infinite}
 @keyframes l-nudge{46%{transform:translate(2px,2px)}60%{transform:none}}
 #app :is(.socket,.reach).look{outline:2px solid #cba352;outline-offset:2px;animation:l-look .8s step-end infinite}
+#app .reach.look{justify-self:start}   /* round the words, not up against Flee */
 @keyframes l-look{50%{outline-color:#f6e3a4}}
 #app .cost.look{animation:l-hop .8s step-end infinite}
 @keyframes l-hop{0%{transform:translate(-50%,-4px)}12%{transform:translate(-50%,-6px)}25%{transform:translate(-50%,0)}}

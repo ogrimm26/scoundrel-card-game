@@ -111,7 +111,7 @@ export function hall(sampleRate, seconds = 0.9, seed = 11, dark = 2600) {
     const t = new Track(sampleRate, seconds, seed + side * 7), { out } = t, n = out.length;
     const thin = 1 - Math.exp(-TAU * 320 / sampleRate), fall = Math.exp(-6.9 / seconds / sampleRate);
     let low = 0, high = 0, soft = 0, level = 1;
-    for (let i = Math.floor(0.012 * sampleRate), k = 0; i < n; i++, k++) {   // it is made inside the first touch, so it is quick
+    for (let i = Math.floor(0.012 * sampleRate), k = 0; i < n; i++, k++) {   // a slow phone makes it in a blink too
       if (k % 64 === 0) soft = 1 - Math.exp(-TAU * dark * Math.exp(-i / sampleRate * 1.6) / sampleRate);
       level *= fall;
       low += soft * (t.noise() - low);

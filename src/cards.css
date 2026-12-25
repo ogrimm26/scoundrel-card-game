@@ -95,12 +95,12 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 @keyframes card-rise{0%{transform:translateY(-4px);box-shadow:4px 8px 0 var(--void),0 0 0 2px var(--void)}35%{transform:translateY(-8px);box-shadow:4px 12px 0 var(--void),0 0 0 2px var(--void)}70%,to{transform:translateY(-6px);box-shadow:4px 10px 0 var(--void),0 0 0 2px var(--void)}}
 #app .playing-card:focus-visible{outline:2px solid var(--bone-light);outline-offset:4px}
 #app .playing-card.playing-card:focus-visible:not(:disabled,.pressed,.armed){animation:card-rise .12s step-end both}
-#app .playing-card:focus-visible:not(.armed) .card-shine:before{animation:frame-sheen .3s step-end both}
-#app .playing-card:focus-visible:not(.armed) .card-shine:after{animation:gem-glint .3s step-end .12s both}
+#app .playing-card:focus-visible:not(.armed) .card-shine:before{animation:frame-sheen .3s step-end backwards}
+#app .playing-card:focus-visible:not(.armed) .card-shine:after{animation:gem-glint .3s step-end .12s backwards}
 @media(hover:hover){
   #app .playing-card.playing-card:hover:not(:disabled,.pressed,.armed){animation:card-rise .12s step-end both}
-  #app .playing-card:hover:not(:disabled,.armed) .card-shine:before{animation:frame-sheen .3s step-end both}
-  #app .playing-card:hover:not(:disabled,.armed) .card-shine:after{animation:gem-glint .3s step-end .12s both}
+  #app .playing-card:hover:not(:disabled,.armed) .card-shine:before{animation:frame-sheen .3s step-end backwards}
+  #app .playing-card:hover:not(:disabled,.armed) .card-shine:after{animation:gem-glint .3s step-end .12s backwards}
   /* Its lower edge leaves the pointer behind as it rises: the shine still holds it, or the card would hop for ever. */
   #app .playing-card:hover:not(:disabled) .card-shine{pointer-events:auto}
 }

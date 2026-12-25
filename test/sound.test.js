@@ -157,3 +157,97 @@ test("a helper beside the page makes the sounds, and where it fails the page mak
     assert.equal(started.length, before + 2);
   } finally { stub("Worker", undefined); }
 });
+
+// ---- phones that take the sound away ----
+const shown = () => { const store = new Map(); stub("localStorage", { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) }); stub("document", { visibilityState: "visible" }); stub("navigator", {}); };
+const nap = (ms) => new Promise((done) => setTimeout(done, ms));
+
+test("after a phone call the first touch is heard again, and what was asked for during the call never comes out in a heap", async () => {
+  let held = false;
+  class Phone extends FakeContext { resume() { return held ? Promise.reject(new Error("the phone has it")) : new Promise((done) => setTimeout(() => { this.state = "running"; done(); }, 20)); } }
+  shown(); stub("AudioContext", Phone);
+  const sound = await import("../src/sound.js?call");
+  sound.wakeSound();
+  await nap(40);
+  assert.ok(sound.playSound("tap"));
+  held = true; FakeContext.last.state = "interrupted";
+  const before = started.length;
+  for (const name of ["press", "deal", "block"]) { sound.wakeSound(); sound.playSound(name); await nap(1100); }
+  assert.ok(started.slice(before).every((s) => s.stopped), "what waited in vain is thrown away");
+  held = false;
+  sound.wakeSound();   // the finger lifts, and the card it was on is played at once, before the sound is quite back
+  assert.ok(sound.playSound("bones"));
+  await nap(40);
+  assert.equal(FakeContext.last.state, "running");
+  assert.ok(!started.at(-1).stopped);
+});
+
+test("audio that says it runs while its clock stands still is opened anew at the next touch, with its background, and nothing is made twice", async () => {
+  let clock = 0, made = 0;
+  class Stuck extends FakeContext {
+    get currentTime() { return clock; }
+    close() { this.state = "closed"; this.shut = true; return Promise.resolve(); }
+    createBuffer(sides, n) { if (sides === 1) made += 1; return super.createBuffer(sides, n); }
+  }
+  shown(); stub("AudioContext", Stuck);
+  const sound = await import("../src/sound.js?stuck"), loops = () => started.filter((s) => s.loop && !s.stopped).length;
+  sound.setBackground("candles");
+  sound.wakeSound();
+  await nap(300);
+  clock = 1; sound.wakeSound(); assert.ok(sound.playSound("room"));
+  await nap(800);
+  clock = 2; sound.wakeSound();
+  const first = FakeContext.last, was = made, heard = loops();
+  await nap(800);
+  sound.wakeSound();
+  assert.notEqual(FakeContext.last, first);
+  assert.ok(first.shut, "the old one is let go: a phone only gives a few");
+  assert.equal(loops() - heard, soundInfo("candles").layers.length);
+  assert.ok(sound.playSound("room"));
+  assert.equal(made, was);
+});
+
+test("a helper that never answers is given up, so there is still a background", async () => {
+  shown(); stub("AudioContext", FakeContext);
+  let over = false;
+  stub("Worker", class { postMessage() {} terminate() { over = true; } });
+  const real = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...a) => real(fn, ms > 3000 ? 50 : ms, ...a);
+  try {
+    const sound = await import("../src/sound.js?mute"), before = started.length;
+    sound.setBackground("candles");
+    sound.wakeSound();
+    await nap(500);
+    assert.ok(over);
+    assert.equal(started.slice(before).filter((s) => s.loop).length, soundInfo("candles").layers.length);
+  } finally { globalThis.setTimeout = real; stub("Worker", undefined); }
+});
+
+test("a sound that has one take made plays that one, rather than hold the page up to make another", async () => {
+  shown(); stub("AudioContext", FakeContext);
+  let answer = null, made = 0;
+  stub("Worker", class { postMessage(job) { answer = () => this.onmessage({ data: [renderSound(job.name, job.rate, job.variant + 1)] }); } });
+  class Counted extends FakeContext { createBuffer(sides, n) { if (sides === 1) made += 1; return super.createBuffer(sides, n); } }
+  stub("AudioContext", Counted);
+  try {
+    const sound = await import("../src/sound.js?takes");
+    sound.prepareSounds();
+    answer();   // the first take of the first sound, and no more
+    sound.wakeSound();
+    for (let i = 0; i < 4; i++) { assert.ok(sound.playSound("tap")); await nap(30); }
+    assert.equal(made, 1);
+  } finally { stub("Worker", undefined); }
+});
+
+test("no audio to be had is no trouble for the places the player walks through", async () => {
+  let refuse = false;
+  class Few extends FakeContext { constructor() { super(); if (refuse) throw new Error("no more of them"); } }
+  shown(); stub("AudioContext", Few);
+  const sound = await import("../src/sound.js?few"), error = console.error;
+  sound.setBackground("candles", { next: "night" });
+  sound.wakeSound();
+  await nap(400);
+  refuse = true; FakeContext.last.state = "closed";
+  console.error = () => {};
+  try { sound.wakeSound(); assert.doesNotThrow(() => sound.setBackground("night")); assert.doesNotThrow(() => sound.setHall(1, 0)); } finally { console.error = error; }
+});

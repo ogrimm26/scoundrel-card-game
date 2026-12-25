@@ -1,6 +1,5 @@
 /* A fight on a copy of its card (fight-view.js). Every step is held and moves in whole art pixels, so nothing blurs. */
-.grunt-ghost{z-index:4;pointer-events:none;animation:none!important;transition:opacity .25s ease}
-.grunt-ghost.leaving{opacity:0}
+.grunt-ghost{z-index:4;pointer-events:none;animation:none!important}
 :is(.grunt-ghost,.fx-ghost) .grunt-art{position:relative;isolation:isolate}
 
 /* The blow's effect: a picture --w px wide round the 48 px figure (--n frames, showing --i), over the card's frame on purpose. */

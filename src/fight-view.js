@@ -5,12 +5,12 @@ import { tierSheets } from "./skeleton-view.js";
 import "./fight.css";
 
 // Plays a skeleton's fight on a copy of its card, laid over the spot it was in. The game has already moved on: the
-// copy ignores the pointer, and any tap or key press ends it.
+// copy ignores the pointer, and any tap or key press ends it. The one that felled you stays where it stands until the next run.
 const blowSheet = (kind) => new URL(`./assets/fx/blow_${kind}.png`, import.meta.url).href;
 const BLOWS = Object.fromEntries(["dagger", "sword", "soldier", "spear", "greatsword"].map((kind) => [kind, blowSheet(kind)]));
 const FLARE = new URL("./assets/fx/flare.png", import.meta.url).href;   // drawn by fight.css
 const TIERS = { dagger: "grunt", sword: "grunt", soldier: "soldier", spear: "commander", greatsword: "tyrant" };
-const FADE_MS = 260;
+const GONE_MS = 40;                       // the effects take their own copy of it as soon as it leaves (fx.js: defeat)
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const live = new Set();
@@ -85,8 +85,9 @@ export function playFight(cardEl, rank, clips, quick = false) {
   const leave = () => {
     if (quick) return drop();
     entry.done = true;
+    if (!clips.some((clip) => clip !== "attack")) return;
     ghost.classList.add("leaving");
-    entry.timer = setTimeout(drop, FADE_MS);
+    entry.timer = setTimeout(drop, GONE_MS);
   };
   const step = (k) => {
     if (k >= shots.length) return leave();

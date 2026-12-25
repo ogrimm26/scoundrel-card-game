@@ -10,6 +10,7 @@ import { skeletonArt } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
 import { weaponIcon } from "./weapon-view.js";
 import { endSummary } from "./end.js";
+import { RULES } from "./tutorial.js";
 
 // Text with its suits drawn as the cards' own pixel pips: the text font has none, and a phone would
 // fall back to its emoji.
@@ -19,8 +20,12 @@ const SUIT_WORDS = { "♠": "spades", "♣": "clubs", "♥": "hearts", "♦": "d
 export const rich = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, rank, suit) =>
   `<span class="card-name${suit === "♥" || suit === "♦" ? " red" : ""}">${rank}<span class="sr"> of ${SUIT_WORDS[suit]}</span>${SUIT_PIPS[suit]}</span>`);
 
+// The same for the ear: "J♣" is the jack of clubs, not "J black club suit".
+const RANK_WORDS = { J: "jack", Q: "queen", K: "king", A: "ace" };
+export const aloud = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, rank, suit) => `${RANK_WORDS[rank] ?? rank} of ${SUIT_WORDS[suit]}`);
+
 // Icons in src/assets/ui/icons_16.png, left to right.
-export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound"];
+export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound", "music"];
 export const icon = (name, extra = "") => {
   const i = ICONS.indexOf(name);
   if (i < 0) throw new Error(`No UI icon "${name}"`);
@@ -65,11 +70,12 @@ export function costMarkup(game, card, sheathed, mode = tapMode(game, card, shea
 }
 
 export function tapLabel(game, card, sheathed) {
+  const name = aloud(cardName(card)).replace(/^./, (c) => c.toUpperCase());
   if (isMonster(card)) {
     const mode = tapMode(game, card, sheathed);
-    return `${cardName(card)}, monster. ${mode === "weapon" ? "Strike" : "Fight barehanded"}: ${damageFrom(game, card, mode)} damage${damageFrom(game, card, mode) >= game.health ? ", deadly" : ""}`;
+    return `${name}, monster. ${mode === "weapon" ? "Strike" : "Fight barehanded"}: ${damageFrom(game, card, mode)} damage${damageFrom(game, card, mode) >= game.health ? ", deadly" : ""}`;
   }
-  return isPotion(card) ? `${cardName(card)}, potion. Heals ${healingFrom(game, card)}` : `${cardName(card)}, weapon. Equip it`;
+  return isPotion(card) ? `${name}, potion. Heals ${healingFrom(game, card)}` : `${name}, weapon. Equip it`;
 }
 
 function reachMarkup(game, sheathed) {
@@ -86,13 +92,13 @@ export function armsMarkup(game, sheathed, canFlee) {
   const w = game.weapon;
   const kill = lastKill(game);
   const spoken = !w ? "No weapon. You fight barehanded."
-    : !kill ? `Weapon ${cardName(w)}. No kills yet, so it can strike any monster.`
-    : `Weapon ${cardName(w)}. Its last foe was ${cardName(kill)}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
+    : !kill ? `Weapon ${aloud(cardName(w))}. No kills yet, so it can strike any monster.`
+    : `Weapon ${aloud(cardName(w))}. Its last foe was the ${aloud(cardName(kill))}, so it can strike ${strikeLimit(game) < 2 ? "nothing more" : `only ${rankLabel(strikeLimit(game))} or lower`}.`;
   const socket = w
-    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${cardName(w)}">${weaponIcon(w, sheathed)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
+    ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${aloud(cardName(w))}">${weaponIcon(w, sheathed)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
     : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
   return `<div class="arms" role="group" aria-label="${spoken}">
-    <span class="hud-label">Weapon</span><span class="hud-label">Last Foe</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">Flee</span>
+    <span class="hud-label">Weapon</span><span class="hud-label">Last foe</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">Flee</span>
     ${socket}
     <span class="socket slain${kill ? "" : " empty"}">${kill ? faceMarkup(kill) : icon("skull", "ghost")}</span>
     <span class="reach">${reachMarkup(game, sheathed)}</span>
@@ -133,8 +139,9 @@ export function topbarMarkup(game) {
   </header>`;
 }
 
+// What stands in id="about" is read out with the name when a dialog opens.
 const modal = (id, label, body, { close = null, cls = "" } = {}) =>
-  `<div class="overlay px-overlay" id="${id}"><div class="modal px-modal ${cls}" role="dialog" aria-modal="true" aria-label="${label}">${body}${close ? `<button class="px-btn icon-only modal-close" id="${close}" aria-label="Close">${icon("close")}</button>` : ""}</div></div>`;
+  `<div class="overlay px-overlay" id="${id}"><div class="modal px-modal ${cls}" role="dialog" aria-modal="true" aria-label="${label}"${/ id="about"/.test(body) ? ' aria-describedby="about"' : ""}>${body}${close ? `<button class="px-btn icon-only modal-close" id="${close}" aria-label="Close">${icon("close")}</button>` : ""}</div></div>`;
 
 // A switch as a whole row, so it is easy to hit. setSwitch() turns it in place, so the list keeps its scroll.
 const switchRow = (id, picture, name, on, text) => `<li><button id="${id}" role="switch" aria-checked="${on}">${icon(picture)}<span><b>${name}</b><small>${text}</small></span><i class="px-switch" aria-hidden="true"></i></button></li>`;
@@ -142,12 +149,13 @@ export function setSwitch(button, on, text) {
   button.setAttribute("aria-checked", String(on));
   button.querySelector("small").textContent = text;
 }
-export const soundText = (on) => on ? "On. Blows, blades and bones." : "Off.";
+export const soundText = (on) => on ? "On. Blades and bones." : "Off.";
+export const musicText = (on) => on ? "On. Strings and bells." : "Off.";
 export const buzzText = (on) => on ? "On. Blows you can feel." : "Off.";
 
-// The menu drops from its button, and the button closes it again. sound and buzz are
+// The menu drops from its button, and the button closes it again. sound, music and buzz are
 // true or false where the browser can play sound and the phone can vibrate, and null elsewhere.
-export function menuMarkup({ sound = null, buzz = null }) {
+export function menuMarkup({ sound = null, music = null, buzz = null }) {
   const go = (id, picture, name) => `<li><button id="${id}">${icon(picture)}<b>${name}</b></button></li>`;
   return `<div class="overlay px-overlay menu-overlay" id="menu-overlay" role="dialog" aria-modal="true" aria-label="Menu">
     <button class="px-btn icon-only" id="close-menu" aria-label="Close the menu">${icon("close")}</button>
@@ -158,26 +166,40 @@ export function menuMarkup({ sound = null, buzz = null }) {
       ${go("title-btn", "flee", "Opening screen")}
       ${go("tutorial-btn", "sword", "Tutorial")}
       ${sound === null ? "" : switchRow("sound-switch", "sound", "Sound", sound, soundText(sound))}
+      ${music === null ? "" : switchRow("music-switch", "music", "Music", music, musicText(music))}
       ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
     </ul></div></div>`;
 }
 
+const SIGNS = ["to", "less", "makes", "yes", "no"];   // src/assets/ui/signs.png, left to right
+export const number = (n, cls = "") => `<span class="l-num ${cls}">${gothicText(String(n))}</span>`;
+
+// The tutorials' and the rules' pictures (tutorial.css). One picture of a sum: a card ("♠-9"), health lost or won ("-3", "+7"),
+// a price that kills ("x14"), a sign, or a thing.
+export function picture(name) {
+  const [, suit, rank] = /^([♠♣♥♦])-(\d+)$/.exec(name) ?? [];
+  if (suit === "♠" || suit === "♣") return `<span class="l-pic">${faceMarkup({ suit, rank: +rank }, false)}${number(rankLabel(+rank))}</span>`;
+  if (suit === "♦") return `<span class="l-pic">${weaponIcon({ suit, rank: +rank })}${number(rank, "red")}</span>`;
+  if (suit === "♥") return `<span class="l-pic">${icon("potion")}${number(rank, "red")}</span>`;
+  if (/^[-+]\d+$/.test(name)) return `<span class="l-pic cost ${name[0] === "-" ? "hurts" : "heals"}"><i class="hp-heart"></i>${gothicText(name.slice(1))}</span>`;
+  if (/^x\d+$/.test(name)) return `<span class="l-pic cost deadly">${icon("skull")}${gothicText(name.slice(1))}</span>`;
+  if (/^\d+$/.test(name)) return number(name);
+  if (SIGNS.includes(name)) return `<i class="l-sign" style="--k:${SIGNS.indexOf(name)}"></i>`;
+  if (name === "swipe") return '<i class="l-swipe"></i>';
+  if (name === "gone") return '<i class="l-gone"></i>';
+  return icon({ deck: "cards" }[name] ?? name);
+}
+
+// Pictures first, a line each, and the last few moves for whoever wonders where their health went.
 export function rulesModalMarkup(game) {
-  const rule = (name, picture, text) => `<li>${picture ? icon(picture) : "<i></i>"}<p><b>${name}</b> ${text}</p></li>`;
-  return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content">
-    ${rule("The room", "cards", "Four cards are dealt. Clear any three, in any order. The fourth stays for the next room.")}
-    ${rule("Monsters", "skull", "Spades and clubs. Fight barehanded and take their full rank as damage, or strike with a weapon. J is 11, Q 12, K 13 and A 14.")}
-    ${rule("Weapons", "sword", "Diamonds. A weapon blocks damage up to its rank. After its first kill, it can only strike monsters below its last foe: after a 7, that is 6 or lower. A new weapon can strike anything.")}
-    ${rule("Potions", "potion", "Hearts. They heal their rank, up to 20 health. Only the first potion in a room works.")}
-    ${rule("Flee", "flee", "Before you touch a card, send all four to the bottom of the dungeon. You can't flee two rooms in a row.")}
-    ${rule("Taps", "", "One tap plays a card, but a skull takes two. A monster shows the damage you'd take, a potion the health you'd gain. Tap your weapon to put it away and fight barehanded, or swipe a monster left to fight just that one barehanded.")}
-    ${rule("Winning", "", "Clear the whole dungeon with health to spare.")}
-    ${rule("Your last few moves", "", game.log.map((line) => `<span>${rich(line)}</span>`).join(""))}</ul>`, { close: "close-rules", cls: "rules-modal" });
+  return modal("rules-overlay", "How to play", `<h2>How to play</h2><ul class="rules-content" tabindex="0" aria-label="The rules">
+    ${RULES.map(({ say, pics }) => `<li><span class="l-sum" aria-hidden="true">${pics.map(picture).join("")}</span><p>${say}</p></li>`).join("")}
+    <li class="log"><p><b>Your last few moves</b>${game.log.slice(0, 5).map((line) => `<span>${rich(line)}</span>`).join("")}</p></li></ul>`, { close: "close-rules", cls: "rules-modal" });
 }
 
 export function confirmRestartMarkup() {
   return modal("confirm-overlay", "Start a new run", `<h2>Start a new run?</h2>
-    <p class="modal-copy">This run will count as given up.</p>
+    <p class="modal-copy" id="about">This run will count as given up.</p>
     <div class="choice-list two">
       <button class="px-btn" id="keep-playing"><span>Keep playing</span></button>
       <button class="px-btn primary" id="confirm-restart">${icon("restart")}<span>New run</span></button>
@@ -194,8 +216,8 @@ export function endModalMarkup(game, run) {
   const art = skeletonArt(killer);
   return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-view"></i>${art ? art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank) : ""}</div>
     <div><h2 data-name="${title}">${title}</h2>
-    <p class="modal-copy">${rich(line)}</p>
-    <div class="end-stats">${figures.map(tile).join("")}</div>
+    <div id="about"><p class="modal-copy">${rich(line)}</p>
+    <div class="end-stats">${figures.map(tile).join("")}</div></div>
     <div class="choice-list two">
       <button class="px-btn" id="end-stats">${icon("stats")}<span>Stats</span></button>
       <button class="px-btn primary" id="play-again">${icon("restart")}<span>Play again</span></button>
@@ -208,6 +230,6 @@ export const lessonDoneMarkup = (body) => modal("lesson-overlay", "Tutorial fini
 
 // Which tutorial. A run it would end is mentioned first.
 export const lessonsMarkup = (lessons, running) => modal("lessons-overlay", "Tutorial", `<h2>Tutorial</h2>
-    ${running ? '<p class="modal-copy">This run will count as given up.</p>' : ""}
+    ${running ? '<p class="modal-copy" id="about">This run will count as given up.</p>' : ""}
     <div class="choice-list">${Object.entries(lessons).map(([kind, { name }]) =>
       `<button class="px-btn wide" id="lesson-${kind}">${icon(kind === "detailed" ? "book" : "sword")}<span>${name}</span></button>`).join("")}</div>`, { close: "close-lessons", cls: "lessons-modal" });

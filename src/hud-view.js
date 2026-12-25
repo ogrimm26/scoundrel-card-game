@@ -29,6 +29,22 @@ const read = (hud) => ({
   flee: !hud.querySelector("#flee-btn")?.disabled
 });
 
+// What the dock says is news of something you can see, so it comes with that: your health with the blow or the first heart, the
+// slain face and what is left to strike with your own stroke, a new weapon's rank as it lands. Until then that place stands as it
+// was. fx.js says how long, just before wakeHud(), and lends its own way to wait, which any tap cuts short.
+let due = {}, wait = null;
+export function holdDock(times, beat) { due = times; wait = beat; }
+const PLACES = { health: [".hp", ".hp-num"], reach: [".reach", ".hud-label:nth-child(3)"], kill: [".slain"], rank: [".weapon-slot>.index"], line: [".narration"] };
+const looks = new Map();                  // how each of them last was: { cls, html }
+function keepLook(dock, sel, ms) {
+  const el = dock.querySelector(sel), was = looks.get(sel), now = el && { cls: el.className, html: sel === ".hp" ? null : el.innerHTML };
+  looks.set(sel, now);
+  if (!ms || !now || (was?.cls === now.cls && was?.html === now.html)) return;
+  const wear = (look) => { el.className = look.cls; if (look.html !== null) el.innerHTML = look.html; };
+  wear(was ?? { cls: now.cls, html: "" });
+  wait(ms, () => wear(now));
+}
+
 let hud = null, facts = null, top = null, end = null;
 export function wakeHud(app) {
   const now = `${-Math.round(performance.now() % LOOP_MS)}ms`;
@@ -36,12 +52,14 @@ export function wakeHud(app) {
   if (mark && mark !== top) { top = mark; mark.style.setProperty("--now", now); }
   const dock = app.querySelector(".hud");
   if (dock && dock !== hud) {
-    const next = read(dock);
+    const next = read(dock), marks = dockMarks(facts, next);
     dock.style.setProperty("--now", now);
-    for (const [name, cls] of Object.entries(dockMarks(facts, next))) dock.querySelector(WHERE[name])?.classList.add(cls);
+    for (const [name, places] of Object.entries(PLACES)) places.forEach((sel) => keepLook(dock, sel, due[name]));
+    for (const [name, cls] of Object.entries(marks)) { const mark = () => dock.querySelector(WHERE[name])?.classList.add(cls); if (due[name]) wait(due[name], mark); else mark(); }
     hud = dock;
     facts = next;
   }
+  due = {};
   const modal = app.querySelector(".run-end");
   if (modal !== end) {
     stopCount();
@@ -111,5 +129,8 @@ const LATER = ["rods", "button_struck", "button_primary_struck", "button_pressed
   .map((name) => new URL(`./assets/ui/${name}.png`, import.meta.url).href);
 export function warmHud() {
   if (typeof Image === "undefined") return;
-  (window.requestIdleCallback ?? ((f) => setTimeout(f, 300)))(() => LATER.forEach((src) => { new Image().src = src; }));
+  (window.requestIdleCallback ?? ((f) => setTimeout(f, 300)))(() => {
+    LATER.forEach((src) => { new Image().src = src; });
+    document.fonts?.load('1em "Jacquard 12"').catch(() => {});   // or the first dialog opens in another hand and changes it
+  });
 }

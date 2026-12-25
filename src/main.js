@@ -1,4 +1,4 @@
-import { createGame, resolveCard, fleeRoom, canFlee, cardName, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
+import { createGame, resolveCard, fleeRoom, canFlee, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { fightClips } from "./grunt.js";
 import { gruntFrame, gruntArt, wakeSkeletons } from "./grunt-view.js";
@@ -9,14 +9,15 @@ import { tierArt } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
 import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
-  statsModalMarkup, menuMarkup, lessonDoneMarkup, lessonsMarkup, setSwitch, buzzText, soundText } from "./hud.js";
+  statsModalMarkup, menuMarkup, aloud, lessonDoneMarkup, lessonsMarkup, setSwitch, buzzText, soundText, musicText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
 import { feelNow, feelPress, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
 import { SEATS, seatCards, emptySeat } from "./seats.js";
 import { updateScene } from "./scene-view.js";
 import "./ui.css";
-import { captureFx, playFx, endScreenShownAt, steady, warmFx, tapWasBlind } from "./fx.js";
-import { playSound, soundSupported, soundEnabled, setSoundEnabled } from "./sound.js";
+import { captureFx, playFx, endScreenShownAt, steady, warmFx, tapWasBlind, resetFx } from "./fx.js";
+import { playSound, shutDoor, soundSupported, soundEnabled, setSoundEnabled } from "./sound.js";
+import { musicEnabled, setMusicEnabled } from "./music.js";
 import { handCues } from "./sounds/strikes.js";
 import { pressSound } from "./sounds/table.js";
 import { weaponArt } from "./weapon.js";
@@ -24,6 +25,8 @@ import { weaponCardArt, wakeWeapons } from "./weapon-view.js";
 import "./cards.css";
 import { wakeHud, warmHud } from "./hud-view.js";
 import { createRecord, loadStats, runsOf } from "./stats.js";
+import { createKeeper, RUN_KEY } from "./run.js";
+import { createMover, buildOf, cameToDeal } from "./update.js";
 import { statsMarkup } from "./stats-view.js";
 import { LESSONS, WEAPON, FLEE, tutorialGame } from "./tutorial.js";
 import { lessonMarkup, lessonLine, lessonDone, spoken, showStep, clearLesson, hop, forgetHand } from "./tutorial-view.js";
@@ -33,9 +36,10 @@ import { onBack, backSupported } from "./back.js";
 import "./atmosphere.css";   // last, over ui.css and cards.css
 
 const record = createRecord();   // what the Stats page counts
+const runs = createKeeper();     // the run under way, kept from one visit to the next
 let course = null;      // the tutorial being played (tutorial.js: LESSONS), or null in a real run
 let lesson = null;      // its step, or null
-let game = createGame();
+let game;
 let armed = null;       // the deadly fight that has had its first tap: { id, mode, at, card, foot }
 let showMenu = false;
 let showLessons = false;   // the choice between the tutorials
@@ -46,31 +50,15 @@ let seasoned = runsOf(loadStats()) > 0;   // a run has ended before, so the dock
 let seats = [];
 let sheathed = false;   // the weapon is put away: taps fight barehanded
 let toggled = false;    // ... and that was the last thing done
+let landed = null;      // the scene of a run just picked up, until it is drawn
 let dealtAt = 0;        // when cards were last dealt, and which
 let dealt = [];
 const app = document.querySelector("#app");
-record.start();
+pickUp(runs.load());
 const stepNow = () => LESSONS[course]?.steps[lesson];
-
-function cardArt(card) {
-  if (isMonster(card)) {
-    const wraith = card.suit === "♠";
-    return `<svg class="card-art pixel-art" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-      <rect x="5" y="1" width="2" height="2" fill="#d7a45f"/><rect x="9" y="1" width="2" height="2" fill="#d7a45f"/>
-      <rect x="3" y="3" width="10" height="2" fill="#46332d"/><rect x="2" y="5" width="12" height="6" fill="${wraith?"#697b75":"#9a5540"}"/>
-      <rect x="4" y="4" width="8" height="7" fill="${wraith?"#91a59a":"#c1784e"}"/>
-      <rect x="4" y="6" width="2" height="2" fill="#f5d27a"/><rect x="10" y="6" width="2" height="2" fill="#f5d27a"/>
-      <rect x="6" y="9" width="4" height="1" fill="#302321"/><rect x="5" y="11" width="6" height="2" fill="#46332d"/>
-      <rect x="1" y="8" width="2" height="4" fill="#46332d"/><rect x="13" y="8" width="2" height="4" fill="#46332d"/>
-      <rect x="3" y="13" width="10" height="2" fill="#292a25"/>
-    </svg>`;
-  }
-  return potionCardArt(card);
-}
 
 function cardMarkup(card, index) {
   const monster = isMonster(card);
-  const type = monster ? "MONSTER" : isPotion(card) ? "POTION" : "WEAPON";
   const tone = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
   const disabled = game.status !== "playing";
   const skeleton = skeletonArt(card);
@@ -90,9 +78,7 @@ function cardMarkup(card, index) {
   if (weapon) return `${open}${cornerTop}<span class="card-center">${weaponCardArt(card)}</span>${cornerBottom}</button>`;
   return `${open}
     ${cornerTop}
-    ${cardArt(card)}
-    <span class="card-title">${monster ? card.suit === "♠" ? "DREAD KNIGHT" : "CAVE FIEND" : isPotion(card) ? "HEALING DRAUGHT" : "STEEL RELIC"}</span>
-    <span class="card-value">${card.rank} <small>${type}</small></span>
+    ${potionCardArt(card)}
     ${cornerBottom}
   </button>`;
 }
@@ -127,7 +113,7 @@ function render() {
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
   show(part("hud"), hudMarkup(game, canFlee(game) && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step), seasoned));
-  show(part("dialog"), showMenu ? menuMarkup({ sound: soundNow(), buzz: hapticsUsable() ? hapticsEnabled() : null })
+  show(part("dialog"), showMenu ? menuMarkup({ sound: soundNow(), music: soundSupported() ? musicNow() : null, buzz: hapticsUsable() ? hapticsEnabled() : null })
     : showStats ? statsModalMarkup(statsMarkup())
     : showLessons ? lessonsMarkup(LESSONS, underWay())
     : showRules ? rulesModalMarkup(game)
@@ -138,23 +124,28 @@ function render() {
   wakeSkeletons(app);
   openDialog();
   showLesson(step);
-  updateScene(game);
+  updateScene(game, landed);
+  landed = null;
   if (titleUp()) return;   // the first cards are dealt when the player walks in
-  if (lesson === null && !untouched()) part("heard").textContent = game.log[0];
+  if (lesson === null && !untouched()) part("heard").textContent = aloud(game.log[0]);
   playFx(game, fxBefore, lesson !== null && !step);
   wakeHud(app);
 }
 
 // Rewriting a part takes the focus from the button in it. For keyboards and screen readers, put it back on the
 // same button, or on the next card when that one is gone.
-let focused = null;
+let focused = null, byKeys = false;
+document.addEventListener("keydown", () => { byKeys = true; }, true);
+document.addEventListener("pointerdown", () => { byKeys = false; }, true);
 function rememberFocus() {
   const el = document.activeElement;
   if (el?.matches(".topbar button, .game-shell button")) focused = { id: el.id, seat: places.findIndex(place => place.contains(el)) };
   else if (!dialogId) focused = null;
 }
 function restoreFocus() {
-  if (!focused || app.contains(document.activeElement)) return;
+  if (app.contains(document.activeElement) || titleUp()) return;
+  if (!focused && byKeys) focused = { id: "", seat: 0 };   // in from the opening screen: Tab would otherwise leave the page
+  if (!focused) return;
   const cards = [...places.slice(focused.seat), ...places].map(place => place.querySelector("button"));
   const el = focused.id ? document.getElementById(focused.id) : cards.find(Boolean);
   (el && !el.disabled ? el : cards.find(Boolean))?.focus({ preventScroll: true });
@@ -165,6 +156,7 @@ function restoreFocus() {
 const SETTLE_MS = 300;
 const CLOSERS = "#close-menu, #close-rules, #close-stats, #close-lessons, #keep-playing";
 const away = () => Boolean(dialogId) || titleUp();   // the game is out of reach and its clock stands still
+const OPENED_BY = { "stats-overlay": "title-stats", "lessons-overlay": "title-tutorial", "confirm-overlay": "title-new" };   // on the opening screen
 let dialogId = null;
 let dialogOpenedAt = 0;
 let dialogClosedAt = 0;
@@ -177,6 +169,8 @@ function openDialog() {
   // back to it from Stats is only the Stats closing.
   const ending = overlay?.querySelector(".end-modal");
   if (!same && (dialogId || !ending)) playSound(id && !ending ? "open" : "close", { rate: id === "menu-overlay" ? 1.12 : 1 });
+  const back = document.getElementById(OPENED_BY[dialogId]) ?? document.getElementById("title-enter");
+  shutDoor(Boolean(id) && !ending);
   dialogId = id;
   if (away()) record.pause(); else if (!document.hidden) record.resume();
   app.querySelectorAll(".topbar, .game-shell").forEach(el => { el.inert = away(); });
@@ -185,7 +179,7 @@ function openDialog() {
   const close = overlay?.querySelector(CLOSERS);
   onBack(id ?? (titleUp() ? "title" : "game"), close ? () => close.click() : titleUp() ? null : stepOut);
   if (same) return restoreFocus();
-  if (!id && titleUp()) return document.getElementById("title-stats").focus({ preventScroll: true });
+  if (!id && titleUp()) return back.focus({ preventScroll: true });
   if (id) (overlay.querySelector("#keep-playing, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
   else restoreFocus();
 }
@@ -268,14 +262,13 @@ function nextStep() {
 // death then play on a copy of its card that ignores the pointer, so input is never blocked.
 function play(cardId, { mode = null, at = performance.now() } = {}) {
   const card = game.room.find(c => c.id === cardId);
-  if (!card || game.status !== "playing" || !allowed(cardId, mode)) return;
+  if (!card || game.status !== "playing" || !allowed(cardId, mode) || overtaken()) return;
   if (!isMonster(card)) {
     toggled = false;
     if (isWeapon(card)) sheathed = false;
     const before = game;
     game = resolveCard(game, cardId);
-    record.move(before, game);
-    nextStep();
+    moved(before);
     if (game.roomsCleared > before.roomsCleared) clearCopies();
     render();
     return;
@@ -291,34 +284,76 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
   const cardEl = document.querySelector(`[data-card="${cardId}"]`);
   const before = game;
   game = resolveCard(game, cardId, used);
-  record.move(before, game);
-  nextStep();
+  moved(before);
   const refilled = game.roomsCleared > before.roomsCleared && game.room.length > 0;   // a new card lies in its place
   if (refilled) clearCopies();
   playFight(cardEl, card.rank, skeletonArt(card)?.kind === "grunt" ? fightClips(before, game, card) : tierClips(before, game, card), refilled);
   render();
 }
 
+// ---- the run, kept in this browser (run.js) ----
+const standing = () => ({ ms: record.time(), sheathed });
+const keep = () => { record.save(); runs.save(standing()); };
+// A move was played. A lesson's is neither counted nor kept.
+function moved(before) {
+  record.move(before, game);
+  runs.move(before, game, standing());
+  if (lesson === null && game.status !== "playing") mover.look();
+  nextStep();
+}
+// Goes on with a run that was kept, just as it was left. With null there is none, and nothing has been played yet.
+function pickUp(run) {
+  course = lesson = null;
+  game = run?.game ?? createGame();
+  seats = run?.seats ?? [];
+  landed = run?.scene ?? null;
+  sheathed = run?.sheathed ?? false;
+  toggled = false;
+  record.pickUp(run);
+}
+// Another tab, or the app beside the browser, has changed what is kept: it went on with this run, ended it, or began one. Then
+// this page takes over how things stand, on the opening screen. Whether it had to.
+function follow() {
+  if (!runs.stale()) return false;
+  const run = runs.load();
+  if (!run && (lesson !== null || !underWay())) return false;
+  resetFx();
+  pickUp(run);
+  showMenu = showRules = showStats = showLessons = confirmRestart = false;
+  stepOut();
+  return true;
+}
+// A lesson and an end screen are this page's own, and are left alone until the next run.
+const overtaken = () => lesson === null && game.status === "playing" && !goingIn() && follow();
+
 // ---- the opening screen (title.js) ----
 const underWay = () => game.status === "playing" && !untouched();
 const soundNow = () => soundSupported() ? soundEnabled() : null;
+const musicNow = () => soundEnabled() && musicEnabled();   // no music without sound
 function openTitle(first = false) {
   raiseTitle(app, { running: underWay(), wins: loadStats().won, sound: soundNow(), first });
 }
 function stepOut() {
+  if (lesson !== null && !stepNow()) pickUp(null);   // a lesson that is over is nothing to go on with
   clearCopies();
+  if (!underWay()) resetFx();   // the song, the shaking and the ash of a run that is over stay behind the gate
   part("heard").textContent = "";
   openTitle();
   render();
+  moveOn();
 }
 // Through the gate, to the run that waits there or to a new one. A second tap doesn't wait for the picture.
 function enter(kind = null) {
-  const arrive = underWay() ? render : () => newRun(kind);
+  if (!goingIn() && lesson === null && follow() && kind) return;   // a lesson would end a run that this page knew nothing of
+  const resumes = underWay() && !kind;
+  if (resumes) runs.claim(standing());
+  const arrive = resumes ? render : () => newRun(kind);
   goIn(() => { arrive(); dialogClosedAt = performance.now(); });   // the rest of a double tap is not a move
 }
 
 // kind: the tutorial to play, or null for a real run.
 function newRun(kind = null) {
+  if (follow()) return;   // a run waits that this page knew nothing of
   clearCopies();
   lowerTitle();
   seasoned = runsOf(loadStats()) > 0;
@@ -331,6 +366,7 @@ function newRun(kind = null) {
   part("heard").textContent = "";
   game = kind ? tutorialGame(kind) : createGame();
   record.start(!kind);
+  runs.deal(kind ? null : game);
   sheathed = toggled = false;
   confirmRestart = showStats = showMenu = showLessons = false;
   seats = [];
@@ -339,7 +375,8 @@ function newRun(kind = null) {
 
 const SWIPE_PX = 48;
 const UNSEEN_MS = 200;   // the second tap of a double tap must not play a card that was dealt under the finger
-const presses = new Map();   // the presses on cards that are under way, one for each finger
+const PINCH_PX = 16, PINCH_MS = 250;
+const presses = new Map();   // the fingers that are down, and the card under each, if it may be played
 
 app.addEventListener("pointerdown", e => {
   if (goingIn()) return enter();
@@ -347,16 +384,20 @@ app.addEventListener("pointerdown", e => {
   if (armed && id !== armed.id) disarm();
   const unseen = tapWasCovered() || tapWasBlind() || performance.now() - dialogClosedAt < UNSEEN_MS
     || (dealt.includes(id) && performance.now() - dealtAt < UNSEEN_MS);
-  if (id && !unseen && e.button === 0) presses.set(e.pointerId, { id, x: e.clientX, y: e.clientY, at: performance.now() });
+  if (e.isPrimary) presses.clear();   // the first finger down: any other still in here was lost
+  if (e.button === 0) presses.set(e.pointerId, { id: unseen ? null : id, x: e.clientX, y: e.clientY, at: performance.now() });
 });
 window.addEventListener("pointercancel", e => { presses.delete(e.pointerId); });
 // Cards act when the finger lifts, with no wait for the browser's click. Up to SWIPE_PX of slip is still a tap.
 window.addEventListener("pointerup", e => {
   const press = presses.get(e.pointerId);
+  if (!press) return;
   presses.delete(e.pointerId);
-  if (!press || away()) return;
   const { id, x, y, at } = press;
   const dx = e.clientX - x, dy = e.clientY - y;
+  // Two fingers that move, or that stay down, are a pinch: what lies under them is not played. Two quick thumbs are two taps.
+  if (presses.size && (Math.max(Math.abs(dx), Math.abs(dy)) > PINCH_PX || performance.now() - at > PINCH_MS)) return presses.clear();
+  if (!id || away()) return;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return play(id, { at });
   const monster = "♠♣".includes(id[0]);
   if (monster && Math.abs(dx) > Math.abs(dy)) play(id, { mode: dx > 0 ? "weapon" : "bare", at });
@@ -369,22 +410,36 @@ const closeDialog = () => {
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
 const turnSound = on => { setSoundEnabled(on); if (on) playSound("hello", { vary: 0 }); feelNow(on ? "on" : "off"); };
+const showSounds = () => {
+  setSwitch(document.getElementById("sound-switch"), soundEnabled(), soundText(soundEnabled()));
+  setSwitch(document.getElementById("music-switch"), musicNow(), musicText(musicNow()));
+};
 const askLesson = () => { showMenu = false; showLessons = true; render(); };
 function startLesson(kind) {
   if (!titleUp()) return newRun(kind);
   closeDialog();   // the castle is behind it, and the way in leads to the lesson
   enter(kind);
 }
+// A newer version comes in from the opening screen, where nobody is doing anything and nothing would be lost, or in place of the
+// next deal: some players never see the opening screen again (update.js).
+const mover = createMover({ here: buildOf(document.querySelector('script[type="module"][src]')?.outerHTML) });
+const quiet = () => titleUp() && !goingIn() && !dialogId && !document.hidden && !document.querySelector(".pressed") && lesson === null && (!underWay() || runs.kept());
+async function moveOn() {
+  if (!quiet()) return;
+  await mover.look();
+  if (quiet()) mover.move();
+}
+// It was looked for a while ago, when the last run ended. The connection may be gone since, and then the worker must be there to answer.
+const moveOnToDeal = () => Boolean(navigator.serviceWorker?.controller) && mover.move(true);
 const ACTIONS = {
-  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); handCues(game, sheathed).forEach(({ name, ...how }) => playSound(name, how)); nextStep(); render(); } },
+  "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); handCues(game, sheathed).forEach(({ name, ...how }) => playSound(name, how)); nextStep(); keep(); render(); } },
   "flee-btn": () => {
-    if (!allowed(FLEE)) return;
+    if (!allowed(FLEE) || overtaken()) return;
     clearCopies();
     toggled = false;
     const before = game;
     game = fleeRoom(game);
-    record.move(before, game);
-    nextStep();
+    moved(before);
     render();
   },
   "skip-lesson": () => { if (performance.now() - stepAt > SKIP_GUARD_MS) newRun(); },
@@ -395,7 +450,14 @@ const ACTIONS = {
   "rules-btn": () => { showMenu = false; showRules = true; render(); },
   "sound-switch": () => {
     turnSound(!soundEnabled());
-    setSwitch(document.getElementById("sound-switch"), soundEnabled(), soundText(soundEnabled()));
+    showSounds();
+  },
+  "music-switch": () => {
+    const on = !musicNow();
+    if (on && !soundEnabled()) turnSound(true);
+    else playSound(on ? "switch_on" : "switch_off", { vary: 0 });
+    setMusicEnabled(on);
+    showSounds();
   },
   "buzz-switch": () => {
     const on = !hapticsEnabled();
@@ -415,7 +477,7 @@ const ACTIONS = {
   "title-sound": () => { turnSound(!soundEnabled()); showTitleSound(soundEnabled()); },
   "title-btn": () => { showMenu = false; stepOut(); },
   "restart-btn": () => { if (untouched()) return newRun(); showMenu = false; confirmRestart = true; render(); },
-  "confirm-restart": () => newRun(), "play-again": () => newRun(), "first-run": () => newRun(),
+  "confirm-restart": () => newRun(), "play-again": () => { if (!moveOnToDeal()) newRun(); }, "first-run": () => newRun(),
   "close-rules": closeDialog, "close-stats": closeDialog, "close-lessons": closeDialog, "lessons-overlay": closeDialog, "stats-overlay": closeDialog, "keep-playing": closeDialog,
   "rules-overlay": closeDialog, "confirm-overlay": closeDialog   // the dimmed backdrop
 };
@@ -446,13 +508,21 @@ document.addEventListener("pointercancel", release, true);
 const onTouch = () => record.touch();
 document.addEventListener("pointerdown", onTouch, true);
 document.addEventListener("keydown", onTouch, true);
-const rest = () => { record.pause(); record.save(); };
-document.addEventListener("visibilitychange", () => { if (document.hidden) rest(); else if (!away()) record.resume(); });
+const rest = () => { record.pause(); keep(); };
+const wake = () => {
+  if (document.hidden) return;
+  overtaken();
+  if (!away()) record.resume();
+  moveOn();
+};
+document.addEventListener("visibilitychange", () => { if (document.hidden) rest(); else wake(); });
 window.addEventListener("pagehide", rest);
-window.addEventListener("pageshow", () => { if (!document.hidden && !away()) record.resume(); });
+window.addEventListener("pageshow", (e) => { if (e.persisted) wake(); });
+window.addEventListener("storage", (e) => { if (e.key === RUN_KEY || e.key === null) overtaken(); });
 
 openTitle(true);
 render();
+if (cameToDeal() && !underWay()) enter();
 warmFights();
 warmFx();
 warmHud();

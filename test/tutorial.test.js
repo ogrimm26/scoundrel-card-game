@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveCard, fleeRoom, rankLabel, remainingCards } from "../src/game.js";
 import { damageFrom, tapMode, strikeLimit, healingFrom, canStrike } from "../src/arms.js";
-import { LESSONS, WEAPON, FLEE, LESSON_MS, patience, stakes, tutorialGame } from "../src/tutorial.js";
+import { LESSONS, WEAPON, FLEE, LESSON_MS, patience, stakes, tutorialGame, RULES } from "../src/tutorial.js";
 
 const LESSON = LESSONS.simplified.steps;
 
@@ -67,6 +67,26 @@ test("every step can be played, and what it shows is what the rules do", () => {
   assert.equal(strikeLimit(at("♣-2").after), Infinity);
   assert.ok(!canStrike(resolveCard(at("♣-2").before, "♣-2", "weapon"), ten), "struck with the blade, the 2 would have cost the 10");
   assert.equal(at("♠-10").after.status, "playing");
+});
+
+test("How to play agrees with the rules, picture by picture", () => {
+  const card = (id) => ({ suit: id[0], rank: +id.slice(2), id });
+  const game = (over) => ({ ...tutorialGame("simplified"), ...over });
+  for (const { say, pics } of RULES) {
+    assert.ok(say.length <= 100, `${say} is short`);
+    const [first, sign, second] = pics, end = pics.at(-1);
+    if (sign === "less") assert.equal(-damageFrom(game({ weapon: card(second) }), card(first), "weapon"), Number(end), say);
+    else if (/^-/.test(end)) assert.equal(-damageFrom(game({ weapon: card("♦-6") }), card(first), "bare"), Number(end), say);
+    else if (/^x/.test(end)) assert.equal(damageFrom(game({}), card(first), "bare"), Number(end.slice(1)), say);
+  }
+  const line = (start) => RULES.find(({ say }) => say.startsWith(start));
+  assert.equal(line("Clear all").pics[1], String(remainingCards(game({}))));
+  // "after a 9 it can only strike 8 or lower"
+  const dull = game({ weapon: card("♦-6"), weaponLastKill: 9 });
+  assert.equal(strikeLimit(dull), 8);
+  assert.deepEqual(line("Each kill").pics.filter((p) => /^♠|^♣/.test(p)).map((id) => canStrike(dull, card(id))), [true, false]);
+  assert.match(line("A monster").say, /J is.11, Q.12, K.13 and A.14/);
+  assert.deepEqual([11, 12, 13, 14].map(rankLabel), ["J", "Q", "K", "A"]);
 });
 
 test("a room's three cards and the one that stays are the ones shown", () => {

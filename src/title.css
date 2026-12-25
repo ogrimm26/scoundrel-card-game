@@ -38,8 +38,8 @@ body:has(#title) :is(#fx,#scene-title){visibility:hidden}
 .t-logo{flex:none;margin:0;width:calc(144px*var(--l,2));height:calc(46px*var(--l,2));background:url("./assets/title/logo.png") 0 0/800% 100% no-repeat;image-rendering:pixelated;animation:t-glint 7s 1.6s step-end infinite}
 @keyframes t-glint{0%{background-position-x:0}1%{background-position-x:14.2857%}2%{background-position-x:28.5714%}3%{background-position-x:42.8571%}4%{background-position-x:57.1429%}5%{background-position-x:71.4286%}6%{background-position-x:85.7143%}7%{background-position-x:100%}8%,100%{background-position-x:0}}
 .t-menu{width:min(100%,336px);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;pointer-events:auto;cursor:default}
-#app .t-menu #title-enter{min-height:60px;font-size:28px}
-.t-row{display:flex;gap:8px}
+#app .t-menu #title-enter{min-height:60px;font-size:28px;white-space:normal}
+.t-row{display:flex;flex-wrap:wrap;gap:8px}
 #app .t-row .px-btn{flex:1 1 0}
 #app .t-row .icon-only{flex:0 0 48px}
 #app .t-credit{margin:0;text-align:center;font:400 var(--text)/1.1 "Jersey 10",sans-serif;color:var(--lavender);text-shadow:2px 0 0 var(--void),-2px 0 0 var(--void),0 2px 0 var(--void),0 -2px 0 var(--void)}

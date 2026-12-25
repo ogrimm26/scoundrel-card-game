@@ -52,8 +52,9 @@
 .fx-skipped #app .run-end{--open-at:0ms}
 #app .run-end .end-stat.best>span{color:#cba352}
 
+/* backwards, not both: with a fill after the end, Chrome's rounding could hold the last frame but one, and leave a tile 2px low. */
 /* The figures land one after another once the screen is up, in cuts. A tap, or the way back from Stats, shows them all. */
-#app .run-end .end-stat{animation:end-land .16s calc(var(--fx-end-delay,0ms) + 120ms + var(--k)*90ms) step-end both}
+#app .run-end .end-stat{animation:end-land .16s calc(var(--fx-end-delay,0ms) + 120ms + var(--k)*90ms) step-end backwards}
 #app .run-end .end-stat:nth-child(1){--k:0}
 #app .run-end .end-stat:nth-child(2){--k:1}
 #app .run-end .end-stat:nth-child(3){--k:2}

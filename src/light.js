@@ -140,6 +140,24 @@ export function shadeRows(field, src, out, y0, y1, swell = 1, memo = new Map()) 
 const RAMP_NAMES = [null, ...Object.keys(RAMPS)];
 const RAMP_ID = Object.fromEntries(RAMP_NAMES.map((name, i) => [name, i]));
 
+// Some browsers (Brave, private windows) hand pictures back with every few pixels a hair off, so that nobody can tell the device by
+// them. The light looks each colour up, and would speckle: so what is nearly one of the picture's own colours becomes it again.
+const MOST_COLOURS = 24, HAIR = 4, LOOK_AT = 8000;   // no sheet has more colours than this, nor two that are this close. Pixels looked at to tell
+export function cleanPixels(rgba) {
+  const at = (p) => (rgba[p] << 16) | (rgba[p + 1] << 8) | rgba[p + 2], some = new Set();
+  for (let p = 0, on = 4 * Math.max(1, Math.floor(rgba.length / 4 / LOOK_AT)); p < rgba.length && some.size <= MOST_COLOURS; p += on) if (rgba[p + 3]) some.add(at(p));
+  if (some.size <= MOST_COLOURS) return rgba;
+  const count = new Map(), own = [], to = new Map();
+  for (let p = 0; p < rgba.length; p += 4) if (rgba[p + 3]) count.set(at(p), (count.get(at(p)) ?? 0) + 1);
+  for (const [c] of [...count].sort((a, b) => b[1] - a[1])) {
+    const near = own.find((o) => [16, 8, 0].every((k) => Math.abs((o >> k & 255) - (c >> k & 255)) < HAIR));
+    if (near === undefined) own.push(c);
+    to.set(c, near ?? c);
+  }
+  for (let p = 0; p < rgba.length; p += 4) if (rgba[p + 3]) { const c = to.get(at(p)); rgba[p] = c >> 16; rgba[p + 1] = c >> 8 & 255; rgba[p + 2] = c & 255; }
+  return rgba;
+}
+
 // The flame sprites are drawn in crimson. A hot core in the light's own ramp ties each flame to what it lights.
 const FLAME_STEPS = new Map([["9c3d4c", 5], ["c8424f", 6], ["f2907f", 8], ["f6eedb", 9], ["fffaf0", 9]]);
 export function heatFlames(rgba, ramp) {
@@ -271,11 +289,13 @@ export const lookOf = (slug, tall) => { const { wide, tall: up, ...rest } = LOOK
 
 // How the game's state changes the light. Only big moments do: low health and the tyrant.
 export const LOW_HEALTH = 5;
+const tyrant = (c) => c?.rank === 14 && (c.suit === "♠" || c.suit === "♣");
 export function moodOf(game) {
   const playing = game.status === "playing";
   return {
     lantern: Math.max(0, Math.min(1, Math.ceil((game.health / game.maxHealth) * 4) / 4)),
     danger: playing && game.health > 0 && game.health <= LOW_HEALTH,
-    tyrant: playing && game.room.some((c) => c.rank === 14 && (c.suit === "♠" || c.suit === "♣"))
+    // The tyrant who fells you keeps the room: it burns on in his colour behind the end screen.
+    tyrant: playing ? game.room.some(tyrant) : game.status === "lost" && tyrant(game.discard.at(-1))
   };
 }

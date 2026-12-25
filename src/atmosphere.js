@@ -1,5 +1,5 @@
 import { SCENES, SCENE_W, SCENE_H, SCENE_TALL_W, SCENE_TALL_H, FLAME_SPRITES } from "./scene-data.js";
-import { rgb, RAMPS, STAGES, sceneLights, createField, lightRows, shadeRows, spreadRows, flameOrder, arrivalRows, heatFlames, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
+import { rgb, RAMPS, STAGES, sceneLights, createField, lightRows, shadeRows, spreadRows, flameOrder, arrivalRows, heatFlames, cleanPixels, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
 import { LIFE_SPRITES, createLife, stepLife, lifeDraws } from "./scene-life.js";
 
 // Light, sparks, dust and whoever lives there (scene-life.js), over the dungeon scene: one small canvas in the scene's own pixels, behind the cards.
@@ -18,6 +18,9 @@ const LIFE = new URL("./assets/scenes/life.png", import.meta.url).href;
 let canvas = null, ctx = null;
 let place = null;          // { slug, tall, sheets, flames }: the scene on screen
 let mood = { lantern: 1, danger: false, tyrant: false };
+let coming = mood;         // what it is about to be, and the parts of it that wait for their moment: "health", "tyrant"
+const held = new Set();
+let measuring = null;      // the light being worked out now
 let shown = null;          // the lit frames on screen
 let air = null;
 let life = null;
@@ -54,6 +57,7 @@ async function load(url, w, h) {
   const x = c.getContext("2d", { willReadFrequently: true });
   x.drawImage(image, 0, 0);
   const data = x.getImageData(0, 0, c.width, c.height);
+  cleanPixels(data.data);
   pixelsOf.set(url, data);
   return data;
 }
@@ -163,24 +167,29 @@ export function snuff() {
   draw();
 }
 
-async function relight() {
+// want: the mood to light for. One that is still on its way is only made ready.
+async function relight(want = mood) {
   if (!place || !ctx) return;
   const job = ++build;
   const { slug, tall, sheets, flames } = place;
+  measuring = keyOf(slug, tall, want);
   // A scene lit for another mood is nearer the truth than an unlit one, so it stands in until the right one is done.
   const near = [...ready.values()].findLast((set) => set.slug === slug && set.tall === tall);
   if (near && (!shown || shown.slug !== slug || shown.tall !== tall)) putUp(near);
   await afterPaint();
   if (job !== build) return;
   try {
-    const set = await light(slug, tall, mood, sheets(slug, tall), flames, job);
-    if (!set || job !== build || snuffed) return;
+    const set = await light(slug, tall, want, sheets(slug, tall), flames, job);
+    if (!set || job !== build) return;
+    measuring = null;
+    if (snuffed || set.key !== keyOf(slug, tall, mood)) return;   // landMood() asks again when its moment comes
     if (set !== shown) putUp(set);
     // Light the next scene now, so the descent opens on it.
     const next = SCENES[SCENES.findIndex((s) => s.slug === slug) + 1];
     if (next) await light(next.slug, tall, { ...mood, tyrant: false }, sheets(next.slug, tall), flames, job).catch(() => {});
   } catch {   // no canvas or no picture: keep the plain scene
     if (job !== build) return;
+    measuring = null;
     canvas.closest("#scene")?.classList.remove("lit");
     shown = spread = null;
   }
@@ -286,11 +295,23 @@ export function lightScene(stage, scene) {
   relight();
 }
 
-// Called after each render. The light only answers big moments: health lost by the quarter, and the tyrant.
+// Called after each render. The light only answers big moments: health lost by the quarter, and the tyrant. It answers what
+// is seen, not the tap: the effects hold a part of it back (holdMood) until the blow lands, he falls, or his card is turned up.
 export function setMood(game) {
+  coming = moodOf(game);
+  held.clear();
+  queueMicrotask(landMood);
+}
+export function holdMood(part) {
+  held.add(part);
+  if (place && lightOf(coming) !== lightOf(mood)) relight(coming);   // worked out meanwhile, so that it is there in time
+}
+const lightOf = (m) => `${m.lantern}|${m.tyrant}`;
+export function landMood(part) {
+  held.delete(part);
   const before = mood;
-  mood = moodOf(game);
+  mood = { lantern: held.size ? mood.lantern : coming.lantern, danger: held.has("health") ? mood.danger : coming.danger, tyrant: held.has("tyrant") ? mood.tyrant : coming.tyrant };
   if (!place) return;
   if (before.tyrant !== mood.tyrant) flareUp();
-  if (before.lantern !== mood.lantern || before.tyrant !== mood.tyrant) relight();
+  if (lightOf(before) !== lightOf(mood) && measuring !== keyOf(place.slug, place.tall, mood)) relight();
 }

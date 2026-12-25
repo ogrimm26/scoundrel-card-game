@@ -102,6 +102,7 @@ const burns = new Map();                                    // cards are all one
 export function burnFrames(cols, rows, steps, bleed = { top: 0, bottom: 0 }) {
   const key = [cols, rows, steps, bleed.top, bleed.bottom].join();
   if (burns.has(key)) return burns.get(key);
+  if (burns.size > 11) burns.clear();                       // a window pulled about has many sizes
   const f = burnField(cols, rows);
   const list = Array.from({ length: steps + 1 }, (_, s) => {
     const t = s === 0 ? -1 : (s / steps) ** 0.9 * 1.02;

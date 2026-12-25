@@ -12,7 +12,7 @@
 #app .falls figcaption{color:var(--bone-light)}
 #app .falls-plot{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:72px;border-bottom:2px solid var(--violet)}
 #app .fall{display:grid;justify-items:center;gap:2px}
-#app .fall em{font-style:normal;color:var(--bone)}
+#app .fall em{font-style:normal;color:var(--bone);white-space:nowrap}
 #app .fall b{display:block;width:100%;max-width:24px;height:calc(var(--h)*2px);background:var(--crimson-light);box-shadow:inset 0 2px 0 var(--ember)}
 #app .fall.out b{background:#cba352;box-shadow:inset 0 2px 0 #f6e3a4}
 #app .falls-axis{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:4px;margin-top:4px;white-space:nowrap}
@@ -28,7 +28,7 @@
 #app .figure i{font-style:normal;white-space:pre;color:var(--lavender);line-height:18px}
 
 /* The address bar can take a third of a phone held sideways; the dialogs then end above it. */
-#app .rules-content{max-height:min(66vh,100dvh - 104px,560px)}
+#app .rules-content{max-height:min(74vh,100dvh - 104px,640px)}
 #app .px-overlay{overflow:auto;place-items:safe center}
 
 /* ---- the menu: it drops from its button, which turns into its close button ---- */
@@ -66,7 +66,7 @@
 
 #app .end-modal .choice-list{width:100%}
 #app .end-modal .end-stats{margin-bottom:0}
-#app .end-modal .choice-list.two{grid-template-columns:auto minmax(0,1fr)}
+#app .end-modal .choice-list.two>:first-child{flex:0 0 auto}
 
 /* The narrowest phones: the count goes under the title. */
 @media(max-width:347px){#app .px-topbar{height:44px}#app .wordmark{display:grid;gap:2px;margin-top:0}#app .place{top:0}
