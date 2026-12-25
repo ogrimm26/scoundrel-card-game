@@ -62,13 +62,8 @@ export const INSTRUMENTS = {
   // Two strings to each key, the second an octave up and a hair late.
   harpsichord: { s: 1.5, notes: [50, 58, 66, 74], let: 0.07, gain: 0.7, make: (t, n) => string(string(t, n, { ring: 1.7, soft: 0.8, pick: 0.09 }), n + 12, { ring: 1.1, soft: 0.6, at: 0.004, gain: 0.4, pick: 0.12 }).crack(0, { freq: 2200, decay: 0.004, gain: 0.3 }).done(0.75) },
   bass: { s: 1.5, notes: [35, 43], let: 0.12, gain: 1, make: (t, n) => string(t, n, { ring: 1.5, soft: 0.22, pick: 0.25, gain: 0.8 }).tone(0, { f0: midi(n), decay: 0.4, gain: 0.7, wave: "triangle", attack: 0.004 }).tone(0, { f0: midi(n) * 2, decay: 0.25, gain: 0.35, wave: "triangle", attack: 0.004 }).done(0.85, 1.3) },
-  // The great organ, which has the tune: principals at the octave, the fifth above it and the two octaves over that, all drawn at once.
-  pipes: { s: 1.3, notes: [57, 65, 73, 81], hold: [0.25, 1.25], let: 0.16, gain: 0.5, make: (t, n, hold) => {
-    held(t, n, { hold, partials: [[1, 1], [2, 0.72], [3, 0.42], [4, 0.36], [5, 0.12], [6, 0.2], [8, 0.16], [10, 0.05], [12, 0.06]], rise: 0.03, voices: [[-3, 0.6], [2, 0.6]] });
-    return breath(t, midi(n) * 3, 0.4, 0.07);
-  } },
   // Small wooden pipes, stopped: hardly more than their first and third partial, and a puff of air before they speak.
-  organ: { s: 1.1, notes: [53, 62, 71, 80], hold: [0.25, 1.05], let: 0.14, gain: 0.5, make: (t, n, hold) => {
+  organ: { s: 1.1, notes: [53, 62, 71], hold: [0.25, 1.05], let: 0.14, gain: 0.5, make: (t, n, hold) => {
     held(t, n, { hold, partials: [[1, 1], [2, 0.16], [3, 0.24], [4, 0.05], [5, 0.06]], rise: 0.045, voices: [[-2, 0.6], [3, 0.6]] });
     return breath(t, midi(n) * 3, 0.5, 0.09);
   } },

@@ -57,8 +57,8 @@ test("the instruments sound, are even, small, and go round without a seam", () =
     assert.ok(peak > 0.2 && peak < 0.95, `${name} ${note}: ${peak}`);
     all += a.length * 4;
     if (!hold) { assert.ok(Math.abs(a.at(-1)) < 0.01, `${name} ${note} ends in a click`); continue; }
-    const from = Math.round(hold[0] * 24000);   // the step over the seam is no bigger than the steps of the wave after it
-    const step = Math.abs(a[from] - a.at(-1)), beside = Math.max(...Array.from({ length: 120 }, (_, i) => i + 1).map((i) => Math.abs(a[from + i] - a[from + i - 1])));
+    const from = Math.round(hold[0] * 24000);   // the step over the seam is no bigger than the steps beside it
+    const step = Math.abs(a[from] - a.at(-1)), beside = Math.max(...[1, 2, 3, 4].map((i) => Math.abs(a[from + i] - a[from + i - 1])));
     assert.ok(step < beside * 1.6 + 0.02, `${name} ${note}: ${step.toFixed(3)} beside ${beside.toFixed(3)}`);
   }
   assert.ok(all < 5.5e6, `${(all / 1e6).toFixed(1)} MB`);

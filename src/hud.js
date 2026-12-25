@@ -150,7 +150,7 @@ export function setSwitch(button, on, text) {
   button.querySelector("small").textContent = text;
 }
 export const soundText = (on) => on ? "On. Blades and bones." : "Off.";
-export const musicText = (on) => on ? "On. Pipes and bells." : "Off.";
+export const musicText = (on) => on ? "On. Strings and bells." : "Off.";
 export const buzzText = (on) => on ? "On. Blows you can feel." : "Off.";
 
 // The menu drops from its button, and the button closes it again. sound, music and buzz are
