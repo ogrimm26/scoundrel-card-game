@@ -186,6 +186,7 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 
 - Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
 - They share the game's own motif, the one in the songs of winning and losing, and its key, so a blade or a bell never clashes with the music.
+- A church organ has the tune in all of them, the great pipes where it dances and the small ones where it is quiet.
 - Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
 - It stays under the blows and steps back for the big ones. Behind a dialog it sounds as if a door had been shut.
 - It has a switch of its own, because many players have music of their own on. No music plays without Sound.

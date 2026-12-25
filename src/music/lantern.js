@@ -2,9 +2,9 @@
 // that. The motif goes with it in disguise, D F E, G F A, always a moment late, as if it had looked round the corner first; whatever answers
 // it from below comes the other way, in falling thirds. Where the tune holds its breath, bones knock.
 //
-// a: the tune on the harpsichord, the ocarina answers. a2: the bones creep along behind, note for note. a3: the other way about: the ocarina has it.
-// b: the light falls into a room, F and then G major, and there the motif lies in plain sight. b2: the same on the music box from the castle.
-// c: the tune with holes in it: only the stairs, now with the harpsichord's left hand, and here and there the end of a phrase. d: the bones have a go themselves.
+// a: the tune on the great organ, the small pipes answer. a2: the bones creep along behind, note for note. a3: the other way about: the small pipes have it.
+// b: the light falls into a room, F and then G major, and there the motif lies in plain sight. b2: the same on a music box.
+// c: the tune with holes in it: only the stairs, now with the organ's left hand, and here and there the end of a phrase. d: the bones have a go themselves.
 const STAIRS = `
   d3:1/2! -:1 a2:1/2?? c3:1/2 -:1 c3:1/2??         | bb2:1/2 -:1/2 a2:1/2 -:1/2 d2:1/2 -:1 a2:1/2??
   bb2:1/2! -:1 f2:1/2? c3:1/2 -:1 g2:1/2?          | a2:1/2 -:1 a2:1/2?? c#3:1/2 -:1/2 e2:1/2? -:1/2
@@ -25,7 +25,7 @@ const FEET = `
   -:1 a2:1? -:1 a2:1/2? a2:1/2??    | -:1 a2:1? -:1 f2:1?          | -:1 a2:1? -:1 a2:1/2? a2:1/2?? | -:1 a2:1? -:2
   -:1 a2:1? -:1 a2:1/2? a2:1/2??    | -:1 a2:1? -:1 a2:1?          | -:1 a2:1? -:2                   | -:3 e2:1/2? e2:1/2`;
 
-// The room: what the light falls on, and at its end the motif, walking as it did on the box upstairs.
+// The room: what the light falls on, and at its end the motif, walking as it did upstairs.
 const ROOM = `
   a5:3/2 c6:1/2? a5:1/2 f5:1/2? -:1              | b5:3/2 d6:1/2? b5:1/2 g5:1/2? -:1
   d6:3/2! c6:1/2? bb5:1/2 a5:1/2? g5:1/2 f5:1/2? | e5:2 -:2
@@ -48,8 +48,8 @@ const SHADOWS = `
 export default {
   name: "lantern", bpm: 100, beats: 4, swing: 0.28, gain: 0.76,
   voices: {
-    lead: { play: "harpsichord", gain: 1.85, x: 0.1, wet: 0.25 },
-    pipe: { play: "ocarina", gain: 0.39, x: 0.35, wet: 0.4 },
+    lead: { play: "pipes", gain: 0.8, x: 0.1, wet: 0.4 },
+    pipe: { play: "organ", gain: 0.55, x: 0.35, wet: 0.4 },
     box: { play: "box", gain: 0.36, x: -0.2, wet: 0.45 },
     bones: { play: "bones", gain: 0.74, x: -0.4, wet: 0.3 },
     glow: { play: "viols", gain: 0.34, x: -0.15, wet: 0.35 },
