@@ -3,12 +3,12 @@
 // The tune (a) is the game's leitmotif slowed to a cradle's pace: up a third, and a sigh back down to the note between (D F E, E G F, F A G).
 // The first time the harp only walks round it, Dm Am C F, and it ends where it began. The second time the harp goes down the old lament,
 // D C Bb A G, but the sigh becomes a climb to the high C, and there is F major: the flame stands up straight.
-// b: a viol falls through the same thirds (A F, G E, F D: the song of a lost run), until a B natural lights the wall, and the small pipes answer
+// b: a viol falls through the same thirds (A F, G E, F D: the song of a lost run), until a B natural lights the wall, and the ocarina answers
 // it upwards; or (b2) the choir has a verse. c: hardly anything. A bell, far below.
 export default {
   name: "candle", bpm: 63, beats: 4, gain: 0.57,
   voices: {
-    oc: { play: "organ", gain: 0.72, x: 0.12, wet: 0.45 },
+    oc: { play: "ocarina", gain: 0.48, x: 0.12, wet: 0.45 },
     vi: { play: "viols", gain: 0.65, x: -0.25, wet: 0.4 },
     harp: { play: "harp", gain: 1, x: -0.15, wet: 0.35 },
     hi: { play: "harp", gain: 0.7, x: 0.4, wet: 0.6 },                // drops of light
