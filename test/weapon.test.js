@@ -56,13 +56,19 @@ test("cloth hangs from 3, 5 and 8, runes burn in 6 and 10, and every weapon has 
 });
 
 test("nine weapons have nine silhouettes, on their cards and in the dock, and grow with their rank", () => {
-  const cards = ICON_RANKS.map((rank) => mask(asset(`weapon_${String(rank).padStart(2, "0")}.png`)));
+  // As they hang on the card, cloth and all: the trim's first frame lies over the still.
+  const cards = ICON_RANKS.map((rank) => {
+    const pad = String(rank).padStart(2, "0"), still = mask(asset(`weapon_${pad}.png`));
+    if (!hasCloth(rank)) return still;
+    const trim = cut(mask(asset(`weapon_${pad}_trim.png`)), 0, 0, 48);
+    return still.map((row, y) => row.map((on, x) => on || trim[y][x]));
+  });
   const sheet = mask(asset("weapon_icons_16.png")), icons = ICON_RANKS.map((_, i) => cut(sheet, 16 * i, 0, 16));
   for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) {
     assert.ok(unlike(cards[i], cards[j]) >= 150, `cards ${i + 2} and ${j + 2} have too much of one shape`);
     assert.ok(unlike(icons[i], icons[j]) >= 20, `icons ${i + 2} and ${j + 2} have too much of one shape`);
   }
-  for (let i = 1; i < 9; i++) if (weaponKind(i + 2) === weaponKind(i + 1)) assert.ok(count(cards[i]) > count(cards[i - 1]) || hasCloth(i + 2), `${i + 2} is slighter than ${i + 1}`);
+  for (let i = 1; i < 9; i++) if (weaponKind(i + 2) === weaponKind(i + 1)) assert.ok(count(cards[i]) > count(cards[i - 1]), `${i + 2} is slighter than ${i + 1}`);
   const heaviest = Math.max(...cards.slice(0, 7).map(count));
   assert.ok(count(cards[8]) > heaviest * 1.25 && count(cards[7]) > heaviest, "the greatswords outweigh everything else");
 });

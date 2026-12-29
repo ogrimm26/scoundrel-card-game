@@ -8,8 +8,8 @@ higher rank is a finer weapon, and takes up more of its card:
    4 falchion        an old militia blade, broad, nicked, honest           sword
    5 knight's sword  polished and fullered, gold and ruby, a sword knot
    6 rune sword      a leaf of dark steel, a crescent guard, runes alight in its fuller
-   7 boar spear      a broad head with a bar below it, oak and hide        spear
-   8 partisan        a long head between two horns, ebony and gold, a pennon
+   7 boar spear      a slim leaf over a gold bar and a ruby, a long oak shaft   spear
+   8 partisan        a broad head between two horns, ebony and gold, a pennon under it
    9 flamberge       a blade like a flame, with a second small guard above the first       greatsword
   10 evensong        the deck's best: as broad as a door, bat's wings for a guard, runes and amethysts
 The parts and the light are in forge.py. Card art is a 48x48 sprite, tip to the upper right; icons are 16x16, drawn by hand."""
@@ -120,24 +120,26 @@ def rune_sword():
 
 
 def boar_spear():
-    side = point(34, .55, (3, 2), (6, 4), (13, 9), (18, 9), (34, 9))
-    return dict(tip=34, butt=-50, parts=[
-        tube("iron", [(3, -11, 1.5), (0, -5, 2.2), (0, 5, 2.2), (3, 11, 1.5)], mid=2.0, gain=2),
-        blade(side, side, 2, 34, ridged("steel", shade=6, bands=[(18, 6, 1)])),
-        tube("iron", [(-6, 0, 3), (0, 0, 2.6)]),
-        ball("iron", -47, 0, 3),
-        tube("oak", [(-47, 0, 2.2), (4, 0, 2.2)], grain("oak", [(-9, -7, "iron")], (-33, -19, wound("hide", 5, 1))))])
+    side = point(31, .4, (3, 2), (6, 4), (12, 6), (17, 6), (31, 6))
+    return dict(tip=31, butt=-55, parts=[
+        ball("ruby", 0, 0, 2.6, sides=6, table=.4),
+        tube("gold", [(4, -11, 1.4), (0, -5, 2.2), (0, 0, 3.4), (0, 5, 2.2), (4, 11, 1.4)], mid=2.6, gain=2.2),
+        blade(side, side, 2, 31, ridged("steel", shade=6, bands=[(18, 6, 1)])),
+        tube("gold", [(-9, 0, 2.6), (0, 0, 3)], mid=2.7),
+        tube("gold", [(-55, 0, 1), (-50, 0, 2.8), (-47, 0, 2.4)], mid=2.6),
+        tube("oak", [(-48, 0, 2.1), (4, 0, 2.1)], grain("oak", [(-15, -14, "gold"), (-23, -21, "gold"), (-37, -35, "gold")],
+                                                        (-34, -24, wound("crimson", 4, 1))))])
 
 
 def partisan():
-    side = point(45, .36, (4, 3), (8, 6), (14, 7), (45, 7))
-    horn = [tube("steel", [(3, 3 * s, 2.2), (6, 9 * s, 2.2), (12, 13 * s, 1.8), (20, 14 * s, .8)], mid=2.1, gain=1.5) for s in (-1, 1)]
-    return dict(tip=45, butt=-39, cloth="pennon", tie=(-10, 3), parts=[
+    side = point(37, .45, (4, 3), (8, 7), (13, 8.5), (37, 8.5))
+    horn = [tube("steel", [(4, 3 * s, 2.2), (8, 10 * s, 2.3), (12, 14 * s, 1.9), (19, 15 * s, .9)], mid=2.1, gain=1.5) for s in (-1, 1)]
+    return dict(tip=37, butt=-49, cloth="pennon", tie=(-8, 3), lash=(-8, -18), parts=[
         ball("gold", 0, 0, 3.8, mid=2.6),
-        blade(side, side, 2, 45, ridged("steel", shade=5, bands=[(16, 6, 1), (30, 6, 1)])), *horn,
+        blade(side, side, 2, 37, ridged("steel", shade=5, bands=[(15, 6, 1), (27, 5, 1)])), *horn,
         tube("gold", [(-7, 0, 2.6), (3, 0, 3)], mid=2.7),
-        ball("gold", -36, 0, 3.2, mid=2.6),
-        tube("ebony", [(-36, 0, 2.2), (4, 0, 2.2)], grain("ebony", [(-23, -21, "gold"), (-30, -29, "gold")]))])
+        ball("gold", -46, 0, 3.2, mid=2.6),
+        tube("ebony", [(-46, 0, 2.2), (4, 0, 2.2)], grain("ebony", [(-21, -19, "gold"), (-30, -29, "gold"), (-38, -37, "gold")]))])
 
 
 def flamberge():
@@ -220,7 +222,7 @@ def knot(t):
 
 
 def pennon(t):
-    """A swallow-tailed pennon, tied along the shaft: a wave runs out along it, and it lifts and sinks with that."""
+    """A swallow-tailed pennon, tied along the shaft right under the head (lash: from where to where): a wave runs out along it, and it lifts and sinks with that."""
     out = {}
     for i in range(64):                                           # finer than the pixels, so that the wave leaves no gaps
         k = i / 4
@@ -529,31 +531,31 @@ ICON = {
         ".gVh.........."),
     7: (".............x",
         "...........LLS",
-        "..........LLLD",
-        ".........LLLDD",
-        ".........LLDDS",
-        "......I..LDDS.",
-        ".......iISDS..",
-        "........iIS...",
-        ".......WwiI...",
-        "......Ww..iI..",
-        ".....oo....i..",
-        "....Ww........",
-        ".IiWw.........",
-        ".ij..........."),
+        "..........LLDS",
+        "..........LDS.",
+        "......G..LDS..",
+        ".......GGDS...",
+        ".......YeG....",
+        ".......WgGG...",
+        "......Ww..G...",
+        ".....RR.......",
+        "....Rr........",
+        "...Ww.........",
+        ".YGw..........",
+        ".Gg..........."),
     8: (".............x",
-        "............LS",
-        ".....S....LLD.",
-        "....S....LLDD.",
-        "....S...LLDD..",
-        "....SS.LLDD...",
-        ".....SSLDD..S.",
-        "......SGDSSSS.",
-        "......YgSS....",
-        ".....YgeR.....",
-        "....Pp.ReeRG..",
-        "...Pp..gRreg..",
-        ".YG......Gg...",
+        "...........LLS",
+        ".......S..LLDD",
+        ".......S.LLDD.",
+        ".......SSLDD..",
+        "........GDS...",
+        ".......GgSSSS.",
+        "......PgReeG..",
+        ".....Pp.RReeRG",
+        "....Pp..gRReG.",
+        "...Pp....gGg..",
+        "..Pp..........",
+        ".YG...........",
         ".Gg..........."),
     9: ("..........LLLx",
         ".........LSdS.",
@@ -625,7 +627,7 @@ def worn_icon(rank, level, spent=False):
     a = icon(rank)
     rows = edge_rows(a)
     for k, side in ((3, 1), (1, -1), (5, 1))[:level]:
-        y, x0, x1 = rows[k]
+        y, x0, x1 = rows[k % len(rows)]              # a spear's head is short
         x = x1 if side > 0 else x0
         if x1 - x0 < 2:                        # a needle is dented, not notched
             a[y, x] = P[DULL[NAME[a[y, x]]]] if NAME[a[y, x]] in DULL else a[y, x]
@@ -633,7 +635,7 @@ def worn_icon(rank, level, spent=False):
             assert a[y, x + side] == P["ink"], (rank, x, y)
             a[y, x], a[y, x + side] = P["ink"], 0
     if level > 1:
-        y, x0, x1 = rows[4]
+        y, x0, x1 = rows[4 % len(rows)]
         x = (x0 + x1) // 2
         a[y, x] = P[DULL.get(NAME[a[y, x]], NAME[a[y, x]])]
     if level > 2:                              # the point has lost its glint

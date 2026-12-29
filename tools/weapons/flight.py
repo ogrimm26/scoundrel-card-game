@@ -33,16 +33,20 @@ def turned(rank, deg, s, size, hot=False, cloth=None):
     places = [(x, y, ((x - c) * w.ax + (y - c) * w.ay) * k + mid, ((x - c) * w.nx + (y - c) * w.ny) * k) for y in range(size) for x in range(size)]
     a, _ = strike(made["parts"], places, (size, size), w, casts=w.fine)
     if cloth is not None and W.has_cloth(rank):
-        u, v = made["tie"][0] - mid, made["tie"][1]
-        x0, y0 = c + (u * w.ax + v * w.nx) / k, c + (u * w.ay + v * w.ny) / k
-        t, wide, hem = math.radians(cloth), 5 if made["cloth"] == "pennon" else 2, made["cloth"] == "pennon"
-        for i in range(round(26 * s)):
-            for j in range(max(2, round(wide * s * 2))):
-                q, r = i / 2, j / 2 - wide * s / 2
+        lash = made.get("lash")                  # a pennon keeps to its place on the shaft and streams off that whole length
+        t = math.radians(cloth + (45 if lash else 0))
+        across = 1 + round(8 * s) * 2 if lash else max(2, round(4 * s))
+        for i in range(round((30 if lash else 26) * s)):
+            for j in range(across):
+                q, r = i / 2, 0 if lash else j / 2 - s
+                u, v = (lash[0] + (lash[1] - lash[0]) * j / (across - 1) if lash else made["tie"][0]) - mid, made["tie"][1]
                 r += math.sin(q * .7) * .8 * s
-                x, y = round(x0 + math.cos(t) * q - math.sin(t) * r), round(y0 + math.sin(t) * q + math.cos(t) * r)
+                x = round(c + (u * w.ax + v * w.nx) / k + math.cos(t) * q - math.sin(t) * r)
+                y = round(c + (u * w.ay + v * w.ny) / k + math.sin(t) * q + math.cos(t) * r)
+                if lash and q > (11 + abs(j * 2 / (across - 1) - 1) * 4) * s:
+                    continue                      # its swallow tail
                 if 0 < x < size - 1 and 0 < y < size - 1 and not a[y, x]:
-                    a[y, x] = P["gold_lt" if hem and s > .5 and j in (0, max(2, round(wide * s * 2)) - 1) else "ember_md" if math.cos(q * .7) > 0 else "cloak_lt"]
+                    a[y, x] = P["gold_lt" if lash and s > .5 and min(j, across - 1 - j) < 2 else "ember_md" if math.cos(q * .7) > 0 else "cloak_lt"]
     return outline(a)
 
 
@@ -161,8 +165,9 @@ def icon_row(rank):
             hx, hy = min(along, key=lambda q: abs(along[q] - (lo + (hi - lo) * 0.36)))
             star(b, hx + 4, hy + 4, 2, "gold_hi", "gold_md")
         out.append(b)
+    flies = "lash" in W.WEAPON[rank]                # a pennon is too much of its weapon to be left out
     for k in range(TUMBLE):
-        out.append(cell(icon) if k == 0 else turned(rank, 45 * k, min(.5, 10.4 / half(rank)), CELL))
+        out.append(cell(icon) if k == 0 else turned(rank, 45 * k, min(.5, 10.4 / half(rank)), CELL, cloth=45 * k - 25 if flies else None))
     return np.concatenate(out, axis=1)
 
 

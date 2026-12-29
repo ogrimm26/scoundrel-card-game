@@ -15,7 +15,7 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
 | Heart face, jewel | `261020 36182f 482140 5c2d50 733d62`, `74283b c8424f f2907f` | plum, ruby |
 | Diamond face, jewel | `161330 221d43 302a58 403a70 514b86`, `3b5488 7fa9dc dff0ff` | indigo, ice |
 | Steel | `2f3a5e 52668f 97aecd dfebf8`, glint `fffaf0` | polished blades: a bright ground edge, a dark core, a cold bounce on the far edge |
-| Worn iron | `3a2347 5d5a73 9896ad dcdbe8`, rust `7d4a38` | the plain weapons: 2 and 4, the fittings of 7 and 9 |
+| Worn iron | `3a2347 5d5a73 9896ad dcdbe8`, rust `7d4a38` | the plain weapons: 2 and 4, and the fittings of 9 |
 | Oak, ebony | `4a2a2c 7d4a38 b27a50`, `1b0f22 2a1a33 453050 59406a` | the shafts of 7 and 8 |
 | Leather, cloth | `4a1a2c 74283b 9c3d4c c8424f`, `241530 3a2347 59406a 8a78a0`, `4a2c2e 6e4438 96664c` | grips, and the ribbon, knot and pennon of 3, 5 and 8 |
 
