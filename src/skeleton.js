@@ -12,7 +12,7 @@ export const TIER_NAMES = {
 };
 
 export function skeletonArt(card) {
-  return card && isMonster(card) && TIER_NAMES[card.rank] ? { kind: "tier", rank: card.rank } : null;
+  return card && isMonster(card) && TIER_NAMES[card.rank] ? { rank: card.rank } : null;
 }
 
 // Which animations a skeleton plays after a fight: it attacks when it deals damage, then dies, with the full collapse for

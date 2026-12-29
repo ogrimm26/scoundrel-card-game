@@ -23,7 +23,7 @@ test("every monster rank has a figure of its own", () => {
     for (let rank = 2; rank <= 14; rank++) {
       const art = skeletonArt(card(suit, rank));
       assert.ok(art, `${rank}${suit}`);
-      assert.deepEqual(art, { kind: "tier", rank });
+      assert.deepEqual(art, { rank });
     }
   }
   assert.equal(skeletonArt(card("♥", 7)), null);
