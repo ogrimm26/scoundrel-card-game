@@ -42,9 +42,8 @@ html body .playing-card.playing-card:is(.suit-spade,.suit-club,.suit-heart,.suit
   content:"";display:block;position:absolute;inset:-16px 0 -14px;width:auto;height:auto;transform:none;z-index:-1;border:0;border-radius:0;opacity:1;pointer-events:none;image-rendering:pixelated;
   background:var(--crest) var(--mid) 0/38px 26px no-repeat,var(--foot) var(--mid) 100%/30px 18px no-repeat}
 
-/* The monster's flame burns on the crest: its old crimson mount is cut off, and the lower gem gives way to the foot. */
+/* The monster's flame burns on the crest: its old crimson mount is cut off. The lower gem has become the flame's light (below). */
 html body .playing-card.playing-card .grunt-flame{left:var(--mid15);clip-path:inset(0 0 12px)}
-html body .playing-card .grunt-gem{display:none}
 
 /* The 48px figure on whole art pixels, on the step. */
 html body .playing-card.playing-card.playing-card .card-center{inset:var(--art-y) auto auto var(--art-x);width:96px;height:96px}
@@ -64,7 +63,7 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 .seat-2{--lx:var(--lx2,1);--ly:var(--ly2,1);--near:var(--near2,1)}
 .seat-3{--lx:var(--lx3,-1);--ly:var(--ly3,1);--near:var(--near3,1)}
 .card-light,.card-shade{position:absolute;inset:-14px;pointer-events:none;image-rendering:pixelated}
-.card-light{transform:scale(var(--lx),var(--ly));padding:24px 0;
+.card-light{z-index:-1;transform:scale(var(--lx),var(--ly));padding:24px 0;
   background:var(--rim-top) 0 0/132px 24px no-repeat border-box,var(--rim-foot) 0 100%/24px 24px no-repeat border-box,
     var(--rim-side) 0 0/24px 310px no-repeat content-box,var(--rim-far) 100% 0/14px 310px no-repeat content-box}
 /* A flicker reaches a little further in: the same few steps as the flames on the wall, each card at its own moment. */
@@ -73,7 +72,7 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 /* A monster's own flame shines on its crest and along the rail, on the flame's clock (skeleton-idle.css). */
 .playing-card.suit-spade{--glow:url("./assets/cards/glow_spade.png")}
 .playing-card.suit-club{--glow:url("./assets/cards/glow_club.png")}
-.monster .card-light:after{content:"";position:absolute;left:0;right:0;height:32px;top:calc(50% - 50%*var(--ly));margin-top:calc(-16px + 14px*var(--ly));transform:scale(var(--lx),var(--ly));
+html body .playing-card.playing-card .grunt-gem{display:block;left:-14px;right:-14px;top:-16px;bottom:auto;width:auto;height:32px;
   background:var(--glow) var(--mid) 0/106px 64px no-repeat;animation:crest-glow 2.07s step-end calc(var(--clock,0s) - var(--i,0)*.6s) infinite}
 @keyframes crest-glow{0%,33.33%,66.67%{background-position-y:0}16.91%,50.24%,83.57%{background-position-y:-32px}}
 /* The shadow on the wall behind it, away from the light and longest below. As the card comes off the wall the shadow stays where
@@ -156,5 +155,5 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 
 /* The rank stays on top where a small card pushes the figure under it. */
 html body .playing-card.playing-card.playing-card .corner{z-index:2}
-@media(prefers-reduced-motion:reduce){.card-light:before,.card-light:after,.card-shade:before{animation:none!important}.card-shine:before,.card-shine:after,#app .seat:after{animation:none!important}
+@media(prefers-reduced-motion:reduce){.card-light:before,.grunt-gem,.card-shade:before{animation:none!important}.card-shine:before,.card-shine:after,#app .seat:after{animation:none!important}
   #app .playing-card.playing-card:is(:hover,:focus-visible):not(:disabled,.pressed){animation:none}}

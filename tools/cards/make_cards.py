@@ -12,9 +12,9 @@ be mirrored freely and still be lit from the same side.
 Layers (cards.css puts them together; everything is centred on the card or anchored to its middle row):
   frame_SUIT   9-slice, 12px corners, plain 1px middle (border-image, drawn 12px deep over the 7px border)
   crest_SUIT   19x13, on the middle of the top rail          foot_SUIT  15x9, on the middle of the bottom rail
-  arch_SUIT    97x40, wall with the arch cut out, from the top of the face
+  arch_SUIT    97x40, wall with the arch cut out and the arch's shadow in it, from the top of the face
   jamb_SUIT    97x16,the same wall below the springing, repeated downwards
-  pool_SUIT    65x80, light on the back wall, around the middle of the card
+  pool_SUIT    45x96, the back wall and the light on it, around the middle of the card
   floor_SUIT   97x64, the step the figure stands on, from FLOOR_TOP below the middle
 """
 import math
@@ -394,7 +394,7 @@ def pool(suit):
     own place, so the pool ends along the courses. Over a monster it comes down from the flame on its card, bright above and
     opening downwards. Behind glass and gilt it stays a step darker and stands round the thing itself."""
     t = tones(suit)
-    candle = suit in ("spade", "club")
+    candle = suit not in ("heart", "diamond")
     a = Art(POOL_W, POOL_H)
     cx, cy = POOL_W // 2, POOL_H // 2
     tall, wide = 6, 11

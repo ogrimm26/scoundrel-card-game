@@ -9,7 +9,8 @@ Every pixel is drawn from the grunt card's palette. 48x48 frames, a 32-frame idl
 liquid slops from side to side twice a loop and what hangs from the twine swings after it; bubbles rise a row a frame
 and burst through the surface; the light swells, and once a loop it winks on the glass and one bubble gets out past the
 stopper; sparkles twinkle at 10.
-No ground shadow is baked in: the game draws the shared card_shadow.png under the sprite.
+No shadow is baked in: the game draws that of the niche and of the bottle's own shape (src/cards.css). What the light does
+on its way through the liquid is in four small sheets of its own (light_TIER.png), laid over that shadow.
 Beside each idle stands a short sheet of what happens when it is taken (POPS): two frames of it boiling up with its
 stopper gone, and two of it gone flat, for a potion that does nothing. What bursts out of it is in heal.py.
 Run: python3 -I tools/potions/potions.py src/assets/potion
@@ -37,6 +38,9 @@ P = {
     "w": (255, 250, 240), # highlight
     "D": (200, 66, 79),   # ember red
     "E": (242, 144, 127), # ember light
+    "v": (54, 24, 47),    # the alcove seen through the empty glass, from a potion card's own wall (tools/cards): shadow,
+    "m": (72, 33, 64),    # wall
+    "n": (92, 45, 80),    # and lit wall
 }
 W = H = 48
 FRAMES = 32
@@ -93,13 +97,16 @@ def level_row(rank):
     return 19 if rank >= 10 else 40 - 2 * (rank - 2)
 
 # ------------------------------------------------------------------ shading
-LIGHT = (CX - 4.5, BODY_CY - 5.0)
+# Glass is told by its edges. The outermost ring is the glass itself: bright towards the light, and again, more softly, on the
+# far side, where the light that went in comes out. The ring inside it is dark: that is how thick the glass is. Between them
+# and the highlight the alcove shows through. The liquid gathers the light low on the right, away from where it falls in.
+FOCUS = (CX + 3.0, BODY_CY + 4.0)
 
 def sphere_light(x, y):
     dx, dy = (x - CX) / BODY_R, (y - BODY_CY) / BODY_R
     return -(dx * 0.62 + dy * 0.78)
 
-SWELL = {5: 0.07, 6: 0.11, 7: 0.14, 8: 0.14, 9: 0.14, 10: 0.11, 11: 0.07}
+SWELL = {5: 0.05, 6: 0.08, 7: 0.11, 8: 0.11, 9: 0.11, 10: 0.08, 11: 0.05}
 
 def slop(x, y, frame):
     """How many rows the surface stands lower at column x: it tilts one way and then the other, never by more than a row
@@ -109,20 +116,22 @@ def slop(x, y, frame):
     half = 3.0 if y <= 23 else max(4.0, math.sqrt(max(1, BODY_R ** 2 - (y - BODY_CY) ** 2)))
     return round(1.15 * math.sin(2 * math.pi * frame / SLOP) * (x - CX) / half)
 
-def liquid_colour(x, y, glow, k, top):
-    d = math.hypot(x - LIGHT[0], y - LIGHT[1]) / BODY_R
-    c = "D" if d < (1.05 if glow else 0.8) + k else "d" if d < (1.35 if glow else 1.18) else "b" if d < 1.42 else "e"
-    if c == "D" and y <= top + 1 and not glow:
-        c = "d"            # keep the bright core off the surface line, so it never reads as a second stripe
-    return c
+def liquid_colour(x, y, glow, k):
+    d = math.hypot(x - FOCUS[0], (y - FOCUS[1]) * 1.15) / BODY_R
+    if d < (0.34 if glow else 0.13) + k:
+        return "E"
+    return "D" if d < (0.95 if glow else 0.62) + k else "d" if d < (1.3 if glow else 1.0) else "b"
 
-def glass_colour(x, y):
-    d = math.hypot(x - LIGHT[0], y - LIGHT[1]) / BODY_R
-    return "c" if d < 0.95 else "f"
+def rings(flask):
+    """How deep each pixel of the flask lies: 0 the glass at its edge, 1 the dark line inside it, 2 the rest."""
+    near = lambda q, r: any((q[0] + dx, q[1] + dy) not in flask for dx, dy in r)
+    side = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    edge = {q for q in flask if near(q, side)}
+    return {q: 0 if q in edge else 1 if any((q[0] + dx, q[1] + dy) in edge for dx, dy in side) else 2 for q in flask}
 
-SPECULAR = ((18, 24, "O"), (17, 25, "w"), (18, 25, "O"), (16, 26, "w"), (17, 26, "w"), (16, 27, "w"),
-            (15, 28, "O"), (15, 29, "O"))
-BOUNCE = ((33, 37), (32, 38), (32, 39))
+SPECULAR = ((18, 24, "O"), (17, 25, "w"), (18, 25, "w"), (16, 26, "w"), (17, 26, "w"), (16, 27, "w"), (17, 27, "O"),
+            (15, 28, "w"), (16, 28, "O"), (15, 29, "O"), (15, 31, "S"))
+BOUNCE = ((33, 36), (33, 37), (32, 38), (32, 39), (31, 40), (30, 41))      # the light on its way out
 
 def draw_flask(cv, rank, frame):
     level = level_row(rank)
@@ -131,49 +140,46 @@ def draw_flask(cv, rank, frame):
     tops = {x: level + slop(x, level, frame) for x in range(W)}
     body, neck = body_mask(), neck_mask()
     flask = body | neck
-    def near_edge(x, y):
-        return any((x + dx, y + dy) not in flask for dx in range(-2, 3) for dy in range(-2, 3))
+    ring = rings(flask)
     def fill(x, y):
-        top = tops[x]
-        if y > top:
-            return liquid_colour(x, y, glow, 0.0 if near_edge(x, y) else k, top)
-        if y == top:
-            return "E" if (glow or x < CX + 4) else "D"
-        if (x, y) not in body:           # empty neck glass
-            return "l" if x == NECK[0] else "c" if x == NECK[1] else "f"
-        return glass_colour(x, y)
+        top, r, l = tops[x], ring[x, y], sphere_light(x, y)
+        if (x, y) not in body:                           # the neck: a tube, lit on its left
+            if y >= top:
+                return "E" if y == top or x <= NECK[0] + 1 and glow else "D" if x < NECK[1] else "d"
+            return "S" if x == NECK[0] else "l" if x == NECK[1] else "f" if x == NECK[0] + 1 else "v" if x == NECK[1] - 1 else "m"
+        if y >= top and not (r == 0 and y == top):
+            if y == top:
+                return "E" if (glow or x < CX + 5) else "D"
+            if r == 0:
+                return "E" if l < -0.72 and x > CX or glow and l > 0.6 else "D" if l < -0.45 else "d"
+            if r == 1:
+                return "d" if l < -0.6 or glow else "e" if l > -0.2 else "b"
+            if y == top + 1 and not glow:
+                return "d"                               # the front of the surface, a step under its shining face
+            return liquid_colour(x, y, glow, k)
+        if r == 0:
+            return "S" if l > 0.72 else "l" if l > 0.35 else "i" if l > -0.1 or l < -0.7 else "c"
+        if r == 1:
+            return "f" if l > 0.55 else "v"
+        if y == top - 1 and abs(x - CX) < 7:
+            return "b"                                   # the far side of the surface, through the glass
+        return "n" if math.hypot(x - 20, y - 28) < 6.5 else "m"
     cv.shape(flask, fill)
-    for (x, y) in flask:
-        side = any((x + dx, y + dy) not in flask for dx, dy in ((1, 0), (-1, 0), (0, -1)))
-        if not side:
-            continue
-        top = tops[x]
-        if y < top and (x, y) in body:
-            l = sphere_light(x, y)
-            cv.set(x, y, "l" if l > 0.62 else "i" if l > 0 else "c")
-        elif y == top and not glow:
-            cv.set(x, y, "d")
-        elif y > top and glow and sphere_light(x, y) > 0.6:
-            cv.set(x, y, "E")      # rank 10: the glow shows as a lit rim on the upper left
     gx = 19 + ((frame or 0) % SLOP) * 5 // SLOP          # the glint on the surface runs after the slop
     if cv.get(gx, tops[gx]) == "E" and not glow:
         cv.set(gx, tops[gx], "w")
-    spec = set()
     for (x, y, c) in SPECULAR:
         if (x, y) in flask:
-            cv.set(x, y, c); spec.add((x, y))
+            cv.set(x, y, c)
     if glow:      # rank 10: an inner-light crescent tucked under the highlight; it lengthens on the swell
-        arc = [(18, 27), (19, 28), (19, 29), (20, 29)] + ([(21, 30)] if 6 <= (frame or 0) <= 10 else [])
+        arc = [(18, 28), (18, 29), (17, 30)] + ([(17, 31), (17, 32)] if 6 <= (frame or 0) <= 10 else [])
         for (x, y) in arc:
             cv.set(x, y, "E")
-    else:
-        for (x, y) in BOUNCE:
-            if cv.get(x, y) in "eb":
-                cv.set(x, y, "d")
-    # no lone lit-glass pixels where the curved boundary steps
-    for (x, y) in body:
-        if y < tops[x] and cv.get(x, y) == "c" and not any(cv.get(x + dx, y + dy) == "c" for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-            cv.set(x, y, "f")
+    for (x, y) in BOUNCE:
+        if y > tops[x]:
+            cv.set(x, y, "w" if glow and (x, y) == (32, 39) else "E")
+        elif y < tops[x] - 1:
+            cv.set(x, y, "i")
     return tops
 
 def draw_wink(cv, frame, start):
@@ -369,8 +375,8 @@ def render(rank, frame):
         draw_sparks(cv, frame)
     return cv
 
-HOT = {"e": "d", "b": "D", "d": "E", "D": "w", "E": "w", "f": "l", "c": "S", "i": "S", "l": "w", "s": "w", "S": "w", "r": "O", "o": "w", "O": "w"}
-FLAT = {"e": "g", "b": "f", "d": "c", "D": "i", "E": "l", "w": "S", "O": "l", "o": "i", "r": "c", "l": "i", "S": "s", "s": "i"}
+HOT = {"v": "l", "m": "S", "n": "S", "e": "d", "b": "D", "d": "E", "D": "w", "E": "w", "f": "l", "c": "S", "i": "S", "l": "w", "s": "w", "S": "w", "r": "O", "o": "w", "O": "w"}
+FLAT = {"v": "g", "m": "f", "n": "c", "e": "g", "b": "f", "d": "c", "D": "i", "E": "l", "w": "S", "O": "l", "o": "i", "r": "c", "l": "i", "S": "s", "s": "i"}
 
 def without_stopper(cv):
     """Everything above the lip goes: heal.py's stopper flies on its own. The mouth of the flask is dark."""
@@ -401,7 +407,7 @@ def pop(rank, k):
         cv.set(x, y, "w" if (x + y + k) % 3 == 0 or k else "E")
     body = body_mask()
     for (x, y) in body:
-        if cv.get(x, y) in "fcil" and y >= 34 - 6 * k - (2 if abs(x - CX) < 5 else 0):
+        if cv.get(x, y) in "fcilvmnb" and y >= 34 - 6 * k - (2 if abs(x - CX) < 5 else 0):
             cv.set(x, y, "E" if (x * 3 + y * 5) % 7 else "w")
     foam = {0: ["..EE....", ".EwwE.E.", ".DwwwE.."],
             1: ["...E....", "..Ew..E.", ".EwwE...", "..wwE...", ".EwwwE..", ".EwwwE..", "EwwwwwE.", "DwwwwwwE"]}[k]
@@ -415,6 +421,34 @@ def pop(rank, k):
                 c = cv.get(x, y)
                 if (x, y) not in neck and c != "w":
                     cv.set(x, y, HOT.get(c, c))
+    return cv
+
+# ------------------------------------------------------------------ what its light does to the niche
+LIGHTS = 4                       # frames, two a slop
+CAST = (6, 2)                    # how far its shadow falls on the wall (src/cards.css)
+LOWEST = {"draught": 2, "tonic": 5, "elixir": 8, "panacea": 10}
+
+def light(t, k):
+    """What comes through the bottle: its shadow on the wall is red as high as the liquid stands, and on the step, on the side
+    away from the light, the liquid gathers it into one bright spot that sways as the liquid does. One cell for each tier.
+    The game lays it over the bottle's shadow, so it keeps clear of the bottle itself."""
+    cv = Canvas()
+    flask = body_mask() | neck_mask()
+    flask |= {(x + dx, y + dy) for (x, y) in flask for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+    glow, level = t == "panacea", level_row(LOWEST[t])
+    size, sway = {"draught": 0.62, "tonic": 0.85, "elixir": 1.0, "panacea": 1.15}[t], (0, 1, 0, -1)[k]
+    for (x, y) in body_mask():
+        p = (x + CAST[0], y + CAST[1] - 1)                 # the sheet is drawn one row up, like the bottle
+        if p in flask or p[1] > 40 or y <= level + 1:
+            continue
+        inner = math.hypot(x - CX, y - BODY_CY) / BODY_R
+        cv.set(*p, "d" if glow and inner < 0.86 else "b" if inner < 0.9 or glow else "e")
+    tones = {"draught": "Ddb", "tonic": "EDdb", "elixir": "EEDdb", "panacea": "wEEDdb"}[t]
+    for y in range(38, 47):
+        for x in range(26, 48):
+            d = math.hypot((x - 34.5 - sway) / 9.5, (y - 43.8) / 2.6) / size
+            if (x, y) not in flask and d <= 1:
+                cv.set(x, y, tones[int(d * len(tones) * 0.999)])
     return cv
 
 def check_palette(im):
@@ -443,6 +477,8 @@ def main(out):
     for rank in range(2, 11):
         save([render(rank, f).image() for f in range(FRAMES)], os.path.join(out, f"potion_{rank:02d}_idle.png"))
         save([pop(rank, k).image() for k in range(POPS)], os.path.join(out, f"potion_{rank:02d}_pop.png"))
+    for t in LOWEST:
+        save([light(t, k).image() for k in range(LIGHTS)], os.path.join(out, f"light_{t}.png"))
     print("wrote", out)
 
 if __name__ == "__main__":
