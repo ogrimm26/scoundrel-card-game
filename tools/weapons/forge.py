@@ -35,7 +35,6 @@ PALETTE = SKELETON + [("arcane", "a874f0"), ("arcane_dk", "4b2c86"), ("arcane_hi
 P = {n: i for i, (n, _) in enumerate(PALETTE)}
 NAME = [n for n, _ in PALETTE]
 RGB = np.array([list(bytes.fromhex(h)) for _, h in PALETTE], np.uint8)
-FLAT = RGB.flatten().tolist() + [0] * (768 - RGB.size)
 
 # Every material from its deepest shade to its glint. Shadows lean to blue and plum, lights to cream.
 RAMP = {"steel": ["ice_deep", "ice_dk", "ice_md", "ice_lt", "glint"],
@@ -363,10 +362,3 @@ def save(a, path):
     im = Image.fromarray(lut[a], "P")
     im.putpalette(RGB[used].flatten().tolist())
     im.save(path, optimize=True, transparency=0, bits=1 if len(used) <= 2 else 2 if len(used) <= 4 else 4 if len(used) <= 16 else 8)
-
-
-def rgba(a, scale=1):
-    im = np.zeros(a.shape + (4,), np.uint8)
-    im[..., :3] = RGB[a]
-    im[..., 3] = (a > 0) * 255
-    return np.kron(im, np.ones((scale, scale, 1), np.uint8)) if scale > 1 else im
