@@ -1,6 +1,8 @@
 import { SCENES, FLAME_SPRITES } from "./scene-data.js";
 import { sceneIndex, sceneFormat, coverScale } from "./scene.js";
 import { lightScene, setMood, snuff } from "./atmosphere.js";
+import { lightCards } from "./card-light.js";
+import { moodOf } from "./light.js";
 import { airOfScene, DEPTHS } from "./sounds/air.js";
 import { musicOfRun } from "./music.js";
 import { playSound, soundLead } from "./sound.js";
@@ -43,6 +45,7 @@ function paint(index, arriving = 0) {
   root.querySelector(".scene-flames").innerHTML = flameMarkup(scene);
   root.dataset.scene = scene.slug;
   lightScene(root.querySelector(".scene-stage"), { slug: scene.slug, tall, arriving, flames: FLAMES, sheets: (slug, up) => SHEETS[up ? `${slug}_tall` : slug] });
+  lightCards({ slug: scene.slug, tall }, arriving ? arriving - performance.now() : 0);
   const next = SCENES[index + 1];   // fetched now, so the descent never opens on an empty room
   if (next) for (const src of [SHEETS[tall ? `${next.slug}_tall` : next.slug], SHAFTS[tall ? "tall" : "wide"], ...PLATE]) fetched(src);
 }
@@ -141,6 +144,7 @@ export function updateScene(game, at = null) {
   if (typeof document === "undefined") return;
   if (!root) mount();
   setMood(game);
+  lightCards({ tyrant: moodOf(game).tyrant });
   const newRun = game.roomsCleared === 0 && game.actionsThisRoom === 0;
   const index = at ?? sceneIndex(game, newRun ? null : current);
   const deeper = at === null && current !== null && index > current;

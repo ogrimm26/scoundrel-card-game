@@ -7,7 +7,7 @@
 .grunt-flame,.grunt-gem{position:absolute;pointer-events:none;image-rendering:pixelated;left:calc(50% - 7.5px*var(--b));width:calc(15px*var(--b))}
 .grunt-flame{top:calc(-20px*var(--b));height:calc(19px*var(--b));background:url("./assets/grunt/card_flame.png") 0 0/auto 100% no-repeat;animation:var(--flicker)}
 .grunt-gem{bottom:calc(-7px*var(--b));height:calc(6px*var(--b));background:url("./assets/grunt/card_gem.png") 0 0/100% 100%}
-.grunt-art{display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));background:url("./assets/grunt/card_shadow.png") 0 0/100% 100%;image-rendering:pixelated}
+.grunt-art{display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));image-rendering:pixelated}
 /* The sheets, and the timelines that play them (--idle, --flicker, --skeleton-...), are made by tools/skeletons/idle.py. Their first cell
    is the figure at rest: a fight starts from it, and it is what shows where nothing moves. */
 .grunt-sprite{display:block;width:100%;height:100%;background:0 0/auto 100% no-repeat;image-rendering:pixelated;animation:var(--idle)}
