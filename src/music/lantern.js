@@ -32,7 +32,7 @@ export default {
   parts: {
     in: { bars: 2, lead: "-:4 | -:3 f4:1/2? d4:1/2", bass: `${toes("d3! a2? d3 f3?")} | d3:1/2! -:1/2 a2:1/2? -:1/2 d3:1/2 -:3/2`, feet: `-:4 | ${FEET}` },
     a: { bars: 8, lead: OPEN, pipe: ECHO, bass: `${WALK} | ${toes("bb2! f2? bb2 d3? | a2! e2? c#3 a2?")}`, feet: feet(8) },
-    a2: { bars: 8, lead: HOME, pipe: ECHO, bones: octave(HOME, 1).replaceAll("!", "?"), bass: `${WALK} | ${toes("bb2! g2? a2 c#3? | d3! a2? d3 a2?")}`, feet: feet(8), box: "-:28 | -:2 a5:1? f5:1" },
+    a2: { bars: 8, lead: HOME, pipe: ECHO, bones: octave(HOME, 1), bass: `${WALK} | ${toes("bb2! g2? a2 c#3? | d3! a2? d3 a2?")}`, feet: feet(8), box: "-:28 | -:2 a5:1? f5:1" },
     b: { bars: 8,
       box: `
         d6:3! c6:1 | a5:1 g5:2 g5:1/2? e5:1/2 | c6:3! bb5:1 | g5:1 f5:2 f5:1/2? d5:1/2

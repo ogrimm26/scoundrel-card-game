@@ -15,8 +15,8 @@ const SONG = `
   bb4:3! a4:1 g4:1? e4:1 | c5:3! bb4:1 a4:1? f4:1 | d5:3! c5:1 bb4:1? g4:1 | e5:4! -:2`;
 
 // The left hand: boom on the one and the four, chuck before each next.
-const boom = (list) => list.split(" ").map((n, i) => `${n}:2${i % 2 ? "?" : "!"} -:1`).reduce((s, x, i) => s + (i ? (i % 2 ? " " : " | ") : "") + x, "");
-const chuck = (list) => list.split(" ").reduce((s, c, i) => s + (i ? (i % 2 ? " " : " | ") : "") + `-:2 ${c}:1${i % 2 ? "??" : "?"}`, "");
+const inTwos = (list, one) => list.split(" ").map((x, i) => one(x, i % 2)).join(" ").replace(/((\S+ ){3}\S+) /g, "$1 | ");
+const boom = (list) => inTwos(list, (n, second) => `${n}:2${second ? "?" : "!"} -:1`), chuck = (list) => inTwos(list, (c, second) => `-:2 ${c}:1${second ? "??" : "?"}`);
 const BOOM = "d3 a2 a2 e3 a2 e3 d3 a2 g2 d3 c3 g2", CHUCK = "d4+f4 c#4+e4 c#4+g4 c#4+g4 c#4+e4 d4+f4 d4+f4 d4+f4 d4+g4 d4+g4 c4+e4 c4+e4";
 const STAMP = "d2:2! d2:1?? d2:2? a2:1??", SKULL = "d2:2! d2:1?? d2:1? f2:1?? d2:1??", feet = (bars, last = STAMP) => [...Array(bars - 1).fill(0).map((_, i) => (i % 2 ? SKULL : STAMP)), last].join(" | ");
 
@@ -35,7 +35,7 @@ export default {
   parts: {
     in: { bars: 2, lead: "-:6 | -:4 f5:1? d5:1", bass: boom("d3 a2 d3 a2"), drum: feet(2) },
     a: { bars: 8, lead: OPEN, bones: CLACK, hand: chuck(`${CHUCK} c4+f4 c4+f4 c#4+e4 d4+f4`), bass: boom(`${BOOM} f2 f2 a2 a2`), drum: feet(8) },
-    a2: { bars: 8, lead: HOME, bones: HOME.replaceAll("?", "??").replaceAll(/(\d)( |$)/g, "$1?$2"), hand: chuck(`${CHUCK} c#4+e4 c#4+g4 d4+f4 d4+f4`), bass: boom(`${BOOM} e2 a2 d3 a2`), drum: feet(8), choir: "-:42 | -:4 a4:1? f4:1" },
+    a2: { bars: 8, lead: HOME, bones: HOME, hand: chuck(`${CHUCK} c#4+e4 c#4+g4 d4+f4 d4+f4`), bass: boom(`${BOOM} e2 a2 d3 a2`), drum: feet(8), choir: "-:42 | -:4 a4:1? f4:1" },
     b: { bars: 8, choir: SONG,
       hand: chuck("a3+c4 a3+c4 a3+c4 g3+c4 g3+bb3 g3+bb3 g3+bb3 a3+c4 bb3+d4 bb3+d4 a3+c4 a3+c4 bb3+d4 bb3+d4 a3+c#4 a3+d4"),
       bass: boom("f2 a2 f2 c3 c3 g2 c3 f2 g2 d3 f2 f2 bb2 f2 a2 a2"), drum: feet(8), lead: "-:46 f5:1? d5:1" },
