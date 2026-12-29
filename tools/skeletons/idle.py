@@ -85,7 +85,7 @@ def common(k, rank):
     up = {"spear": dict(rh=0, lift=2)}.get(k, dict(rh=-2))
     if k == "greatsword":
         aim = REST[k].but(rh=(32, 34), point="nne", wind=(0, 1, 1, 1), lee=(0, 1, 1, 0))
-        yield "crouch", moved(REST[k], head=-1, body=-1, rh=-2, look="angry", wind=(0, 1, 2, 1), lee=(0, 1, 2, 1))
+        yield "crouch", moved(REST[k], head=-1, body=-1, rh=-1, look="angry", wind=(0, 1, 2, 1), lee=(0, 1, 2, 1))
         yield "raise", aim.but(look="angry")
         yield "seethe", aim.but(look="anger", wind=(0, 1, 2, 1), lee=(0, 1, 2, 1))
         return
@@ -116,7 +116,7 @@ def soldier(k, rank):
     yield "toss", up.but(lift=2)
     for n in range(4):
         yield f"glint{n}", rest.but(extra={"glint": [(x, 67 - x + j) for x in range(38 + 2 * n, 40 + 2 * n) for j in (-2, -1, 0, 1)]})
-    yield "flash", rest.but(extra={"star": (45, 21)})
+    yield "flash", rest.but(extra={"star": (44, 22)})
 
 
 # How far the cape flies in poses 2 to 6 of a breath: in four bands from the shoulder down, on the left and on the right.
@@ -143,9 +143,9 @@ def tyrant(k, rank):
         yield f"crown{i}", rest.but(extra={"glint": [(c, y) for y in range(3, 11) for c in (x - y + 7, x - y + 8)]})
     yield "crown3", rest.but(extra={"star": (31, 3)})
     yield "loom", breath(k, 2, look="anger")
-    yield "loomed", moved(rest, head=-1, body=-1, lh=-1, rh=-2, look="angry", wind=(1, 2, 2, 1), lee=(1, 2, 2, 1))
-    yield "looming", moved(rest, head=-1, body=-1, lh=-1, rh=-2, look="anger", wind=(0, 1, 3, 2), lee=(0, 1, 3, 2))
-    yield "slam", moved(rest, head=1, body=1, lh=1, hips=1, knee=1, look="angry", wind=(0, 1, 2, 3), lee=(0, 1, 2, 3))
+    yield "loomed", moved(rest, head=-1, body=-1, lh=-1, rh=-1, look="angry", wind=(1, 2, 2, 1), lee=(1, 2, 2, 1))
+    yield "looming", moved(rest, head=-1, body=-1, lh=-1, rh=-1, look="anger", wind=(0, 1, 3, 2), lee=(0, 1, 3, 2))
+    yield "slam", moved(rest, head=1, body=1, lh=1, hips=1, knee=1, look="angry", wind=(0, 1, 2, 3), lee=(0, 1, 2, 2))
     yield "after", rest.but(look="anger", wind=(0, 0, 1, 2), lee=(0, 0, 1, 2))
 
 

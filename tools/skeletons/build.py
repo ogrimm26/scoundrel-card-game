@@ -13,7 +13,7 @@ import fall
 import flame
 import idle
 from kits import KITS
-from rig import N, colour, faults, picture, sheet
+from rig import N, PLUM, colour, faults, picture, sheet
 
 GLINTS = ("rest", "knock", "crown3", "flash")                    # cells with light that flies free of the figure
 
@@ -27,6 +27,8 @@ def check(name, clip, frames):
         bad = faults(a, 40 if "death" in clip and c in FLYING[clip] else None)
         free = c in GLINTS or clip == "attack" and "greatsword" in name
         wrong = {"bare": [] if free else bad["bare"], "loose": [] if c in GLINTS else bad["loose"], "holes": [] if c in GLINTS else bad["holes"]}
+        if clip == "idle":                                       # only ink may lie on the cell's edge, or a point or a crest is cut off
+            wrong["cut"] = [(x, y) for y in range(47) for x in range(N) if (y == 0 or x in (0, N - 1)) and a[y, x] > PLUM]
         if clip == "idle" and c != "toe":
             wrong["feet"] = [(x, y) for y in (45, 46) for x in (*range(17, 22), *range(26, 31)) if (a[y, x] > 0) != (first[y, x] > 0)]
         if any(wrong.values()):
@@ -40,7 +42,7 @@ def main(root, preview=None):
         cells = idle.cells(kit, kind)
         index[kind] = {c: i for i, c in enumerate(cells)}
         death = fall.frames(kit, kind)
-        clips = {"idle": cells, "attack": dict(enumerate(attack.frames(kit, kind))), "death": dict(enumerate(death)), "death_short": dict(enumerate(fall.short(death)))}
+        clips = {"idle": cells, "attack": dict(enumerate(attack.frames(kit, kind))), "death": dict(enumerate(death)), "death_short": dict(enumerate(fall.short(kit, kind, death)))}
         for clip, frames in clips.items():
             check(f"{name} {kind}", clip, frames)
             path = os.path.join(out, f"{name}_{clip}.png")

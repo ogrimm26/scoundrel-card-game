@@ -104,7 +104,7 @@ def turned(piece, degrees, about):
         big = twice(big)
     px, py = about[0] - piece.x + 1.5, about[1] - piece.y + 1.5
     h, w = piece.a.shape
-    reach = int(math.hypot(w, h)) + 2
+    reach = int(max(math.hypot(x - px, y - py) for x in (0, w + 2) for y in (0, h + 2))) + 2      # as far as its furthest corner
     ys, xs = np.mgrid[-reach:reach + 1, -reach:reach + 1]
     sx = (xs * math.cos(t) + ys * math.sin(t) + px) * 8
     sy = (-xs * math.sin(t) + ys * math.cos(t) + py) * 8

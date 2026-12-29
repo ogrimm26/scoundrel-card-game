@@ -109,6 +109,16 @@ test("every frame of every skeleton keeps to the palette and has ink all round i
   });
 });
 
+test("nothing a standing skeleton holds or wears is cut off by its cell: only ink may lie on the left, right and top edge", () => {
+  for (const rank of RANKS) cells(sheetOf(rank, "idle")).forEach((g, f) => {
+    for (let i = 0; i < 48; i++) for (const [x, y] of [[0, i], [47, i], [i, 0]]) assert.ok(DARK.includes(g[y][x]), `${rank} idle ${f} at ${x}, ${y}: ${g[y][x]}`);
+  });
+  // The swords and knives have their whole point in every frame, the last of the cut and the white one too.
+  for (const rank of [2, 3, 4, 5, 6, 7, 8, 9]) cells(sheetOf(rank, "attack")).forEach((g, f) => {
+    for (let i = 0; i < 48; i++) for (const [x, y] of [[0, i], [47, i], [i, 0], [i, 47]]) assert.ok(DARK.includes(g[y][x]), `${rank} attack ${f} at ${x}, ${y}: ${g[y][x]}`);
+  });
+});
+
 test("a skeleton stands on the same spot in every frame but its falls, and falls onto the same ground", () => {
   const foot = (g) => Math.max(...g.flatMap((row, y) => row.some(Boolean) ? [y] : []));
   for (const rank of RANKS) {
