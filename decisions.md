@@ -49,6 +49,7 @@ Each monster suit/family contains 13 ranks, with the same tier mapping:
 - Rank 2 is the weakest; rank A is the unique boss.
 - Progression within a family should preserve its recognisable base identity while making the creature increasingly formidable.
 - Grunts should have relatively small visual differences; warriors gain more substantial equipment or armour; elites become more distinctive and powerful; the ace is a unique boss design.
+- Every rank from 2 to A has a figure of its own, told at a glance by its outline: rags and finds at 2 to 5 (torn hood, kerchief, copper pan, barrel lid), a soldier's kit piece by piece at 6 to 9 (kettle hat, breastplate and mail, shield, full plate with a plume), officers at 10 to K (crest, wings and fur, collar and gown, horns), and the crowned tyrant. All of them keep the same big skull and eyes.
 - Avoid making every rank an unrelated creature. The progression should be legible at a glance.
 - The tier mapping is fixed unless explicitly revised. Do not use the earlier incorrect grouping of 2–3 as grunts, 4–6 as warriors, or 7–9 as elites.
 

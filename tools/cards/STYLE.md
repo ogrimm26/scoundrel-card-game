@@ -21,7 +21,7 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
 
 ## Rules
 
-1. Colour comes from a ramp above or the skeletons' palette. Steps are hard: no blur, opacity or smooth gradients.
+1. Colour comes from a ramp above or the skeletons' palette (`tools/skeletons/rig.py`: KEYS). Steps are hard: no blur, opacity or smooth gradients.
 2. Everything sits on whole art pixels at 2x. Card widths are an odd number of art pixels, so centred parts have a middle.
 3. Light comes from the upper left: lit edges face up and left on every corner, including mirrored ones.
 4. Ornament lives on the frame, crest, foot and arcade. The wall behind the figure and the rank stays quiet, at least
@@ -33,7 +33,9 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
 8. The backs, and the empty seats cut after them, belong to no suit: the house's ruby in the corners, a skull in a rose
    window, two blades. The seat is that emblem in ebony alone, so it recedes.
 9. A turning card is never squeezed. Half turned it is a narrower card, built from the same parts; edge on it is a gold bar.
-10. Fire (`74283b c8424f f2907f fffaf0`) is for one thing on a card: the fight that would kill you.
+10. A skeleton is told from the others by its outline first, then by colour and material. Metal has a hard glint, a dark band
+    and a light from below on its shadow side; every part throws a shadow on what lies beneath it, down and to the right.
+11. Fire (`74283b c8424f f2907f fffaf0`) is for one thing on a card: the fight that would kill you.
 
 ## Making the art
 
@@ -43,7 +45,7 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
     python3 -I tools/weapons/flight.py .
     python3 -I tools/potions/potions.py src/assets/potion
     python3 -I tools/potions/heal.py src/assets/fx
-    python3 -I tools/skeletons/idle.py .
+    python3 -I tools/skeletons/build.py .
     python3 -I tools/fx/fight_fx.py src/assets/fx
     python3 -I tools/backgrounds/life.py
     python3 -I tools/ui/ui_kit.py src/assets/ui PREVIEW_DIR
