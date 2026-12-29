@@ -185,7 +185,12 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 ## Music
 
 - Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
-- They share the game's own motif, the one in the songs of winning and losing, and its key, so a blade or a bell never clashes with the music.
+- One motif holds all of it together, and it is the scoundrel: a crouch (a third down), a pounce (a sixth up, onto the beat, and held), and off down the scale. F D | B flat A F | E asks, and a step lower it is answered. Winning, losing and a cleared room quote it.
+- Every piece has a theme of eight bars that starts with that pair and comes back within sixteen, in a fixed order. Nothing is drawn by lot, and nothing goes on for more than eight bars without the motif. The tests hold it to that, because music that only wanders is noise after a minute.
+- The four differ in pace and in what they do with it: the castle's waltz climbs, the lantern creeps down the stairs with it, the ribs dance a gigue on it, the candle lets it sink.
+- One voice has the tune, louder than the rest where a phone can play it, and never more than five sound at once.
+- It stays in D minor, the game's own key, so a blade or a bell never clashes with the music.
+- No organ. It was tried as the lead and taken out again.
 - Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
 - It stays under the blows and steps back for the big ones. Behind a dialog it sounds as if a door had been shut.
 - It has a switch of its own, because many players have music of their own on. No music plays without Sound.

@@ -107,6 +107,13 @@ function fire(t, len, { hz, flutter, crackles }) {
   return t;
 }
 
+// The tunes of the two songs at the end, as [when, note, how long]: won in beats, lost in seconds, as it keeps slowing down.
+const WIN_BEAT = 0.143;
+export const TUNES = {
+  win: [[0, 78], [1, 74], [2, 83, 3], [5, 81], [6, 78], [7, 76], [8, 76], [9, 73], [10, 81], [11, 83], [12, 85, 2], [14, 86, 9]],
+  lose: [[0, 77], [0.17, 74], [0.34, 82, 2], [0.74, 81], [0.97, 77], [1.22, 76, 2], [1.62, 73, 2], [2.1, 74, 2]]
+};
+
 export const SOUNDS = {
   // ---- the air of each place ----
   // layers: the same loop, at these speeds and these places from left to right. sway, drift: [times a second, how much].
@@ -243,10 +250,10 @@ Object.assign(SOUNDS, {
   // than the last like a music box running down, over D, B flat, F and A, and it sinks onto the low D, where one bell answers it.
   win: { s: 5, late: true, wet: 0.22, make: (t) => {
     const third = (n) => ([2, 7, 9].includes(n % 12) ? 16 : 15);   // each bell's overtone belongs to the key it rings in
-    const u = 0.143, tune = [[0, 78], [1, 74], [2, 83, 3], [5, 81], [6, 78], [7, 76], [8, 76], [9, 73], [10, 81], [11, 83], [12, 85, 2], [14, 86, 9]];
+    const u = WIN_BEAT;
     const chords = [[2, 2, 43, [59, 62, 67]], [4, 2, 40, [59, 64, 67]], [6, 4, 45, [61, 64, 69]], [10, 2, 42, [62, 66, 69]], [12, 2, 45, [61, 64, 69]]];
     [[0, 62], [0.67, 66], [1.33, 69], [8, 57], [8.67, 61], [9.33, 64]].forEach(([k, n]) => pluck(t, k * u, n, 0.32, 0.09));   // under the crouch, both times
-    for (const [k, note, long = 1] of tune) {
+    for (const [k, note, long = 1] of TUNES.win) {
       chime(t, k * u, note, long > 1 ? 0.62 : 0.54, long > 3 ? 0.7 : 0.07 + long * 0.07, third(note));
       pluck(t, k * u, note - 12, 0.22, long > 3 ? 0.5 : 0.06 + long * 0.05);
     }
@@ -262,8 +269,8 @@ Object.assign(SOUNDS, {
     return t.done(0.6, 1.25);
   } },
   lose: { s: 5.2, late: true, wet: 0.3, make: (t) => {
-    const box = [[0, 77], [0.17, 74], [0.34, 82, 2], [0.74, 81], [0.97, 77], [1.22, 76, 2], [1.62, 73, 2], [2.1, 74, 2]], under = [[0, 0.32, 50, [65, 69]], [0.34, 0.38, 46, [62, 65]], [0.74, 0.46, 41, [60, 65]], [1.22, 0.84, 45, [61, 64, 69]]];
-    for (const [at, n, long = 1] of box) pluck(pluck(t, at, n, 0.64, long > 1 ? 0.3 : 0.15), at, n - 12, 0.2, 0.1);
+    const under = [[0, 0.32, 50, [65, 69]], [0.34, 0.38, 46, [62, 65]], [0.74, 0.46, 41, [60, 65]], [1.22, 0.84, 45, [61, 64, 69]]];
+    for (const [at, n, long = 1] of TUNES.lose) pluck(pluck(t, at, n, 0.64, long > 1 ? 0.3 : 0.15), at, n - 12, 0.2, 0.1);
     for (const [at, len, low, notes] of under) {
       pluck(pluck(t, at, low, 0.3, 0.11 + len * 0.16), at, low + 12, 0.42, 0.07 + len * 0.16).crack(at, { freq: 480, decay: 0.03, gain: 0.5 });
       choir(t, at, len + 0.08, notes, { overtones: PIPE, gain: 0.07, rise: 0.05, fall: 0.1, wide: 0 });
