@@ -766,7 +766,7 @@ GOWN = art(12, 33, """
     .RERRrcSSLLSLlLllqcrrrrc
     RRERRrcSSLSSLLllqqcrrrrc
     yYYyyyGLLLLlllllqGyyGGGk
-    .GGGkk.qqqqqqqqqq.kkkkk.
+    .GGGkkqqqqqqqqqqqqkkkkk.
     """)
 
 SLIPPERS = (art(17, 37, """
