@@ -43,6 +43,9 @@ HEX = {
     "crim":   "#9c3d4c",
     "scar":   "#c8424f",
     "ember":  "#f2907f",
+    "moss_d": "#23302e",
+    "moss":   "#3a5147",
+    "gold":   "#8e6a34",  # the cards' own gold, for the tyrant alone
 }
 NAMES = list(HEX)
 IDX = {n: i for i, n in enumerate(NAMES)}

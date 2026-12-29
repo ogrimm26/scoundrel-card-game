@@ -1,71 +1,70 @@
-"""Export the five Scoundrel dungeon scenes for the game: light-frame sheets, the flame sheet and src/scene-data.js.
+"""Export the five Scoundrel dungeon scenes for the game: pictures, light maps, the flame sheet and src/scene-data.js.
 
-Each scene is painted twice, wide (<slug>.png) and tall (<slug>_tall.png). The painting code reads its size
-when it is imported, so the wide run starts a second one for the tall format and merges what it reports."""
+Each scene is painted twice, wide (<slug>.png) and tall (<slug>_tall.png), and beside each picture lies its light map,
+<name>_light.png: the flames' light on every pixel of it, with the relief of the stones and all the shadows in it.
+
+The light map is one byte a pixel, spelled as a colour so that it survives a browser that hands pictures back a hair off:
+red is 17 times the byte's first half and green 17 times its second. In the byte, the low five bits are how much light falls
+there, five steps to a band (src/light.js: LEVELS), and the top three whose it is: 0 the room's own dimness, 1 to 4 a flame or
+a group that stands together (flames[].by in scene-data.js), 5 a steady glow such as a window, 6 water that mirrors them.
+
+The painting code reads its size when it is imported, so the wide run starts a second one for the tall format and merges what it reports."""
 import json, os, subprocess, sys
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import numpy as np
 from PIL import Image
-from scenekit import RGB, TALL, W, H, lone_pixels, NAMES
+from scenekit import RGB, IDX, TALL, W, H
+from kit import SPRITES, SIZES, light_map
 import scenes
 
-# Writes src/assets/scenes/*.png and src/scene-data.js. Run from anywhere: python3 tools/backgrounds/export.py
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src")
+# Writes src/assets/scenes/*.png and src/scene-data.js. Run from anywhere: python3 -I tools/backgrounds/export.py
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "..", "src")
 os.makedirs(f"{OUT}/assets/scenes", exist_ok=True)
-FLICKER = [0.0, 1.0, -1.0]
-pal = RGB.flatten().tolist()
 SUFFIX = "_tall" if TALL else ""
 
 
-def save_indexed(buf, path, alpha=None):
-    im = Image.fromarray(buf.astype(np.uint8), "P")
-    p = pal + [0] * (768 - len(pal))
-    im.putpalette(p)
-    if alpha is not None:
-        im.info["transparency"] = 255
-    im.save(path, optimize=True)
+def packed(buf, colours, path, clear=None):
+    """An indexed picture with no colour in its palette that it doesn't use, the most used first: that is what packs smallest."""
+    used, n = np.unique(buf, return_counts=True)
+    used = used[np.argsort(-n, kind="stable")]
+    to = np.zeros(256, np.uint8)
+    to[used] = np.arange(len(used))
+    im = Image.fromarray(to[buf.astype(np.uint8)], "P")
+    im.putpalette([int(v) for u in used for v in (colours[u] if u != clear else (0, 0, 0))])
+    im.save(path, optimize=True, **({"transparency": int(to[clear])} if clear is not None and clear in used else {}))
+    return os.path.getsize(path)
 
 
-data = []
-report = []
+data, report = [], []
+CODES = np.array([((b >> 4) * 17, (b & 15) * 17, 0) for b in range(256)])
 for slug, title, fn in scenes.SCENES:
-    frames, flames = [], None
-    for i, f in enumerate(FLICKER):
-        if slug == "drowned":
-            buf, fl, prot = fn(f, ripple=i)
-        else:
-            buf, fl, prot = fn(f)
-        lone = lone_pixels(buf, prot)[0].sum()
-        assert lone == 0, (slug, i, lone)
-        frames.append(buf)
-        flames = fl
-    sheet = np.vstack(frames)
-    save_indexed(sheet, f"{OUT}/assets/scenes/{slug}{SUFFIX}.png")
-    changed = [int((frames[0] != fr).sum()) for fr in frames[1:]]
-    report.append((slug, os.path.getsize(f"{OUT}/assets/scenes/{slug}{SUFFIX}.png"), changed, len(np.unique(sheet))))
-    data.append({"slug": slug, "title": title, "frames": len(frames),
-                 "flames": [{"kind": k, "x": x, "y": y} for (k, x, y) in flames]})
+    pt, st, flames, _ = fn()
+    buf, light = pt.picture(), light_map(pt)
+    colours = len(np.unique(buf))
+    assert colours <= 24, (slug, colours)
+    for f in flames:
+        assert f["kind"] in SPRITES and 1 <= f["by"] <= 5, f
+    a = packed(buf, RGB, f"{OUT}/assets/scenes/{slug}{SUFFIX}.png")
+    b = packed(light, CODES, f"{OUT}/assets/scenes/{slug}{SUFFIX}_light.png")
+    report.append((slug, SUFFIX or "wide", a, b, colours))
+    data.append({"slug": slug, "title": title, "flames": flames})
 
 if TALL:
-    print(json.dumps(data, ensure_ascii=False))
+    print(json.dumps([data, report], ensure_ascii=False))
     sys.exit()
 
-tall = json.loads(subprocess.run([sys.executable, os.path.abspath(__file__), OUT], check=True, text=True,
-                                 env={**os.environ, "SCENE_FORMAT": "tall"}, stdout=subprocess.PIPE).stdout)
+raw = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), OUT], check=True, text=True, env={**os.environ, "SCENE_FORMAT": "tall"}, stdout=subprocess.PIPE).stdout
+tall, more = json.loads(raw)
 for wide_scene, tall_scene in zip(data, tall):
     wide_scene["tallFlames"] = tall_scene["flames"]
 
 # flame sheet: one row per kind, 4 frames each, transparent background (index 255)
-kinds = ["torch", "candle", "brazier"]
-sizes = {k: (len(scenes.SPRITES[k][0][0][0]), len(scenes.SPRITES[k][0][0])) for k in kinds}
-sw = max(w for w, h in sizes.values()) * 4
-sh = sum(h for w, h in sizes.values())
-sheet = np.full((sh, sw), 255, dtype=np.uint8)
-rows = {}
-y = 0
-from scenekit import IDX
-for k in kinds:
-    w, h = sizes[k]
-    frames, key = scenes.SPRITES[k]
+sheet = np.full((sum(h for _, h in SIZES.values()), max(w for w, _ in SIZES.values()) * 4), 255, np.uint8)
+rows, y = {}, 0
+for k, (w, h) in SIZES.items():
+    frames, key = SPRITES[k]
     for f, fr in enumerate(frames):
         for j, row in enumerate(fr):
             for i, ch in enumerate(row):
@@ -73,18 +72,15 @@ for k in kinds:
                     sheet[y + j, f * w + i] = IDX[key[ch]]
     rows[k] = {"y": y, "w": w, "h": h, "frames": len(frames)}
     y += h
-im = Image.fromarray(sheet, "P")
-p = pal + [0] * (768 - len(pal))
-im.putpalette(p)
-im.save(f"{OUT}/assets/scenes/flames.png", transparency=255, optimize=True)
+packed(sheet, RGB, f"{OUT}/assets/scenes/flames.png", clear=255)
 
 js = ("// Generated by tools/backgrounds/export.py. Do not edit by hand.\n"
-      "// The dungeon scenes: 480x270 pixel art (240x480 for upright phones), one sheet per scene and format\n"
-      "// with its light frames stacked vertically, and the animated flames drawn on top (in scene pixels).\n"
+      "// The dungeon scenes: 480x270 pixel art (240x480 for upright phones), one picture and one light map (<name>_light.png) per scene\n"
+      "// and format, and the animated flames drawn on top (in scene pixels). by: whose light a flame is in the light map.\n"
       f"export const SCENE_W = {W};\nexport const SCENE_H = {H};\nexport const SCENE_TALL_W = 240;\nexport const SCENE_TALL_H = 480;\n"
       f"export const FLAME_SPRITES = {json.dumps(rows)};\n"
       f"export const SCENES = {json.dumps(data, ensure_ascii=False)};\n")
 open(f"{OUT}/scene-data.js", "w").write(js)
-for r in report:
-    print(r)
-print(os.path.getsize(f"{OUT}/assets/scenes/flames.png"), "flames.png")
+for r in report + more:
+    print(*r)
+print(sum(r[2] + r[3] for r in report + more), "bytes in all")

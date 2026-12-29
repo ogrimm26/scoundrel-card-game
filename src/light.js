@@ -20,20 +20,24 @@ export const BANDS = 6;
 // The scenes' stone colours from darkest to lightest, and how far each band lifts them.
 const STONE = hex("0a0610 120a18 1b0f22 241530 2e1b3a 3a2347 59406a");
 const LIFT = [0, 0.35, 0.95, 1.1, 1.2, 1.25, 1.1];
+// What is not stone climbs a ramp of its own as the light on it grows, and takes on a little of the light's colour.
+const OWN = ["5d5a73 a08f8c dccfb6 f6eedb fffaf0", "5b4a72 8a78a0 b9a9cc e2d8ec fffaf0", "4a1a2c 74283b 9c3d4c c8424f f2907f ffd0a8", "23302e 3a5147 587560 86a478 c2d39a", "8e6a34 cba352 f6e3a4 fffaf0"].map(hex);
+const CLIMB = [0, 0.35, 0.8, 1.3, 1.9, 2.5];
 const same = (a, r, g, b) => a[0] === r && a[1] === g && a[2] === b;
 
 function litColour([r, g, b], band, ramp) {
   if (band === 0) return [r, g, b];
   const i = STONE.findIndex((s) => same(s, r, g, b));
   if (i >= 0) return ramp[Math.min(8, Math.round(i + band * LIFT[i] * 0.8))];
-  // Cloth, bone, iron and glass keep their own colour and take on some of the light's.
-  const [lr, lg, lb] = ramp[8];
-  const k = band / (BANDS - 1);
-  return [[r, lr], [g, lg], [b, lb]].map(([c, l]) => Math.min(255, Math.round((c * (1 + 0.75 * k * l / 255) + l * 0.1 * k) / 4) * 4));
+  const own = OWN.find((o) => o.some((s) => same(s, r, g, b)));
+  const c = own ? own[Math.min(own.length - 1, Math.round(own.findIndex((s) => same(s, r, g, b)) + CLIMB[band]))] : [r, g, b];
+  const most = Math.max(...ramp[8]), k = 0.4 * Math.min(1, band / 3);
+  return c.map((v, j) => Math.min(255, Math.round(v * (1 - k + k * ramp[8][j] / most) / 4) * 4));
 }
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
 const SEAM = 0.32;   // how much of a band is spent dithering into the next
+const CUT = 0.1;     // the same where a light map gives each stone a light of its own: the seams run along the stones there
 
 const REACH = { torch: 82, candle: 50, brazier: 90 };
 
@@ -55,14 +59,14 @@ export function sceneLights(flames, sprites, look, mood = {}) {
     l.ramp = "blood";
   }
   // The player's own lantern, held low in front: the dark closes in as health runs out.
-  if (look.lantern) lights.push({ ...look.lantern, r: look.lantern.r * (0.45 + 0.55 * (mood.lantern ?? 1)), power: 0.42, ramp: mood.tyrant ? "blood" : look.lantern.ramp ?? look.flame });
+  if (look.lantern) lights.push({ ...look.lantern, lantern: true, r: look.lantern.r * (0.45 + 0.55 * (mood.lantern ?? 1)), power: 0.42, ramp: mood.tyrant ? "blood" : look.lantern.ramp ?? look.flame });
   return lights;
 }
 
 // Lighting is split in two so a phone never stalls on it. lightRows measures how much light reaches each pixel
 // and whose it is, a few rows at a time. shadeRows then turns that into colours, once for each flicker frame.
-export const createField = (w, h) => ({ w, h, level: new Float32Array(w * h), from: new Uint8Array(w * h), near: new Uint8Array(w * h) });
-const FLICKERS = 128;   // in from: this pixel's light comes from a flame, so it wavers
+export const createField = (w, h) => ({ w, h, level: new Float32Array(w * h), from: new Uint8Array(w * h), near: new Uint8Array(w * h), seam: SEAM });
+const FLICKERS = 128, RIPPLES = 64;   // in from: this pixel's light comes from a flame, so it wavers; this pixel is water, so it moves
 // near: the flame (1, 2, ...) that gives a pixel most, or 0 where none reaches.
 
 // dim: { from, to, k } fades the light to k of itself between two rows, so the walls never outshine the cards.
@@ -93,6 +97,39 @@ export function lightRows(field, y0, y1, lights, dim = null) {
   }
 }
 
+// The light map of a scene (<name>_light.png, from tools/backgrounds): the flames' light as it falls on this very wall, worked out
+// in the round by the painter, with each stone's worn edges, its hollows and every shadow in it. One byte a pixel: how much,
+// in LEVELS steps to a band, and in the top three bits whose it is: 0 the room's own dimness, 1 to 4 a flame or a group that
+// stands together, 5 a glow that never wavers (a window, a far passage), 6 water, which mirrors the flames.
+// Without the map (a lost picture) lightRows works from the distance to the flames alone, as if every wall were flat.
+export const LEVELS = 5, GLOW = 5, WATER = 6;
+// The byte is spelled out in the picture's colours, red its first half and green its second, 17 apart: so far that a browser
+// that hands pictures back a hair off (cleanPixels) changes nothing.
+export function readMap(rgba) {
+  const map = new Uint8Array(rgba.length / 4);
+  for (let i = 0, p = 0; i < map.length; i++, p += 4) map[i] = Math.round(rgba[p] / 17) << 4 | Math.round(rgba[p + 1] / 17);
+  return map;
+}
+// lights: sceneLights(); only those that are not in the map (the lantern) are measured here. spots: the scene's flames.
+export function mapRows(field, map, y0, y1, lights, look, spots, mood = {}) {
+  const { w, level, from, near } = field, rest = lights.filter((l) => l.lantern);
+  field.seam = CUT;
+  const flame = RAMP_ID[mood.tyrant ? "blood" : look.flame], glow = RAMP_ID[mood.tyrant ? "blood" : look.glow ?? look.flame];
+  const head = Array.from({ length: 8 }, (_, by) => spots.findIndex((f) => f.by === by) + 1);
+  const gain = (mood.tyrant && look.flame === "blood" ? 1.22 : 1) / LEVELS;
+  for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, by = map[p] >> 5;
+    let v = (map[p] & 31) * gain;
+    for (const l of rest) {
+      const dx = (x + 0.5 - l.x) / (l.sx ?? 1), dy = (y + 0.5 - l.y) / (l.sy ?? 1), d2 = dx * dx + dy * dy;
+      if (d2 < l.r * l.r) v += l.power * BANDS * (1 - Math.sqrt(d2) / l.r) * (0.35 + 0.65 * Math.min(1, v));   // it can't see into a hollow that the room's own light misses
+    }
+    level[p] = v;
+    from[p] = by === GLOW ? glow : by === WATER ? flame | FLICKERS | RIPPLES : flame | (by ? FLICKERS : 0);
+    near[p] = head[by];
+  }
+}
+
 // When the light of a room changes it spreads from the flames in stages, with a dithered rim, and does not cut. out gets
 // each pixel's turn: what a flame lights up first, the far corners last.
 export const STAGES = 4;
@@ -105,12 +142,12 @@ export function spreadRows(field, out, y0, y1) {
   return out;
 }
 
-// Flames that stand together are lit together. Gives each flame its place in the order: the clusters from left to right,
-// the near ones (lower on the screen) after the far.
+// Flames that stand together are lit together, and so are those that share one light in the map (by). Gives each flame its place in
+// the order: the clusters from left to right, the near ones (lower on the screen) after the far.
 export function flameOrder(spots) {
   const groups = [];
   for (const f of spots) {
-    const g = groups.find((g) => Math.abs(g.x - f.x) < 14 && Math.abs(g.y - f.y) < 14);
+    const g = groups.find((g) => f.by ? g.all[0].by === f.by : Math.abs(g.x - f.x) < 14 && Math.abs(g.y - f.y) < 14);
     if (g) g.all.push(f); else groups.push({ x: f.x, y: f.y, all: [f] });
   }
   groups.sort((a, b) => Math.abs(a.y - b.y) > 30 ? a.y - b.y : a.x - b.x);
@@ -123,17 +160,24 @@ export function arrivalRows(field, turns, order, out, y0, y1) {
   return out;
 }
 
-// src and out are RGBA. swell makes the flames' light a little stronger or weaker than it was measured.
-export function shadeRows(field, src, out, y0, y1, swell = 1, memo = new Map()) {
-  const { w, level, from } = field;
-  for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, p = i * 4, id = from[i] & 127;
-    const lit = level[i] * (from[i] & FLICKERS ? swell : 1) + BAYER[(y & 3) * 4 + (x & 3)] * SEAM;
-    const band = id ? Math.max(0, Math.min(BANDS - 1, Math.floor(lit))) : 0;
-    const key = ((src[p] << 16) | (src[p + 1] << 8) | src[p + 2]) * 64 + band * 8 + id;
-    let c = memo.get(key);
-    if (!c) memo.set(key, c = litColour([src[p], src[p + 1], src[p + 2]], band, RAMPS[RAMP_NAMES[id]]));
-    out[p] = c[0]; out[p + 1] = c[1]; out[p + 2] = c[2]; out[p + 3] = 255;
+// src and out are RGBA. swell makes the flames' light a little stronger or weaker than it was measured. sway: which way the water has
+// moved in this frame, 1, -1 or 0: its rows slip past each other by a pixel or two, so the mirrored flames break up and mend.
+export function shadeRows(field, src, out, y0, y1, swell = 1, memo = new Map(), sway = 0) {
+  const { w, h, level, from, seam } = field;
+  for (let y = y0; y < y1; y++) {
+    const slip = sway * (y >> 1 & 1 ? -1 : 1) * (y * 2 > h ? 2 : 1);
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      let i = y * w + x;
+      if (slip && from[i] & RIPPLES && x + slip >= 0 && x + slip < w && from[i + slip] & RIPPLES) i += slip;
+      const p = i * 4, id = from[i] & 63;
+      const lit = level[i] * (from[i] & FLICKERS ? swell : 1) + BAYER[(y & 3) * 4 + (x & 3)] * seam;
+      const band = id ? Math.max(0, Math.min(BANDS - 1, Math.floor(lit))) : 0;
+      const key = ((src[p] << 16) | (src[p + 1] << 8) | src[p + 2]) * 64 + band * 8 + id;
+      let c = memo.get(key);
+      if (!c) memo.set(key, c = litColour([src[p], src[p + 1], src[p + 2]], band, RAMPS[RAMP_NAMES[id]]));
+      out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255;
+    }
   }
   return out;
 }
@@ -277,7 +321,7 @@ export const LOOKS = {
     wide: { lantern: { x: 240, y: 262, r: 170, sx: 1.5, sy: 0.8 }, extra: [{ x: 240, y: 110, r: 480, power: 0.36, ramp: "drowned", sy: 0.7 }] },
     tall: { air: { shimmer: { max: 46, rate: 90 }, drip: { max: 3, rate: 1.5, from: [118, 122, 76], onto: [204, 211] }, mote: { max: 12, rate: 3 }, ember: { max: 5, rate: 2 } },
       dim: CARDS, lantern: { x: 120, y: 400, r: 280, sy: 1.1 }, extra: [{ x: 120, y: 150, r: 330, power: 0.24, ramp: "drowned" }] } },
-  chapel: { flame: "candle", air: { mote: { max: 30, rate: 7 }, ember: { max: 7, rate: 1.6 } },
+  chapel: { flame: "candle", glow: "glass", air: { mote: { max: 30, rate: 7 }, ember: { max: 7, rate: 1.6 } },
     wide: { lantern: { x: 240, y: 262, r: 170, sx: 1.5, sy: 0.8 }, extra: [{ x: 240, y: 70, r: 110, power: 0.8, ramp: "glass", sy: 1.2 }, { x: 240, y: 170, r: 480, power: 0.36, ramp: "candle", sy: 0.6 }] },
     tall: { dim: CARDS, lantern: { x: 120, y: 400, r: 280, sy: 1.1 }, extra: [{ x: 120, y: 62, r: 95, power: 0.85, ramp: "glass", sy: 1.35 }] } },
   throne: { flame: "blood", air: { ember: { max: 26, rate: 11 }, ash: { max: 10, rate: 2 } },
