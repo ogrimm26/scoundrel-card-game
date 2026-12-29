@@ -1,26 +1,30 @@
 import { isWeapon } from "./game.js";
 
-// Weapon cards (diamonds 2 to 10). Four weapons, matching the ones the skeletons carry, in order of power:
-//   2-3 dagger, 4-6 sword (the soldiers' longsword), 7-8 spear, 9-10 greatsword.
-// Within a weapon each rank only ADDS a detail: the second card adds a crimson tassel, the third (6) keeps it
-// and adds glowing violet runes; 10, the best weapon in the deck, has both.
+// Weapon cards (diamonds 2 to 10). Four kinds, in order of power, and a fight goes by the kind: 2-3 dagger, 4-6 sword,
+// 7-8 spear, 9-10 greatsword. Every rank is a weapon of its own, with its own shape and hilt (tools/weapons/weapons.py), and
+// takes up more room than the one before it. Runes burn in 6 and 10; from 3, 5 and 8 hangs some cloth.
 export const WEAPON_KINDS = {
   2: "dagger", 3: "dagger",
   4: "sword", 5: "sword", 6: "sword",
   7: "spear", 8: "spear",
   9: "greatsword", 10: "greatsword"
 };
-export const WEAPON_NAMES = { dagger: "DAGGER", sword: "SWORD", spear: "SPEAR", greatsword: "GREATSWORD" };
+export const WEAPON_NAMES = {
+  2: "Bone knife", 3: "Stiletto",
+  4: "Falchion", 5: "Knight's sword", 6: "Rune sword",
+  7: "Boar spear", 8: "Partisan",
+  9: "Flamberge", 10: "Evensong"
+};
 
 export const weaponKind = (rank) => WEAPON_KINDS[rank] ?? null;
-export const hasTassel = (rank) => [3, 5, 6, 8, 10].includes(rank);
+export const hasCloth = (rank) => [3, 5, 8].includes(rank);          // a ribbon, a sword knot, a pennon
 export const hasRunes = (rank) => rank === 6 || rank === 10;
 
 // What a card's weapon art is, or null for anything that isn't a weapon with art.
 export function weaponArt(card) {
   if (!card || !isWeapon(card)) return null;
   const kind = weaponKind(card.rank);
-  return kind ? { rank: card.rank, kind, name: WEAPON_NAMES[kind] } : null;
+  return kind ? { rank: card.rank, kind, name: WEAPON_NAMES[card.rank] } : null;
 }
 
 // The idle float runs on one clock: a card's place in the cycle comes from the time, so it carries on
