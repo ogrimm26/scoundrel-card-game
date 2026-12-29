@@ -50,7 +50,7 @@ export default {
     a: { bars: 8, lead: OPEN, harp: waltz(`${LOW} f2 a2`, `${PAH} c4+f4 c#4+e4/d4+f4`) },
     a2: { bars: 8, lead: HOME, harp: waltz("", `${PAH} c#4+g4 d4+f4`), bass: `${steps(LOW)} | ${CLOSE}`, pad: held("f3+d4 g3+c#4 e3+c#4 f3+d4 g3+d4 g3+e4 e3+c#4 f3+d4"),
       song: "-:21 | -:2 a4:1/2? f4:1/2" },
-    b: { bars: 8, song: FIRE, harp: EMBERS, bass: HEARTH, lead: "-:21 | -:2 f5:1/2? d5:1/2" },
+    b: { bars: 8, song: FIRE, harp: EMBERS, bass: HEARTH, dulcimer: "-:21 | -:2 f5:1/2? d5:1/2" },
     a3: { bars: 8, dulcimer: HOME, harp: waltz("", `${PAH} c#4+g4 d4+f4`), bass: `${steps(LOW)} | ${CLOSE}`, key: `${SAND} | d2:1? -:2`, low: "-:21 | -:2 d4:1/2? f4:1/2" },
     c: { bars: 8,
       low: `

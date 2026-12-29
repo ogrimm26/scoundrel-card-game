@@ -75,6 +75,9 @@ test("the theme is eight bars, stands at the front, and comes back before it is 
     const theme = head(round[0]), back = round.map((p, i) => (head(p) === theme ? i : -1)).filter((i) => i >= 0);
     assert.ok(back.length >= 2, `${song.name}: the theme is heard once`);
     const apart = [...back, round.length].slice(1).map((next, i) => round.slice(back[i] + 1, next).reduce((n, p) => n + p.bars, 0));
+    // Whoever has the tune brings its own upbeat: split between two, the motif is lost.
+    const whole = once(song);
+    whole.forEach((p) => { if (head(p) === theme) assert.ok(motifs(whole.flatMap((q) => q.notes.filter((n) => n.voice === p.tune)).sort((a, b) => a.at - b.at), song.beats).some((t) => t < p.at && t >= p.at - song.beats), `${song.name}, ${p.part}: another voice has its upbeat`); });
     assert.ok(Math.max(...apart) <= 16, `${song.name}: ${apart} bars between one theme and the next`);
     assert.ok(round.every((p) => p.bars === 8 || p.bars === 4), song.name);
     assert.ok(song.form.every((p) => typeof p === "string"), `${song.name}: nothing in it is drawn by lot`);
