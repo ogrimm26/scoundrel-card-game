@@ -1011,9 +1011,19 @@ ARMING = arms.slanted(11, lambda i: nicked(i, 11, "SSsd", ["SSs", "*S"]), {
     (-3, -3): "S", (-2, -2): "S", (-1, -1): "s", (0, 0): "s", (1, 1): "d", (2, 2): "d", (3, 3): "d", (-2, -3): "s", (-1, -2): "s", (0, -1): "d", (1, 0): "d", (2, 1): "V", (3, 2): "V"}, "sdrRr")
 
 
+BRASS = arms.slanted(11, lambda i: nicked(i, 11, "S*sd", ["SSs", "*S"]), {
+    (-3, -3): "Y", (-2, -2): "y", (-1, -1): "y", (0, 0): "y", (1, 1): "G", (2, 2): "G", (3, 3): "k", (-1, -2): "Y", (0, -1): "y", (1, 0): "G", (2, 1): "G"}, "yGTut")
+FALCHION = arms.slanted(11, lambda i: nicked(i, 11, "SSsd" if i < 4 else "SS*sd", ["SSSsd", ".SSs", ".*S"]), {
+    (-2, -3): "S", (-1, -2): "S", (0, -1): "s", (1, 0): "s", (2, 1): "d", (-1, -1): "s", (0, 0): "d", (1, 1): "d", (2, 2): "V", (3, 2): "V"}, "sduTu")
+KNIGHTLY = arms.slanted(11, lambda i: "rRrc" if i == 0 else nicked(i, 11, "S*dsd", ["SS*sd", ".S*s", "..*"]), {
+    (-4, -4): "Y", (-3, -3): "Y", (-2, -2): "y", (-1, -1): "y", (0, 0): "E", (1, 1): "G", (2, 2): "G", (3, 3): "G", (4, 4): "k", (-3, -4): "y", (-1, -2): "Y", (0, -1): "y", (1, 0): "G",
+    (2, 1): "G", (4, 3): "k"}, "YGrRr")
 KNIFE_E = arms.level(7, "Ssd", ["Ss.", "*.."], ("y.", "Gy", "Gk", "k."), "tT")
 RUSTY_E = arms.level(12, "Ssd", ["Ss.", "*.."], ("s.", "S.", "sd", "dV", "V."), "duT")
 ARMING_E = arms.level(12, "Ssd", ["Ss.", "*.."], ("s.", "S.", "Ss", "sd", "dV", "d."), "srR")
+BRASS_E = arms.level(12, "S*d", ["Ss.", "*.."], ("Y.", "yY", "yy", "GG", "G.", "k."), "tyG")
+FALCHION_E = arms.level(12, "SSsd", ["SSsd", ".Ss.", "..*."], ("S.", "Ss", "sd", "dd", "V."), "suT")
+KNIGHTLY_E = arms.level(13, "S*dsd", ["S*sd.", ".S*s.", "..*.."], ("Y.", "Y.", "yY", "yE", "GG", "G.", "k."), "YrR")
 
 
 def sword(ne, e):
@@ -1160,11 +1170,11 @@ KITS = {
     4: Kit(4, always(PAN), cape=CLOAK, collar=RAG_COLLAR, belt=ROPE, chest=STRAP, shoulders=(LEATHER_PADS[1],), weapon=sword(RUSTY, RUSTY_E)),
     5: Kit(5, always(HOOD), cape=CLOAK, chest=JERKIN, skirt=JERKIN_SKIRT, shoulders=LEATHER_PADS, shield=LID, legs=(BOOT_L, BOOT_R), weapon=sword(RUSTY, RUSTY_E)),
     6: Kit(6, always(COIF, KETTLE), chest=QUILT, skirt=QUILT_SKIRT, shoulders=QUILT_PADS, sleeve=("RRr", "Wbg"), legs=(BOOT_L, BOOT_R), weapon=sword(ARMING, ARMING_E)),
-    7: Kit(7, always(BASCINET), collar=AVENTAIL, chest=PLATE, skirt=SURCOAT, sleeve=("RRr", "Ssd"), hands=(GLOVE_L, GLOVE_R), legs=(BOOT_L, BOOT_R), weapon=sword(ARMING, ARMING_E)),
+    7: Kit(7, always(BASCINET), collar=AVENTAIL, chest=PLATE, skirt=SURCOAT, sleeve=("RRr", "Ssd"), hands=(GLOVE_L, GLOVE_R), legs=(BOOT_L, BOOT_R), weapon=sword(BRASS, BRASS_E)),
     8: Kit(8, always(SALLET), chest=PLATE, skirt=FAULDS, shoulders=SPAULDERS, sleeve=("sdV", "Ssd"), hands=(GLOVE_L, GLOVE_R), legs=(GREAVE_L, GREAVE_R), far=0,
-           shield=SHIELD, collar=GORGET, weapon=sword(ARMING, ARMING_E)),
+           shield=SHIELD, collar=GORGET, weapon=sword(FALCHION, FALCHION_E)),
     9: Kit(9, always(ARMET), behind_head=always(PLUME_9), cape=CLOAK, chest=PLATE, skirt=FAULDS, shoulders=PAULDRONS, sleeve=("sdV", "Ssd"), hands=(GLOVE_L, GLOVE_R),
-           legs=(GREAVE_L, GREAVE_R), far=0, collar=GORGET, weapon=sword(ARMING, ARMING_E)),
+           legs=(GREAVE_L, GREAVE_R), far=0, collar=GORGET, weapon=sword(KNIGHTLY, KNIGHTLY_E)),
     10: Kit(10, always(CASSIS), behind_head=always(crest()), cape=dict(CLOAK, hem=40, left=(13, 9), right=(34, 38)), chest=CUIRASS, skirt=STRIPS, shoulders=STRIP_PADS, sleeve=("RRr", "Wbg"),
             legs=SANDALS, weapon=spear(WINGED)),
     11: Kit(11, always(CAP), behind_head=always(WING_L, WING_R), cape=dict(CLOAK, hem=41, left=(13, 9), right=(34, 38), tones="ijJ%"), chest=COAT, skirt=COAT_SKIRT, collar=FUR,
