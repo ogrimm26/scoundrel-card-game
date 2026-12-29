@@ -67,10 +67,12 @@ const pngSize = (path) => {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
 
-test("every scene sheet holds its light frames in both formats", () => {
+test("every scene has a picture and a light map of the same size, in both formats", () => {
   for (const s of SCENES) {
-    assert.deepEqual(pngSize(`../src/assets/scenes/${s.slug}.png`), [SCENE_W, SCENE_H * s.frames], s.slug);
-    assert.deepEqual(pngSize(`../src/assets/scenes/${s.slug}_tall.png`), [SCENE_TALL_W, SCENE_TALL_H * s.frames], `${s.slug} tall`);
+    for (const end of ["", "_light"]) {
+      assert.deepEqual(pngSize(`../src/assets/scenes/${s.slug}${end}.png`), [SCENE_W, SCENE_H], s.slug + end);
+      assert.deepEqual(pngSize(`../src/assets/scenes/${s.slug}_tall${end}.png`), [SCENE_TALL_W, SCENE_TALL_H], `${s.slug} tall${end}`);
+    }
     assert.ok(s.title.length > 0);
   }
 });

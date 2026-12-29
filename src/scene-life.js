@@ -31,12 +31,11 @@ const ACTS = {
   },
   tyrant: {
     make: (rand, tall, marks) => ({ runs: marks.tyrant, life: 2600 }),
-    // The sockets fill, then the pupils burn in them.
+    // The sockets fill, then the pupils burn in them, in the first of the rows where a socket is widest.
     draw: (a, t, out) => {
-      const k = t < 160 || t > 2440 ? 4 : t < 320 || t > 2280 ? 6 : 0;
-      const [x0, , w] = a.runs[0], y0 = a.runs[0][1];
+      const k = t < 160 || t > 2440 ? 4 : t < 320 || t > 2280 ? 6 : 0, wide = Math.max(...a.runs.map(([, , w]) => w));
       a.runs.forEach(([x, y, n]) => out.runs.push([x, y, n, k || 5, 1]));
-      if (!k && Math.floor(t / BEAT) % 17 !== 9) for (const x of [x0 + 1, x0 + 8]) out.runs.push([x, y0 + 1, w - 2, 9, 1], [x, y0, w - 2, 7, 1]);
+      if (!k && Math.floor(t / BEAT) % 17 !== 9) for (const [x, y, w] of a.runs.filter(([, , w]) => w === wide).slice(0, 2)) out.runs.push([x + 1, y + 1, w - 2, 9, 1], [x + 1, y, w - 2, 7, 1]);
     }
   },
   panes: {
@@ -45,7 +44,8 @@ const ACTS = {
   },
   peer: {   // someone is behind the gate, or in the dark of a wall
     make: (rand, tall, marks, slug) => {
-      const at = slug === "crypt_gate" ? [(tall ? 93 : 213) + 10 * whole(rand, 0, tall ? 5 : 5), tall ? whole(rand, 34, 68) : whole(rand, 64, 80)] : tall ? [whole(rand, 106, 130), whole(rand, 48, 66)] : pick(rand, [[232, 70], [246, 74]]);
+      const [x, from, to] = pick(rand, marks.gate);
+      const at = slug === "crypt_gate" ? [x, whole(rand, from, to)] : tall ? [whole(rand, 106, 130), whole(rand, 48, 66)] : pick(rand, [[232, 70], [246, 74]]);
       return { x: at[0], y: at[1], life: PEER.length * BEAT };
     },
     draw: (a, t, out) => { const f = beatOf(PEER, t); if (f !== null) out.back.push(["eyes_far", f, a.x, a.y]); }
@@ -151,9 +151,9 @@ export function stepLife(life, ms, tyrant = false) {
 
 export function lifeDraws(life) {
   const out = { back: [], runs: [], front: [] };
-  if (life.slug === "throne" && !life.tall) {   // the banners stir in the braziers' draught
-    const f = Math.floor(life.clock / 170);
-    out.back.push(["banner_l", f % 6, 66, 26], ["banner_r", (f + 3) % 6, 388, 26]);
+  if (life.slug === "throne") {   // the banners stir in the braziers' draught
+    const f = Math.floor(life.clock / 170), end = life.tall ? "_tall" : "";
+    life.marks.banners.forEach((at, i) => out.back.push([`banner_${i ? "r" : "l"}${end}`, (f + 3 * i) % 6, ...at]));
   }
   for (const a of life.acts) ACTS[a.name].draw(a, a.t, out);
   return out;

@@ -14,6 +14,8 @@ This document records the agreed visual direction for Scoundrel. Treat these as 
 - The game should have a **strong gothic background**, with the gameplay UI layered over it rather than presented as a flat abstract interface.
 - The background changes as the player progresses through stages. Each stage should have its own atmosphere and visual identity while remaining part of the same world.
 - Environments should feel alive through restrained ambient animation: for example, flickering candles, drifting particles, moving shadows, and subtle distant activity.
+- Light has a source and a direction: stones are bright on the edge that faces the flame, joints and hollows stay dark, and whatever stands in the way throws a shadow. It falls in hard steps, one to a whole stone, never as a soft round glow. Shadows are violet, light has the room's colour.
+- Each room has one thing to look at, in the part of the screen the cards leave free: the open door behind the portcullis, the skull at the end of the passage, the cage before the far light, the window, the throne against its red one. The wall behind the cards and the top bar stays quieter and darker than the cards.
 - Stage changes should use dedicated transition screens or sequences, not just an abrupt background swap. The transition should communicate arrival in a new part of the dungeon.
 
 ## Cards and their presentation

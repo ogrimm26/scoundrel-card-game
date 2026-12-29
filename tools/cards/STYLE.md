@@ -26,7 +26,7 @@ is light inside a dark cut in the steel, with `4b2c86` where it stains the metal
 
 1. Colour comes from a ramp above or the skeletons' palette (`tools/skeletons/rig.py`: KEYS). Steps are hard: no blur, opacity or smooth gradients.
 2. Everything sits on whole art pixels at 2x. Card widths are an odd number of art pixels, so centred parts have a middle.
-3. Light comes from the upper left: lit edges face up and left on every corner, including mirrored ones.
+3. Light comes from the upper left: lit edges face up and left on every corner, including mirrored ones. (The rooms behind the cards are lit by their own flames.)
 4. Ornament lives on the frame, crest, foot and arcade. The wall behind the figure and the rank stays quiet, at least
    two steps darker than the figure. Potions and weapons get the darker pool, because glass, gold and the violet glow
    sink into the lightest tone.
@@ -52,7 +52,9 @@ is light inside a dark cut in the steel, with `4b2c86` where it stains the metal
     python3 -I tools/potions/heal.py src/assets/fx
     python3 -I tools/skeletons/build.py .
     python3 -I tools/fx/fight_fx.py src/assets/fx
+    python3 -I tools/backgrounds/export.py
     python3 -I tools/backgrounds/life.py
+    python3 -I tools/backgrounds/preview.py PREVIEW_DIR
     python3 -I tools/ui/ui_kit.py src/assets/ui PREVIEW_DIR
 
 Each checks its colours; the weapon export also looks for stray pixels. `src/cards.css` puts the layers together.

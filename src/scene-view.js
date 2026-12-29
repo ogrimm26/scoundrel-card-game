@@ -11,12 +11,15 @@ import "./scene.css";
 // Draws the dungeon scene on its own fixed layer outside #app, so the full re-render on every click
 // never restarts its animation. Call updateScene(game) after each render.
 
-const SHEETS = Object.fromEntries(SCENES.flatMap(({ slug }) => [slug, `${slug}_tall`]).map((name) => [name, new URL(`./assets/scenes/${name}.png`, import.meta.url).href]));
+// A picture for each scene and format, and the light on it (<name>_light).
+const SHEETS = Object.fromEntries(SCENES.flatMap(({ slug }) => [slug, `${slug}_tall`]).flatMap((name) => [name, `${name}_light`]).map((name) => [name, new URL(`./assets/scenes/${name}.png`, import.meta.url).href]));
 const FLAMES = new URL("./assets/scenes/flames.png", import.meta.url).href;
 const SHAFTS = { wide: new URL("./assets/scenes/shaft.png", import.meta.url).href, tall: new URL("./assets/scenes/shaft_tall.png", import.meta.url).href };
 const PLATE = ["plate_left", "plate_right", "plate_mid"].map((name) => new URL(`./assets/ui/${name}.png`, import.meta.url).href);
 const FLAME_SHEET_W = Math.max(...Object.values(FLAME_SPRITES).map((f) => f.w * f.frames));
 const FLAME_SHEET_H = Object.values(FLAME_SPRITES).reduce((h, f) => h + f.h, 0);
+
+const nameOf = (slug, up) => up ? `${slug}_tall` : slug;
 
 let root = null;
 let current = null;    // the scene the game is in
@@ -40,14 +43,13 @@ function paint(index, arriving = 0) {
   const scene = SCENES[index];
   painted = index;
   const back = root.querySelector(".scene-back");
-  back.style.backgroundImage = `url("${SHEETS[tall ? `${scene.slug}_tall` : scene.slug]}")`;
-  back.style.setProperty("--frames", scene.frames);
+  back.style.backgroundImage = `url("${SHEETS[nameOf(scene.slug, tall)]}")`;
   root.querySelector(".scene-flames").innerHTML = flameMarkup(scene);
   root.dataset.scene = scene.slug;
-  lightScene(root.querySelector(".scene-stage"), { slug: scene.slug, tall, arriving, flames: FLAMES, sheets: (slug, up) => SHEETS[up ? `${slug}_tall` : slug] });
+  lightScene(root.querySelector(".scene-stage"), { slug: scene.slug, tall, arriving, flames: FLAMES, sheets: (slug, up) => SHEETS[nameOf(slug, up)], maps: (slug, up) => SHEETS[`${nameOf(slug, up)}_light`] });
   lightCards({ slug: scene.slug, tall }, arriving ? arriving - performance.now() : 0);
   const next = SCENES[index + 1];   // fetched now, so the descent never opens on an empty room
-  if (next) for (const src of [SHEETS[tall ? `${next.slug}_tall` : next.slug], SHAFTS[tall ? "tall" : "wide"], ...PLATE]) fetched(src);
+  if (next) for (const src of [SHEETS[nameOf(next.slug, tall)], SHEETS[`${nameOf(next.slug, tall)}_light`], SHAFTS[tall ? "tall" : "wide"], ...PLATE]) fetched(src);
 }
 const kept = new Map();   // the pictures stay unpacked, so the fall never waits for one
 function fetched(src) {
