@@ -40,8 +40,7 @@ def finish(pt):
     buf, light = pt.picture(), light_map(pt)
     for _ in range(2):
         lone, _n = lone_pixels(buf * 8 + np.minimum(light & 31, 29) // LEVELS, pt.protect)
-        for d in ((1, 0),):
-            buf, light = (np.where(lone, np.roll(a, d, (0, 1)), a) for a in (buf, light))
+        buf, light = (np.where(lone, np.roll(a, 1, 0), a) for a in (buf, light))
     return buf, light
 
 # A skull as it looks out of a wall. t l r u: its top, sides and underside; b: its face; k: its holes.
@@ -65,8 +64,6 @@ LEAN = {"t": (0, -1), "l": (-1, -0.2), "r": (1, -0.2), "u": (0, 1), "k": (0, 0)}
 SCONCE = ["k.......k", "ktttttttk", ".lbbbbbr.", "..lbbbr..", "...lbr...", "...lbr...", "..kbbbk..", "...kkk..."]
 SCONCE_KEY = {"k": "ink", "t": "lav", "l": "dusk", "r": "dusk", "b": "face"}
 
-
-WAX = ["btr", "blr", "blr", "blr", "blr", "blr", "blr", "blr", "blr", "blr"]
 
 
 def candles(pt, st, at, sizes, by, gap=5):

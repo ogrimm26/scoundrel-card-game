@@ -174,7 +174,7 @@ def throne():
     hollow = st.hollow(planes=((0, -x1), (0, x1), (1, y1), (1, y0)))
     pt.ambient(0.45, hollow, near=0.12)
     for i, b in enumerate(braz):
-        pt.lamp((b[0], b[1] - 4, b[2] - 2), 6.4, fmt(104, 86), i + 1, hollow, curve=1.6, jitter=0.2, skip=("bowl",) if False else ())
+        pt.lamp((b[0], b[1] - 4, b[2] - 2), 6.4, fmt(104, 86), i + 1, hollow, curve=1.6, jitter=0.2)
     for i, f in enumerate(lamps):
         pt.lamp(f, 5.0, 54, i + 3, hollow, curve=1.6)
     # the window burns behind the throne: it edges the blades and lies on the steps
@@ -185,6 +185,10 @@ def throne():
     pt.level[ban] *= 0.72                              # cloth drinks light
     great = (slice(sy, sy + 15), slice(sx, sx + 17))    # and the skull over it all has a little of its own
     pt.level[great] += np.where(pt.st.Z[great] == tz - 6, 1.3, 0)
+    for f in feet:                                     # their own candles shine down on the skulls
+        x, y = (int(round(v_)) for v_ in st.project(*f))
+        spot = (slice(y - 9, y + 1), slice(x - 8, x + 9))
+        pt.level[spot] += np.where((pt.own[spot] >= 0) & (st.Z[spot] == f[2]), 2.2, 0)
     pt.sink()
     pt.dim_top()
     sockets = np.zeros((H, W), bool)
@@ -206,12 +210,12 @@ def blade(a, b, z, w):
     return f, (lo[0], hi[0], lo[1], hi[1], z - 1.2, z + 1.2)
 
 
-HEAPS = [["......tr.........", "......lr..tr.....", "......lr..lr.....", ".....tttttlr.....", "....lbbbbbttt....", "....lkkbkkbbbr...", "....lkkbkkkbkr...", "..ttttbkbttttbr..", ".lbbbbbklbbbbbr..", ".lkkbkkblkkbkkbr.", ".lkkbkkblkkbkkbr.", "..bbkbbs.bbkbbs..", "..bkbkb...bkbkb.."]]
+HEAP = ["......tr.........", "......lr..tr.....", "......lr..lr.....", ".....tttttlr.....", "....lbbbbbttt....", "....lkkbkkbbbr...", "....lkkbkkkbkr...", "..ttttbkbttttbr..", ".lbbbbbklbbbbbr..", ".lkkbkkblkkbkkbr.", ".lkkbkkblkkbkkbr.", "..bbkbbs.bbkbbs..", "..bkbkb...bkbkb.."]
 
 
 def heap(pt, st, at, by, flip):
     """A few skulls in a heap, with two candles grown on to them."""
-    rows = [r[::-1].translate(str.maketrans("lr", "rl")) for r in HEAPS[0]] if flip else HEAPS[0]
+    rows = [r[::-1].translate(str.maketrans("lr", "rl")) for r in HEAP] if flip else HEAP
     x, y = (int(round(v)) for v in st.project(*at))
     x0, y0 = x - 8, y - len(rows) + 1
     pt.put(rows, x0, y0, {"t": "bone_d", "l": "ash", "r": "ash", "b": "ash", "k": "void", "s": "shade"}, at[2], LEAN)

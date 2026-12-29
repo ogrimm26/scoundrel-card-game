@@ -236,7 +236,7 @@ def mirror(pt, st, wy):
     # the swell: long thin lines that only just show, wider apart as they come nearer
     for y in range(H):
         near = np.clip((y - st.cy) / (H * 0.5), 0, 1)
-        if not water[y].any() or hash2(np.array([y]), np.array([3]), 21)[0] > 0.5:
+        if not water[y].any() or hash2(np.array([y]), np.array([3]), 21)[0] > fmt(0.36, 0.5):
             continue
         x = int(-20 * hash2(np.array([y]), np.array([4]), 22)[0])
         while x < W:
