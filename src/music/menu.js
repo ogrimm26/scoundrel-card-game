@@ -1,161 +1,71 @@
-// The theme of the castle: a music box somewhere behind a lit window, played for nobody. The tune is the game's motif at its plainest, and both of
-// its endings: three pairs of thirds climb, twice (the second time the F is sharp, as when a run is won), and from the top it all tumbles
-// home the way it does when one is lost, in twos across the three of the waltz. While the tune climbs, the bass goes down, and the other way about.
+// The theme of the castle: a waltz on a music box, somewhere behind a lit window. The motif at its plainest (songs.js), in eight bars that anyone can
+// hum: asked, answered, then twice up the stairs, a sixth at each jump, and down again. The first time it stops on the doorstep, the second it goes in.
 //
-// in: the box is wound up. a: the tune. b: a window opens; the pairs are turned over into sixths, for an ocarina, the harp and those who sing.
-// c: the owl answers it. a2, a3: the tune again, in company. wind: the box runs down, somebody turns the key, and it starts from the front.
-const RATCHET = "f2:1/4? f2:1/4?? f2:1/4? f2:1/4??";
+// a, a2: the tune, alone with the harp and then in company. b: a fire is lit. The same pair in F, low and warm on the ocarina, and three jumps up again.
+// a3: the tune on the dulcimer. c: the mirror: the viols have it upside down, while the box answers with the two notes it ends on. b2, a4: once more with
+// everybody, and for once the last jump goes all the way up to the high D. It ends where it began, so the box plays on without a stop.
+import { octave } from "./notes.js";
 
-// The harp's waltz: two inner parts of their own under the tune, and at the end the same steps in twos.
-const waltz = (b) => `
-  -:1 f4+a4:1 d4:1?      | -:1 e4+c5:1 g4:1?     | -:1 d4+bb4:1 f4:1?    | -:1 c#4+a4:1 g4:1?
-  -:1 d4+a4:1 f4:1?      | -:1 e4+c5:1 g4:1?     | -:1 f#4+c5:1 a4:1?    | -:1 g4+bb4:1 d4:1?
-  -:1 f4+bb4:1! d4:1     | -:1 f4+c5:1 a4:1?     | -:1 g4+${b}4:1 d4:1?  | -:1 a4+c5:1 f4:1?
-  -:1 f4+a4:1 -:1        | e4+c5:1 -:1 d4+bb4:1? | -:1 c#4+a4:1? g4:1??  | -:1/2 d4:1/2? f4:1/2? a4:3/2??`;
-const LOW = `
-  d3:2! -:1       | c3:2 -:1        | bb2:2 -:1      | a2:2 g2:1?
-  f2:2 -:1        | e2:2 -:1        | d2:2 -:1       | g2:2 a2:1?
-  bb2:2! -:1      | a2:2 -:1        | g2:2 -:1       | f2:2 a2:1?
-  d3:3/2 -:1/2 c3:1 | -:1 bb2:3/2 -:1/2 | a2:2 -:1   | d2:3`;
-// The same, flowing.
-const STREAM = `
-  d3:1/2 a3:1/2? f4:1/2? a4:1/2 f4:1/2? a3:1/2?? | c3:1/2 g3:1/2? e4:1/2? c5:1/2 g4:1/2? e4:1/2??  | bb2:1/2 f3:1/2? d4:1/2? bb4:1/2 f4:1/2? d4:1/2?? | a2:1/2 e3:1/2? c#4:1/2? a4:1/2 g4:1/2? e4:1/2??
-  f3:1/2 a3:1/2? d4:1/2? a4:1/2 f4:1/2? d4:1/2?? | e3:1/2 g3:1/2? e4:1/2? c5:1/2 g4:1/2? e4:1/2??  | d3:1/2 a3:1/2? f#4:1/2? c5:1/2 a4:1/2? f#4:1/2?? | g3:1/2 d4:1/2? g4:1/2? bb4:1/2 g4:1/2? d4:1/2??
-  bb2:1/2! f3:1/2 d4:1/2? bb4:1/2! f4:1/2? d4:1/2? | a2:1/2 f3:1/2? c4:1/2? a4:1/2 f4:1/2? c4:1/2?? | g2:1/2 d3:1/2? b3:1/2? g4:1/2 d4:1/2? b3:1/2??  | f3:1/2 c4:1/2? f4:1/2? c5:1/2 a4:1/2? f4:1/2??
-  d3:1/2 a3:1/2? f4+a4:1/2 -:1/2 c3:1/2 g3:1/2?  | e4+c5:1/2 -:1/2 bb2:1/2 f3:1/2? d4+bb4:1/2 -:1/2 | a2:1/2 e3:1/2? c#4+a4:1? g4:1?? | d3:1/2? a3:1/2? d4:1/2? f4:1/2? a4:1??`;
+const ASK = "bb5:3/2! a5:1/2 f5:1 | e5:2 e5:1/2? c#5:1/2 | a5:3/2! g5:1/2 e5:1 | d5:2 f5:1/2? d5:1/2 | bb5:3/2! a5:1/2 g5:1/2? e5:1/2";
+const OPEN = `${ASK} | c6:3/2! bb5:1/2 g5:1 | a5:3/2 g5:1/2 f5:1 | e5:2 f5:1/2? d5:1/2`;                 // onto the doorstep
+const HOME = `${ASK} | c6:3/2! bb5:1/2 g5:1 | a5:3/2 g5:1/2 e5:1/2 c#5:1/2 | d5:3`;
+const TOP = `${ASK} | c6:3/2! bb5:1/2 a5:1/2? f5:1/2 | d6:1!! c#6:1/2 a5:1/2 g5:1/2 e5:1/2 | d5:2 f5:1/2? d5:1/2`;
+const FIRE = `
+  d5:3/2! c5:1/2 a4:1 | g4:2 g4:1/2? e4:1/2 | c5:3/2! bb4:1/2 g4:1 | f4:2 f4:1/2? d4:1/2
+  bb4:3/2! a4:1/2 g4:1/2? e4:1/2 | c5:3/2! bb4:1/2 a4:1/2? f4:1/2 | d5:3/2! c5:1/2 bb4:1/2? g4:1/2 | e5:2! -:1`;
 
-// The window: sixths that climb by steps, and thirds that come down again; then a wedge, the tune up by half steps and the bass down the stairs.
-const SONG = `
-  c5:1? a5:2      | d5:1? bb5:2    | e5:1 c6:1 d6:1!  | c6:5/2 -:1/2
-  bb5:1 d6:2!     | a5:1 c6:2      | g5:1 bb5:1 a5:1  | e5:5/2? -:1/2
-  c5:1? a5:2      | d5:1? bb5:2    | d5:1 b5:2        | e5:1 c6:2
-  f5:1 d6:2!      | c6:1 bb5:1 g5:1 | a5:3?           | -:3`;
-const OPEN = `
-  f3:1/2 c4:1/2? f4:1/2? a4:1/2 f4:1/2? c4:1/2?? | d3:1/2 bb3:1/2? d4:1/2? f4:1/2 bb4:1/2? f4:1/2?? | e3:1/2 c4:1/2? e4:1/2? g4:1/2 c5:1/2? g4:1/2??  | f3:1/2 c4:1/2? f4:1/2? a4:1/2 c5:1/2? a4:1/2??
-  g3:1/2 d4:1/2? g4:1/2? bb4:1/2 g4:1/2? d4:1/2?? | a3:1/2 c4:1/2? f4:1/2? a4:1/2 f4:1/2? c4:1/2?? | bb3:1/2 d4:1/2? g4:1/2? bb4:1/2 g4:1/2? d4:1/2?? | a3:1/2 e4:1/2? g4:1/2? c#5:1/2? g4:1/2?? e4:1/2??
-  f3:1/2 c4:1/2? f4:1/2? a4:1/2 f4:1/2? c4:1/2?? | e3:1/2 bb3:1/2? d4:1/2? g4:1/2 d4:1/2? bb3:1/2?? | d3:1/2 b3:1/2? d4:1/2? g4:1/2 b4:1/2? g4:1/2??  | c3:1/2 g3:1/2? e4:1/2? g4:1/2 c5:1/2? g4:1/2??
-  bb2:1/2! f3:1/2 d4:1/2? f4:1/2 bb4:1/2 f4:1/2? | g3:1/2 d4:1/2? g4:1/2? bb4:1/2 g4:1/2? d4:1/2?? | a2:1/2 e3:1/2? a3:1/2? d4:1/2? e4:1/2? a4:1/2??   | a2:1/2? e3:1/2? a3:1/2? c#4:1/2? e4:1/2 g4:1/2`;
-const DOWN = `
-  f2:2 -:1  | d2:2 -:1  | e2:2 -:1 | f2:2 -:1
-  g2:2 -:1  | a2:2 -:1  | bb2:2 -:1 | a2:2 e2:1?
-  f2:2 -:1  | e2:2 -:1  | d2:2 -:1 | c2:2 -:1
-  bb2:2! a2:1? | g2:2 -:1 | a2:3 | a2:2? -:1`;
-const OOH = `
-  c4+f4+a4:3? | d4+f4+bb4:3? | c4+e4+g4:3 | c4+f4+bb4:1 c4+f4+a4:2?
-  d4+g4+bb4:3 | c4+f4+a4:3 | bb3+d4+g4:2 bb3+d4+f4:1? | a3+c#4+e4:3?
-  c4+f4+a4:3? | bb3+d4+g4:3? | b3+d4+g4:3 | c4+e4+g4:3
-  bb3+d4+f4:2 a3+d4+f4:1? | d4+g4+bb4:3 | a3+d4+a4:3? | a3+c#4+g4:2? -:1`;
+// The waltz: the harp has the second and third beat, and the first as well until the bass is there. x/y: another chord on the third.
+const pah = (list) => list.split(" ").map((c) => { const [two, three = two] = c.split("/"); return `${two}:1? ${three}:1??`; });
+const waltz = (low, high) => pah(high).map((two, i) => `${low ? `${low.split(" ")[i]}:1` : "-:1"} ${two}`).join(" | ");
+const PAH = "d4+f4/a3+f4 c#4+g4 c#4+e4 d4+f4 d4+g4 c4+e4", steps = (list) => list.split(" ").map((n) => `${n}:2! -:1`).join(" | ");
+const LOW = "d3 a2 c#3 d3 g2 c3", CLOSE = "e2:1! a2:1 -:1 | d3:2! -:1";
+// By the fire it flows, a chord to each bar.
+const flow = (list) => list.split(" ").map((c) => { const [a, b, d] = c.split("+"); return `${a}:1/2 ${b}:1/2? ${d}:1/2? ${b}:1/2?? ${d}:1/2? ${b}:1/2??`; }).join(" | ");
+const EMBERS = flow("f3+a3+c4 e3+g3+c4 e3+g3+bb3 f3+a3+c4 g3+bb3+d4 f3+a3+c4 f3+bb3+d4") + " | e3:1/2 a3:1/2? c#4:1/2? a3:1/2?? a3+d4:1??";
+const HEARTH = "f2:2! c3:1? | c3:2! g2:1? | e2:2! g2:1? | f2:2! a2:1? | g2:2! d3:1? | a2:2! c3:1? | bb2:2! f2:1? | a2:2! -:1";
+const held = (list) => list.split(" ").map((c) => `${c}:3?`).join(" | ");
+const SAND = Array(7).fill("d2:1? a2:1?? a2:1??").join(" | ");
 
 export default {
-  name: "menu", bpm: 88, beats: 3, gain: 0.52,
+  name: "menu", bpm: 120, beats: 3, gain: 0.43,
   voices: {
-    lead: { play: "box", x: 0.12, wet: 0.35, swing: 0.05 },
-    glint: { play: "box", gain: 0.42, x: -0.45, wet: 0.6 },
-    song: { play: "ocarina", gain: 0.68, x: 0.25, wet: 0.5 },
-    harp: { play: "harp", gain: 0.92, x: -0.22, wet: 0.3 },
-    bass: { play: "bass", gain: 0.6, wet: 0.15 },
-    ooh: { play: "choir", gain: 0.25, x: -0.05, wet: 0.5 },
-    viol: { play: "viols", gain: 0.36, x: -0.3, wet: 0.35 },
-    bell: { play: "bell", gain: 0.42, x: 0.35, wet: 0.6 },
-    key: { play: "drums", gain: 0.75, x: 0.12, wet: 0.3 }
+    lead: { play: "box", gain: 1.1, x: 0.05, wet: 0.35 },
+    dulcimer: { play: "dulcimer", gain: 1.05, x: 0.05, wet: 0.3 },
+    song: { play: "ocarina", gain: 1.3, x: 0.1, wet: 0.4 },
+    low: { play: "viols", gain: 1.2, x: -0.1, wet: 0.35 },
+    glint: { play: "box", gain: 0.42, x: 0.4, wet: 0.6 },
+    harp: { play: "harp", gain: 0.42, x: -0.3, wet: 0.3 },
+    bass: { play: "bass", gain: 0.5, wet: 0.12 },
+    pad: { play: "viols", gain: 0.2, x: -0.15, wet: 0.4 },
+    ooh: { play: "choir", gain: 0.2, x: 0.2, wet: 0.5 },
+    bell: { play: "bell", gain: 0.3, x: 0.35, wet: 0.6 },
+    key: { play: "drums", gain: 0.55, x: 0.12, wet: 0.3 }
   },
   parts: {
+    // The box is wound up, and off it goes.
     in: { bars: 2,
-      key: `${RATCHET} -:1/2 ${RATCHET} -:1/2 | -:3`,
-      harp: "-:3 | d3:1/2 a3:1/2? d4:1/2 f4:1/2? a4:1?",
-      bass: "-:3 | d2:3?" },
-    // Alone with the harp; they join in softly for the top of it, and leave it to tumble home by itself.
-    a: { bars: 16,
-      lead: `
-        d5:2 f5:1  | e5:2 g5:1               | f5:2 a5:1!    | e5:3
-        d5:2 f5:1  | e5:3/2 f5:1/2? g5:1     | f#5:2! a5:1   | bb5:3
-        d6:2! bb5:1 | c6:3/2 bb5:1/2? a5:1   | g5:2 bb5:1    | a5:3
-        a5:1 f5:1? g5:1 | e5:1? f5:1 d5:1?   | e5:2 c#5:1?   | d5:3`,
-      glint: `
-        -:3 | -:3 | -:3 | -:1 a5:1/2? c#6:1/2? e6:1??
-        -:3 | -:3 | -:3 | -:1 g5:1/2? bb5:1/2? d6:1??
-        -:3 | -:3 | -:3 | -:1 c6:1/2? a5:1/2? f5:1??
-        -:3 | -:3 | -:3 | -:1 a5:1/2? d6:1/2? f6:1??`,
-      harp: waltz("bb"), bass: LOW,
-      ooh: `
-        -:12 | -:12
-        d4+f4+bb4:3? | c4+f4+a4:3? | d4+g4+bb4:3? | c4+f4+a4:5/2? -:1/2
-        -:12` },
-    b: { bars: 16, song: SONG, harp: OPEN, bass: DOWN, ooh: OOH,
-      glint: `
-        -:3 | -:3 | -:3 | -:1 f5:1/2? a5:1/2? c6:1??
-        -:3 | -:3 | -:3 | -:1 c#6:1/2? a5:1/2? g5:1??
-        -:1 f5:1/2 a5:1/2? c6:1? | -:1 g5:1/2 bb5:1/2? d6:1? | -:1 g5:1/2 b5:1/2? d6:1? | -:1 g5:1/2 c6:1/2? e6:1?
-        -:1 bb5:1/2 d6:1/2? f6:1? | -:3 | -:1 d6:1/2? a5:1/2? e5:1?? | -:3` },
-    // As b, but the box has the song and the ocarina leans against it from below.
-    b2: { bars: 16, lead: SONG, harp: OPEN, bass: DOWN, ooh: OOH,
-      song: `
-        f4:3?        | f4:2? g4:1?      | g4:2 bb4:1     | bb4:1? a4:3/2? -:1/2
-        d5:3?        | c5:3?            | bb4:2? d5:1?   | c#5:5/2? -:1/2
-        f4:3?        | g4:3?            | g4:2 b4:1      | c5:2 g4:1?
-        bb4:2 a4:1?  | g4:2 bb4:1?      | d5:3?          | c#5:2? -:1` },
-    // One bar of the tune, one bar of owl. G major hangs over the wall like the moon.
+      lead: "-:3 | -:2 f5:1/2? d5:1/2",
+      harp: `-:3 | ${waltz("d3", "d4+f4")}`,
+      key: "f2:1/4? f2:1/4?? f2:1/4? f2:1/4?? f2:1/4? f2:1/4?? -:3/2 | -:3" },
+    a: { bars: 8, lead: OPEN, harp: waltz(`${LOW} f2 a2`, `${PAH} c4+f4 c#4+e4/d4+f4`) },
+    a2: { bars: 8, lead: HOME, harp: waltz("", `${PAH} c#4+g4 d4+f4`), bass: `${steps(LOW)} | ${CLOSE}`, pad: held("f3+d4 g3+c#4 e3+c#4 f3+d4 g3+d4 g3+e4 e3+c#4 f3+d4"),
+      song: "-:21 | -:2 a4:1/2? f4:1/2" },
+    b: { bars: 8, song: FIRE, harp: EMBERS, bass: HEARTH, lead: "-:21 | -:2 f5:1/2? d5:1/2" },
+    a3: { bars: 8, dulcimer: HOME, harp: waltz("", `${PAH} c#4+g4 d4+f4`), bass: `${steps(LOW)} | ${CLOSE}`, key: `${SAND} | d2:1? -:2`, low: "-:21 | -:2 d4:1/2? f4:1/2" },
     c: { bars: 8,
-      lead: "d5:1? f5:2 | -:3 | e5:1? g5:2 | -:3 | f5:1? a5:2 | -:3 | g5:1? e5:2 | -:3",
-      song: "-:3 | -:1 a4:1/2? a4:1? -:1/2 | -:3 | -:1 b4:1/2? b4:1? -:1/2 | -:3 | -:1 d5:1/2? bb4:1? -:1/2 | -:3 | -:1 a4:3/2?? -:1/2",
-      harp: `
-        d3:1/2 a3:1/2? c4:2? | -:3 | d3:1/2 b3:1/2? g4:2? | -:3
-        bb2:1/2 f3:1/2? d4:2? | g3:1/2? d4:1/2? g4:2?? | a2:1/2 e3:1/2? d4:2? | -:1 c#4:1/2? e4:1/2? g4:1?`,
-      bass: "d2:3? | -:3 | d2:3? | -:3 | bb2:3? | g2:3? | a2:3? | -:3",
-      bell: "d3:3 | -:15 | a2:6?" },
-    // In company: a viol comes down in thirds where the tune goes up, and in the third line the B is natural for once.
-    a2: { bars: 16,
-      lead: `
-        d5:2 f5:1        | e5:2 g5:1               | f5:3/2 g5:1/2? a5:1! | f5:1/8? e5:23/8
-        d5:2 f5:1        | e5:3/2 f5:1/2? g5:1     | f#5:3/2! g5:1/2? a5:1 | bb5:2 c6:1?
-        d6:2! bb5:1      | c6:3/2 bb5:1/2? a5:1    | g5:2 b5:1!    | a5:3
-        a5:1 f5:1? g5:1  | e5:1? f5:1 d5:1?        | e5:1 f5:1? c#5:1? | d5:3`,
-      harp: STREAM,
-      bass: `
-        d3:2! -:1  | c3:2 -:1   | bb2:2 -:1  | a2:2 g2:1?
-        f2:2 -:1   | e2:2 -:1   | d2:2 -:1   | g2:2 a2:1?
-        bb2:2! -:1 | a2:2 -:1   | g2:2 -:1   | f2:2 a2:1?
-        d3:3/2 -:1/2 c3:1 | -:1 bb2:3/2 -:1/2 | a2:2 -:1 | d2:3`,
-      viol: `
-        f4:3?  | g4:2? e4:1?    | d4:2? f4:1? | e4:2? c#4:1?
-        a4:3?  | g4:2? c5:1?    | c5:2 a4:1?  | bb4:2 g4:1?
-        f4:3   | f4:2 c4:1?     | d4:2 g4:1?  | a4:2? f4:1?
-        -:12`,
-      song: `
-        -:9 | -:3/2 a4:1/2? c#5:1?
-        -:9 | -:3
-        -:9 | -:3/2 c5:1/2? f5:1?
-        -:9 | -:3/2 a4:1/2? d5:1?`,
-      ooh: `
-        -:12 | -:12
-        d4+f4+bb4:3? | c4+f4+a4:3? | b3+d4+g4:3? | c4+f4+a4:5/2? -:1/2
-        -:12` },
-    // The ocarina has it, and the box runs rings round it until the top is in sight.
-    a3: { bars: 16,
-      song: `
-        d5:2 f5:1  | e5:2 g5:1               | f5:2 a5:1!    | e5:5/2 -:1/2
-        d5:2 f5:1  | e5:3/2 f5:1/2? g5:1     | f#5:2! a5:1   | bb5:5/2 -:1/2
-        f5:3?      | f5:2? e5:1?             | d5:3?         | c5:3/2? c5:1/2? f5:1?
-        -:9 | -:3/2 a4:1/2? d5:1?`,
-      glint: `
-        -:1/2 a5:1/2 d6:1/2 a5:1/2? f5:1/2 a5:1/2? | -:1/2 g5:1/2 c6:1/2 g5:1/2? e5:1/2 g5:1/2?   | -:1/2 bb5:1/2 d6:1/2 bb5:1/2? f5:1/2 bb5:1/2? | -:1/2 a5:1/2 c#6:1/2 a5:1/2? g5:1/2 a5:1/2?
-        -:1/2 a5:1/2 d6:1/2 a5:1/2? f5:1/2 a5:1/2? | -:1/2 g5:1/2 c6:1/2 g5:1/2? e5:1/2 g5:1/2?   | -:1/2 a5:1/2 d6:1/2 a5:1/2? c6:1/2 a5:1/2?    | -:1/2 g5:1/2 d6:1/2 bb5:1/2? g5:1/2? d5:1/2??
-        -:12 | -:12`,
-      lead: `
-        -:12 | -:9 | -:2 c6:1?
-        d6:2! bb5:1      | c6:3/2 bb5:1/2? a5:1    | g5:2 b5:1!    | a5:3
-        a5:1 f5:1? g5:1  | e5:1? f5:1 d5:1?        | e5:2 c#5:1?   | d5:3`,
-      harp: waltz("b"), bass: LOW,
-      ooh: `
-        d4+f4:3? | c4+e4:3? | bb3+d4:3? | a3+c#4:5/2? -:1/2
-        a3+d4:3? | g3+c4:3? | a3+c4:3? | bb3+d4:2? -:1
-        d4+f4+bb4:3? | c4+f4+a4:3? | b3+d4+g4:3? | c4+f4+a4:5/2? -:1/2
-        -:12` },
-    // It runs down, each tooth later than the last, stops before the end, and is wound up again.
-    wind: { bars: 4,
-      lead: "d5:1 f5:1 e5:9/8 g5:5/4? f5:3/2? a5:15/8? e5:17/4??",
-      harp: "d3+a3:1? f4:1?? c3+g3:9/8? e4:5/4?? bb2+f3:3/2? d4:15/8?? a2+e3:17/4??",
-      key: `-:3 | -:3 | -:3 | -:1/2 ${RATCHET} -:1/2 ${RATCHET}` }
+      low: `
+        a3:3/2! bb3:1/2 d4:1 | e4:2 c#4:1/2? e4:1/2 | g3:3/2! a3:1/2 c#4:1 | d4:2 bb3:1/2? d4:1/2
+        f3:3/2! g3:1/2 a3:1/2? c4:1/2 | e3:3/2! f3:1/2 g3:1/2? bb3:1/2 | d3:3/2! e3:1/2 g3:1 | g3:2 -:1`,
+      glint: "-:3 | -:1 f5:1/2 e5:3/2? | -:3 | -:1 e5:1/2 d5:3/2? | -:3 | -:3 | -:3 | -:1 d5:1/2 c5:3/2?",
+      harp: waltz("", "f4+a4 e4+g4 e4+g4 f4+a4 f4+bb4 e4+g4 d4+g4 e4+bb4/f4+a4"),
+      bass: steps("d3 c#3 a2 d3 bb2 c3 bb2 c3"),
+      bell: "d3:3? | -:21",
+      song: "-:21 | -:2 a4:1/2? f4:1/2" },
+    b2: { bars: 8, song: FIRE, harp: EMBERS, bass: HEARTH, ooh: held("f3+a3 g3+c4 g3+bb3 f3+a3 g3+bb3 f3+c4 f3+bb3 g3+c#4").replace(/:3\?$/, ":2? -:1"),
+      glint: "-:3 | -:1 a5:1/2? g5:3/2?? | -:3 | -:1 g5:1/2? f5:3/2?? | -:12",
+      lead: "-:21 | -:2 f5:1/2? d5:1/2" },
+    a4: { bars: 8, lead: TOP, song: octave(TOP, -1).replace("d4:2 f4:1/2? d4:1/2", "d4:2 -:1"),
+      harp: waltz("", `${PAH.replace("c4+e4", "c4+f4")} c#4+g4 d4+f4`), bass: `${steps("d3 a2 c#3 d3 g2 a2")} | g2:1! a2:1 -:1 | d3:2! -:1`, key: `${SAND} | d2:1? -:2` }
   },
-  form: ["in", "a", "b", "c", ["a2", "a3"], ["b", "b2"], "wind"], from: 1
+  form: ["in", "a", "a2", "b", "a3", "c", "b2", "a4"], from: 1
 };
