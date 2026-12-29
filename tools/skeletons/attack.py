@@ -1,9 +1,9 @@
 """The attacks: which pose each frame of an attack sheet is. The effects of a blow (tools/fx/strikes.py) and its timing
 (src/fight.js) are made for these frames, so where the head, the hands and the weapon are in each of them is fixed."""
+import numpy as np
+
 from figure import Pose, draw
 from rig import AT, Art, struck
-
-import numpy as np
 
 REST = {"dagger": Pose(), "sword": Pose(), "soldier": Pose(), "spear": Pose(rh=(36, 33)), "greatsword": Pose(rh=(37, 33))}
 
@@ -77,10 +77,8 @@ def frames(kit, kind):
             c.lay(arc(pose.extra["arc"]), rim="")
         out.append(c.picture())
     source, place = STRUCK[kind]
-    out[place:place] = [] if place < len(out) and kind != "greatsword" else []
-    white = struck(out[source])
-    if kind == "greatsword":
-        out[place] = white
+    if kind == "greatsword":                                    # his list has a stand-in there, for the frame that comes after it
+        out[place] = struck(out[source])
     else:
-        out.append(white)
+        out.append(struck(out[source]))
     return out

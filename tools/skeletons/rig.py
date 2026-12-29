@@ -25,11 +25,9 @@ KEYS = {
     "J": "1f4f4c", "j": "4a9a86", "i": "a9dfc4",                                                                            # verdigris (STYLE.md)
 }
 RGB = {k: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for k, h in KEYS.items()}
-NAMES = {v: k for k, v in RGB.items()}
 ORDER = CLEAR + "".join(KEYS)      # a picture holds each key's place in this
 AT = {k: i for i, k in enumerate(ORDER)}
 INK, PLUM = AT["#"], AT["%"]
-DARK = (AT["#"], AT["%"])
 NEAR = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 # One step into the shadow, for every colour.

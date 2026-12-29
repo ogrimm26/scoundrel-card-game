@@ -17,7 +17,6 @@ kind = lambda rank: "dagger" if rank <= 3 else "sword" if rank <= 5 else "soldie
 # Eight poses. Up: the ribs, the shoulders, the hands, then the head. Down: the shoulders, the head, the hands, and then a sigh
 # that sinks into the knees. The weapon and the cloak come last both ways. A row: head, shoulders, hands, weapon hand, hips
 # (rows down), the soft tip of a hood or plume (columns), and the cloak on the left and on the right.
-STILL = (0, 0, 0, 0)
 BREATH_OF = [
     dict(),
     dict(wide=True),

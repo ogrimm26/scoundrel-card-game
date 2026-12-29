@@ -3,7 +3,6 @@ lands, and lies on the heap; the skull comes down last, on top. The pieces are t
 nothing new appears. Each has a path: where its middle is, and how far it has turned, at some of the sixteen frames."""
 import numpy as np
 
-import arms
 import bones
 from attack import REST
 from figure import OVER, Pose, cloth, draw, head
@@ -115,8 +114,9 @@ def heap(kit, kind, frame):
             c.lay(placed(piece, between(PATHS["fan"], frame)))
     if kit.cape:
         if frame < 7:
-            top = {4: 27, 5: 32, 6: 38}[frame]
-            low = dict(kit.cape, top=top, hem=45, left=(kit.cape["left"][0] - frame + 4, 11 - frame), right=(kit.cape["right"][0] + frame - 4, 36 + frame))
+            k, gone = kit.cape, frame - 3
+            low = dict(k, top={4: 27, 5: 32, 6: 38}[frame], hem=min(45, k["hem"] + 3 * gone), left=(k["left"][0] - gone, max(4, k["left"][1] - gone)),
+                       right=(k["right"][0] + gone, min(43, k["right"][1] + gone)))
             c.lay(cloth(low, Pose()))
         else:
             c.lay(rags(kit))

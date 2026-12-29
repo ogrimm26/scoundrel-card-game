@@ -9,10 +9,7 @@ from rig import AT, Art, art, turned
 
 import arms
 
-BONE, BONE_DIM = "Wbg", "bgq"
-STEEL, STEEL_DIM = "Ssd", "sdV"
-BLUED, GILT = "ABD", "YyG"
-HIDE, RAG = "tTu", "RRr"
+BONE = "Wbg"                                          # light, colour and shade of a bare arm (bones.limb)
 
 
 def always(*pieces):
@@ -21,6 +18,8 @@ def always(*pieces):
 
 @dataclass
 class Kit:
+    """One rank's things. helm, behind_head, behind (all three: a function of the pose) and weapon give lists of pieces; the rest
+    are pieces. sleeve: the tones of the upper arm and the forearm. far: how much darker the leg further from the light is."""
     rank: int
     helm: object
     behind_head: object = None
@@ -779,7 +778,7 @@ SLIPPERS = (art(17, 37, """
     .Wbg.
     .Wbg.
     ERRr.
-    rrrc.
+    .....
     """), art(26, 37, """
     .bbg.
     .bbg.
@@ -789,7 +788,7 @@ SLIPPERS = (art(17, 37, """
     .bbg.
     .bbg.
     .RRrc
-    .rrcc
+    .....
     """))
 
 # ---- K: horns, blued plate, a wolf on his shoulders ----
