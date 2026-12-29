@@ -1,16 +1,17 @@
-import { SHINE_MS, FLOAT_MS, ICON_ORDER } from "./weapon-data.js";
-import { floatTiming, nextShineIn, weaponArt, hasTassel, hasRunes } from "./weapon.js";
+import { SHINE_MS, SHINE_PAD, FLOAT_MS, ICON_RANKS } from "./weapon-data.js";
+import { floatTiming, nextShineIn, weaponArt, hasCloth, hasRunes } from "./weapon.js";
 import "./weapon.css";
 
 const pad = (rank) => String(rank).padStart(2, "0");
-const STILL = {}, SHINE = {}, TRIM = {}, SHADOW = {};
+const STILL = {}, SHINE = {}, TRIM = {};
 for (let rank = 2; rank <= 10; rank++) {
   STILL[rank] = new URL(`./assets/weapon/weapon_${pad(rank)}.png`, import.meta.url).href;
   SHINE[rank] = new URL(`./assets/weapon/weapon_${pad(rank)}_shine.png`, import.meta.url).href;
-  if (hasTassel(rank) || hasRunes(rank)) TRIM[rank] = new URL(`./assets/weapon/weapon_${pad(rank)}_trim.png`, import.meta.url).href;
+  if (hasCloth(rank) || hasRunes(rank)) TRIM[rank] = new URL(`./assets/weapon/weapon_${pad(rank)}_trim.png`, import.meta.url).href;
 }
-for (const kind of ICON_ORDER) SHADOW[kind] = new URL(`./assets/weapon/shadow_${kind}.png`, import.meta.url).href;
+const SHADOWS = new URL("./assets/weapon/shadows.png", import.meta.url).href;
 export const ICONS_URL = new URL("./assets/weapon/weapon_icons_16.png", import.meta.url).href;
+const SHINE_CELL = 48 + 2 * SHINE_PAD;      // the star at the tip needs more room than the still has
 const FLOAT_TOTAL = FLOAT_MS.reduce((a, b) => a + b);
 
 const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -18,7 +19,7 @@ const clock = () => (typeof performance !== "undefined" ? performance.now() : Da
 // A card's markup must stay the same while it lies on the table, or main.js would redraw it on every tap.
 const timings = new Map();
 
-// The art for a weapon card: a floating sprite over its shadow, in the same 48px box as the skeletons. The tassel and the
+// The art for a weapon card: a floating sprite over its shadow, in the same 48px box as the skeletons. The cloth and the
 // light in the runes are a layer of their own, so they move on while the shine sweeps the blade under them.
 export function weaponCardArt(card, now = clock()) {
   const art = weaponArt(card);
@@ -27,7 +28,7 @@ export function weaponCardArt(card, now = clock()) {
   const { period, delay } = timings.get(card.id);
   const style = `--wf-dur:${period}ms;--wf-delay:${delay}ms`;
   return `<span class="weapon-art ${art.kind}" style="${style}" aria-hidden="true">`
-    + `<span class="weapon-shadow" style="background-image:url('${SHADOW[art.kind]}')"></span>`
+    + `<span class="weapon-shadow" style="background-image:url('${SHADOWS}');--ws:${ICON_RANKS.indexOf(art.rank)}"></span>`
     + `<span class="weapon-float"><span class="weapon-sprite" data-weapon-rank="${art.rank}" style="background-image:url('${STILL[art.rank]}')"></span>`
     + (TRIM[art.rank] ? `<span class="weapon-trim" style="background-image:url('${TRIM[art.rank]}')"></span>` : "") + `</span>`
     + `</span>`;
@@ -37,7 +38,7 @@ export function weaponCardArt(card, now = clock()) {
 export function weaponIcon(card, ghost = false) {
   const art = weaponArt(card);
   if (!art) return "";
-  const i = ICON_ORDER.indexOf(art.kind);
+  const i = ICON_RANKS.indexOf(art.rank);
   return `<span class="weapon-icon ${art.kind}${ghost ? " ghost" : ""}" role="img" aria-label="${art.name.toLowerCase()}" `
     + `style="background-image:url('${ICONS_URL}');--wi-x:${i};--wi-y:${ghost ? 1 : 0}"></span>`;
 }
@@ -78,7 +79,7 @@ export function shine(sprite, done = () => {}) {
   const n = durs.length;
   sprite.classList.add("shining");
   sprite.style.backgroundImage = `url('${SHINE[rank]}')`;
-  sprite.style.backgroundSize = `calc(48px * var(--a) * ${n}) 100%`;
+  sprite.style.backgroundSize = `calc(${SHINE_CELL}px * var(--a) * ${n}) 100%`;
   let k = 0;
   const step = () => {
     if (!sprite.isConnected) return;
@@ -89,7 +90,7 @@ export function shine(sprite, done = () => {}) {
       sprite.style.backgroundPositionX = "";
       return done();
     }
-    sprite.style.backgroundPositionX = `calc(-48px * var(--a) * ${k})`;
+    sprite.style.backgroundPositionX = `calc(-${SHINE_CELL}px * var(--a) * ${k})`;
     setTimeout(step, durs[k++]);
   };
   step();

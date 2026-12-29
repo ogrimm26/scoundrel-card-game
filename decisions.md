@@ -82,6 +82,7 @@ Use generated concept art to explore direction, not as a substitute for producti
 
 - The UI includes a visible representation of the player's **currently equipped weapon**.
 - The displayed weapon changes when the equipped weapon changes, and its visual design should communicate the weapon's strength/tier.
+- Every rank is a weapon of its own, on its card and in the dock: nine silhouettes, from a chipped bone knife to a winged greatsword. (This replaces the rule that a higher rank only added details to one of four drawings.)
 - Weapon presentation is part of the persistent player UI, distinct from weapon cards in the room.
 - The equipped weapon accumulates **mild visual wear** as enemies are defeated. Wear is cosmetic feedback that builds gradually; it should remain subtle and must not imply mechanical degradation unless game rules explicitly add such a mechanic.
 - Wear may be represented through small scratches, edge nicks, dulled highlights, or restrained marks. Keep the weapon recognisable and attractive at every wear level.

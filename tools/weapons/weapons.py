@@ -1,343 +1,327 @@
 #!/usr/bin/env python3
-"""Scoundrel weapon cards (diamonds 2 to 10) and HUD weapon icons.
-Every pixel comes from the skeleton palette (grunt rig + tiers EXTRA), drawn from hand-written grids.
-Card art is a 48x48 sprite on the same canvas and scale as the skeletons; HUD icons are 16x16 bodies
-outlined in ink by code, like the UI kit's icons.
-Rank map: 2-3 dagger, 4-6 sword (the soldiers' longsword), 7-8 spear, 9-10 greatsword.
-Within a weapon, each rank ADDS a detail: first a crimson tassel, then glowing runes."""
+"""The nine weapons (diamonds 2 to 10): their cards, what moves on them, and their icons for the dock.
+
+Nine weapons, no two of one shape. The kind of each is the game's (fights, sounds and vibration go by it); within a kind the
+higher rank is a finer weapon, and takes up more of its card:
+   2 bone knife      a chipped iron blade in somebody's shin bone          dagger
+   3 stiletto        a needle with a jade in its hilt, a ribbon in its ring
+   4 falchion        an old militia blade, broad, nicked, honest           sword
+   5 knight's sword  polished and fullered, gold and ruby, a sword knot
+   6 rune sword      a leaf of dark steel, a crescent guard, runes alight in its fuller
+   7 boar spear      a broad head with a bar below it, oak and hide        spear
+   8 partisan        a long head between two horns, ebony and gold, a pennon
+   9 flamberge       a blade like a flame, with a second small guard above the first       greatsword
+  10 evensong        the deck's best: as broad as a door, bat's wings for a guard, runes and amethysts
+The parts and the light are in forge.py. Card art is a 48x48 sprite, tip to the upper right; icons are 16x16, drawn by hand."""
+import math
 import sys
+from functools import lru_cache
 
 import numpy as np
 
 sys.dont_write_bytecode = True
-# The skeletons' palette, dark to light within each material.
-SKELETON = [("clear", "000000"), ("ink", "1b0f22"), ("plum_dk", "241530"), ("plum_md", "3a2347"), ("plum_lt", "59406a"),
-            ("violet_dk", "5b4a72"), ("violet_md", "8a78a0"), ("violet_lt", "b9a9cc"),
-            ("cloak_dk", "4a1a2c"), ("cloak_md", "74283b"), ("cloak_lt", "9c3d4c"),
-            ("bone_dk", "a08f8c"), ("bone_md", "dccfb6"), ("bone_lt", "f6eedb"),
-            ("steel_dk", "5d5a73"), ("steel_md", "9896ad"), ("steel_lt", "dcdbe8"), ("glint", "fffaf0"),
-            ("mist_lt", "ece3ea"), ("mist_md", "dccfe0"), ("ember_md", "c8424f"), ("ember_lt", "f2907f"),
-            ("night", "0e0913"), ("stone_dk", "1a1022"), ("stone_md", "2a1a33"),
-            ("wood_dk", "4a2c2e"), ("wood_md", "6e4438"), ("wood_lt", "96664c")]
+from forge import (CARD, LIGHTER, NAME, P, RAMP, ball, blade, cell, fullered, grain, ground, knots, lone, outline, plate,  # noqa: E402
+                   point, ridged, ring, settle, strike, tube, wound)
 
-# The shared skeleton palette plus one colour of our own: a saturated "arcane" violet for the enchanted blades
-# on 6 and 10 (the user asked for a brighter violet on 22 Dec 2026; every violet in the shared palette is greyish).
-# Then the reliquary's metals (22 Dec 2026): a cooler, wider steel ramp and the cards' aged gold for every fitting.
-PALETTE = SKELETON + [("arcane", "a874f0"), ("arcane_dk", "4b2c86"), ("arcane_hi", "dcc6ff"),   # the spade jewel's ramp
-                       ("ice_deep", "2f3a5e"), ("ice_dk", "52668f"), ("ice_md", "97aecd"), ("ice_lt", "dfebf8"),
-                       ("gold_dk", "5a3c2c"), ("gold_md", "8e6a34"), ("gold_lt", "cba352"), ("gold_hi", "f6e3a4"),
-                       ("oak_dk", "4a2a2c"), ("oak_md", "7d4a38"), ("oak_lt", "b27a50")]
-P = {n: i for i, (n, _) in enumerate(PALETTE)}
-RGB = np.array([list(bytes.fromhex(h)) for _, h in PALETTE], np.uint8)
-FLAT = RGB.flatten().tolist() + [0] * (768 - RGB.size)
 N = 48
-KEY = {"k": "ink", "L": "ice_lt", "S": "ice_md", "D": "ice_dk", "d": "ice_deep", "x": "glint",
-       "Y": "gold_hi", "G": "gold_lt", "g": "gold_md", "h": "gold_dk",
-       "V": "violet_lt", "v": "violet_md", "u": "violet_dk",
-       "R": "cloak_lt", "r": "cloak_md", "c": "cloak_dk",
-       "E": "ember_lt", "e": "ember_md", "W": "oak_lt", "w": "oak_md", "o": "oak_dk",
-       "m": "mist_lt", "p": "plum_dk", "q": "plum_lt"}
-
-RANKS = {2: ("dagger", 0), 3: ("dagger", 1), 4: ("sword", 0), 5: ("sword", 1), 6: ("sword", 2),
-         7: ("spear", 0), 8: ("spear", 1), 9: ("greatsword", 0), 10: ("greatsword", 1)}
-NAMES = {"dagger": "DAGGER", "sword": "SWORD", "spear": "SPEAR", "greatsword": "GREATSWORD"}
+RANKS = {2: "dagger", 3: "dagger", 4: "sword", 5: "sword", 6: "sword", 7: "spear", 8: "spear", 9: "greatsword", 10: "greatsword"}
+KINDS = ("dagger", "sword", "spear", "greatsword")
 
 
-def grid(rows):
-    w = max(len(r) for r in rows)
-    return [r.ljust(w, ".") for r in rows]
+# ------------------------------------------------------------------ runes: small upright pictures, cut into the fuller
+SMALL = ("#.#/##./#..", ".#./#.#/#.#", "##./.#./.##", "#.#/.##/.#.")
+LARGE = ("#.#/##./#../#..", ".#./#.#/.#./#.#", "##./.#./.#./.##", "#.#/#.#/.#./.#.")
 
 
-def stamp(a, rows, x0, y0):
-    for r, row in enumerate(rows):
-        for c, ch in enumerate(row):
-            if ch not in " .":
-                a[y0 + r, x0 + c] = P[KEY[ch]]
+def carve(glyphs, first, step):
+    """Glyph i has its middle first + i*step diagonal steps up the blade. {pixel: glyph}"""
+    cut = {}
+    for i, g in enumerate(glyphs):
+        rows, k = g.split("/"), first + i * step
+        for r, row in enumerate(rows):
+            for c, ch in enumerate(row):
+                if ch == "#":
+                    cut[k + c - (len(row) - 1) // 2, -k + r - (len(rows) - 1) // 2] = i
+    return cut
 
 
-def outline(a):
-    f = np.pad(a > 0, 1)
-    near = f[:-2, 1:-1] | f[2:, 1:-1] | f[1:-1, :-2] | f[1:-1, 2:]
-    out = a.copy()
-    out[near & (a == 0)] = P["ink"]
+def beside(cut):
+    return {(x + dx, y + dy): i for (x, y), i in cut.items() for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if (x + dx, y + dy) not in cut}
+
+
+def alight(cut):
+    """The fuller of an enchanted blade: runes cut into the dark of it, with light in them that stains the steel beside."""
+    near = beside(cut)
+    first = {}
+    for (x, y), i in sorted(cut.items(), key=lambda q: (q[0][1], q[0][0])):
+        first.setdefault(i, (x, y))
+
+    def ends(u, v):
+        q = cell(u, v)
+        return ("arcane_hi" if q in first.values() else "arcane") if q in cut else "arcane_dk" if q in near else "ice_deep"
+    return ends
+
+
+# ------------------------------------------------------------------ the nine: parts from the top down, and what hangs on them
+def bone_knife():
+    edge = point(28, .8, (2, 4), (8, 5), (16, 6.4), (22, 5), (28, 2))
+    sec, right = ground(edge, {9: 2, 10: 3, 11: 2, 18: 1, 19: 2}, {(3, -2), (4, -2), (8, -8), (9, -8)}, shade=6, sheen=(11, 15))
+    return dict(tip=27, butt=-23, parts=[
+        tube("hide", [(-1, -4.5, 2.2), (-1, 4.5, 2.2)], mid=2.2),
+        blade(knots((2, 4), (15, 4), (19, 2.2), (25, 1), (27, 1), (28, 0)), right, 2, 28, sec),
+        tube("hide", [(-5, 0, 3.4), (-10, 0, 3.2)], wound("hide", 4, 1)),
+        ball("bone", -20, -3.6, 3.4, mid=2.2, gain=1.3), ball("bone", -20, 3.6, 3.4, mid=1.8, gain=1.3),
+        tube("bone", [(-3, 0, 3), (-12, 0, 2.6), (-19, 0, 3)], mid=1.9, gain=1.5)])
+
+
+def stiletto():
+    side = point(38, .1, (3, 3), (5, 3), (6, 2), (38, 2))
+    return dict(tip=38, butt=-26, cloth="ribbon", tie=(-24, 1), parts=[
+        ball("jade", 0, 0, 2.4, sides=6, table=.4),
+        ball("gold", 1, -9, 2.4), ball("gold", 1, 9, 2.4),
+        tube("gold", [(0, -8, 1.4), (-.5, -3, 2), (0, 0, 3.6), (-.5, 3, 2), (0, 8, 1.4)], mid=2.6, gain=2),
+        blade(side, side, 2, 38, ridged("steel", shade=6)),
+        ball("gold", -16, 0, 2.2),
+        tube("dusk", [(-2, 0, 2), (-8, 0, 2.7), (-15, 0, 1.8)], wound("dusk", 5, 1, wire="gold", groove=1.2)),
+        ring("gold", -22, 0, 4.6, 1.9)])
+
+
+def falchion():
+    edge = point(48, 1.3, (3, 4), (13, 5), (27, 9), (35, 9), (41, 7), (48, 5))
+    sec, right = ground(edge, {16: 2, 17: 2, 28: 2, 29: 3, 30: 2}, {(5, -2), (6, -2), (6, -3)}, fuller=(6, 31), sheen=(29, 41))
+    return dict(tip=48, butt=-24, parts=[
+        tube("iron", [(5, -11, 2.4), (0, -7, 1.8), (0, 7, 1.8), (-5, 11, 2.4)], mid=1.9, gain=2),
+        blade(knots((3, 3), (27, 4), (33, 5), (38, 4), (47, 0), (48, 0)), right, 2, 48, sec),
+        tube("hide", [(-2, 0, 2.6), (-16, 0, 2.6)], wound("hide", 4, -1)),
+        ball("iron", -20, 0, 4.4, mid=1.8, gain=1.8, skin=lambda du, dv, n, w: "plum_md" if math.hypot(du, dv) < 1.1 else None)])
+
+
+def knights_sword():
+    side = point(54, .55, (3, 5), (40, 4), (54, 4))
+    return dict(tip=54, butt=-24, cloth="knot", tie=(-1, 10), parts=[
+        ball("ruby", 0, 0, 2.9, sides=6, table=.4),
+        tube("gold", [(4, -15, 2.7), (0, -11, 2), (0, 0, 2.6), (0, 11, 2), (4, 15, 2.7)], mid=2.6, gain=2.2),
+        blade(side, side, 2, 54, fullered("steel", 2, 1, until=37, bands=[(20, 9, 1), (45, 8, 1)])),
+        tube("crimson", [(-2, 0, 2.6), (-8, 0, 3), (-13, 0, 2.2)], wound("crimson", 5, 1, wire="gold", groove=1.2)),
+        ball("ruby", -19, 0, 2.2, sides=4, table=.3),
+        ball("gold", -19, 0, 4.8, mid=2.6)])
+
+
+def rune_sword():
+    side = point(57, .65, (3, 6), (9, 5), (18, 5), (34, 8), (41, 8), (57, 8))
+    cut = carve(SMALL, 6, 4)
+    return dict(tip=57, butt=-23, cut=cut, gem=(0, 0, 3.4), parts=[
+        ball("amethyst", 0, 0, 3.4, mid=2.4, sides=6, table=.45),
+        tube("gold", [(11, -15, 1), (5, -14, 1.8), (1, -10, 2.4), (-1, 0, 2.8), (1, 10, 2.4), (5, 14, 1.8), (11, 15, 1)], mid=2.6, gain=2.2),
+        blade(side, side, 2, 57, fullered("dark", 2, 3, until=42, bands=[(22, 8, 1), (47, 8, 1)], ends=alight(cut))),
+        ball("amethyst", -20, 0, 2.6, mid=2.4, sides=6, table=.4),
+        ball("gold", -19, 0, 4.4, mid=2.6),
+        tube("dusk", [(-3, 0, 2.6), (-14, 0, 2.6)], wound("dusk", 5, 1, wire="gold", groove=1.2))])
+
+
+def boar_spear():
+    side = point(34, .55, (3, 2), (6, 4), (13, 9), (18, 9), (34, 9))
+    return dict(tip=34, butt=-50, parts=[
+        tube("iron", [(3, -11, 1.5), (0, -5, 2.2), (0, 5, 2.2), (3, 11, 1.5)], mid=2.0, gain=2),
+        blade(side, side, 2, 34, ridged("steel", shade=6, bands=[(18, 6, 1)])),
+        tube("iron", [(-6, 0, 3), (0, 0, 2.6)]),
+        ball("iron", -47, 0, 3),
+        tube("oak", [(-47, 0, 2.2), (4, 0, 2.2)], grain("oak", [(-9, -7, "iron")], (-33, -19, wound("hide", 5, 1))))])
+
+
+def partisan():
+    side = point(45, .36, (4, 3), (8, 6), (14, 7), (45, 7))
+    horn = [tube("steel", [(3, 3 * s, 2.2), (6, 9 * s, 2.2), (12, 13 * s, 1.8), (20, 14 * s, .8)], mid=2.1, gain=1.5) for s in (-1, 1)]
+    return dict(tip=45, butt=-39, cloth="pennon", tie=(-10, 3), parts=[
+        ball("gold", 0, 0, 3.8, mid=2.6),
+        blade(side, side, 2, 45, ridged("steel", shade=5, bands=[(16, 6, 1), (30, 6, 1)])), *horn,
+        tube("gold", [(-7, 0, 2.6), (3, 0, 3)], mid=2.7),
+        ball("gold", -36, 0, 3.2, mid=2.6),
+        tube("ebony", [(-36, 0, 2.2), (4, 0, 2.2)], grain("ebony", [(-23, -21, "gold"), (-30, -29, "gold")]))])
+
+
+def flamberge():
+    turn, base = 2 * math.pi / 15, point(62, .5, (2, 5), (13, 5), (16, 10), (30, 9), (62, 6))
+    wave = lambda u: 1.45 * math.sin((u - 16) * turn) if 16 < u < 58 else 0
+
+    def sec(u, v, dl, dr, w):
+        low, m = -.9 if u < 18 else 0, v - wave(u)
+        if not w.fine:
+            return w.tone("steel", 0, -1 if v < 0 else 1, 2.1 + low / 2, 1.3)
+        lean = math.cos((u - 16) * turn) if 16 < u < 58 else 0          # each wave turns its flank to the light and away again
+        if dl < 2:
+            return w.tone("steel", 0, -1, 2.35 + low + .7 * lean, 1.0)
+        if dr < 3:
+            return w.tone("steel", 0, 1, (2.4 if dr < 1 else 1.4) + low / 2 - .5 * lean, .9)
+        if abs(m) < 2 and m > -1:                                       # the fuller waves with it: a dark line, a lit one
+            return w.tone("steel", 0, 0, 0 if m < 1 else 3 + low, 1)
+        return w.tone("steel", 0, -.6 if m < 0 else .8, (2.2 if m < 0 else 1.9) + low + .5 * lean, .9)
+    return dict(tip=62, butt=-24, parts=[
+        ball("gold", 0, 0, 3.6, mid=2.6),
+        ball("iron", 5, -20, 3), ball("iron", 5, 20, 3),
+        tube("iron", [(4, -18, 2), (0, -8, 2.4), (0, 8, 2.4), (4, 18, 2)], gain=2),
+        plate("steel", [(12, 4), (13, 11), (19, 15), (18, 6)], bevel=1.5),
+        blade(lambda u: base(u) - wave(u), lambda u: base(u) + wave(u), 14, 62, sec),
+        tube("crimson", [(2, 0, 4.4), (13, 0, 4.4)], wound("crimson", 4, 1)),
+        ball("iron", -19, 0, 4.2, mid=2.2, sides=8, table=.4),
+        tube("bone", [(-2, 0, 2.8), (-9, 0, 3.2), (-15, 0, 2.6)],
+             lambda u, v, n, w: w.tone("crimson" if (u + v) % 8 < 4 else "bone", 0, n[1], 2, 1.5))])
+
+
+def evensong():
+    side = point(63, .72, (3, 6), (8, 6), (10, 12), (15, 10), (44, 11), (63, 11))
+    cut = carve(LARGE, 10, 5)
+    bones = lambda s: [tube("gold", [(0, 4 * s, 2.8), (8, 10 * s, 2.1), (17, 14 * s, 1.5), (26, 15 * s, .8)], mid=2.7, gain=2),
+                       tube("gold", [(9, 12 * s, .8), (15, 23 * s, .6)], mid=2.2, gain=1.6),
+                       tube("gold", [(5, 9 * s, .8), (2, 22 * s, .6)], mid=2.2, gain=1.6)]
+    skin = plate("crimson", [(-3, 2), (8, 9), (26, 15), (19, 16.5), (16, 18.5), (15, 23), (11.5, 18), (7, 17.5), (2, 22), (1.5, 15), (-3, 11)], bevel=1.4, mid=1.3, gain=1.2)
+    return dict(tip=63, butt=-24, cut=cut, gem=(0, 0, 4.4), parts=[
+        ball("amethyst", 0, 0, 4.4, mid=2.4, sides=8, table=.45),
+        ball("gold", 0, 0, 6, mid=2.6),
+        *bones(-1), *bones(1), skin,
+        tube("gold", [(5, 0, 4.4), (15, 0, 1)], mid=2.4, gain=2),
+        blade(side, side, 2, 63, fullered("steel", 3, 4, until=52, shade=12, bands=[(24, 10, 1), (54, 9, 1)], ends=alight(cut))),
+        ball("amethyst", -20, 0, 2.6, mid=2.4, sides=6, table=.4),
+        ball("gold", -19, 0, 4.4, mid=2.6),
+        tube("dusk", [(-4, 0, 3), (-15, 0, 2.8)], wound("dusk", 5, 1, wire="gold", groove=1.2))])
+
+
+FORGE = {2: bone_knife, 3: stiletto, 4: falchion, 5: knights_sword, 6: rune_sword, 7: boar_spear, 8: partisan, 9: flamberge, 10: evensong}
+WEAPON = {rank: make() for rank, make in FORGE.items()}
+has_runes = lambda rank: "cut" in WEAPON[rank]
+has_cloth = lambda rank: "cloth" in WEAPON[rank]
+ACCENTS = tuple(P[c] for c in ("glint", "arcane", "arcane_hi", "arcane_dk", "oak_md"))     # these may stand alone: glints, runes, rust
+
+
+# ------------------------------------------------------------------ cloth: hangs from its tie, straight down whatever the weapon does
+def ribbon(t):
+    """Two silk tails through the ring, one longer than the other."""
+    out = {}
+    for tail, (x0, long, late) in enumerate(((1, 7, .9), (-1, 10, 0))):
+        for r in range(long):
+            x = x0 + round(.13 * r * math.sin(t - late - r * .4)) + (tail == 0 and r > 2)
+            for c in (0, 1):
+                if r < long - 1 or c != tail:                     # cut slantwise
+                    out[x + c, r] = "cloak_md" if c else "ember_md" if math.cos(t - late - r * .5) > .2 else "cloak_lt"
     return out
 
 
-# ------------------------------------------------------------------ card weapons (diagonal, tip to the upper right)
-# Every weapon is built along a 45-degree axis through its hilt crossing H: axis(i) = (hx + i, hy - i), i > 0 toward
-# the tip, i < 0 toward the pommel. A part at step i is a horizontal run of pixels centred on the axis ("profile",
-# with `ridge` the index that sits on the axis), lit on the left (upper-left) and shaded on the right, like the
-# kit's sword icon and the skeletons' held dagger and longsword. The guard is a two-pixel line across the axis.
-KEY["U"] = "violet_dk"
-BIG = 96
+def knot(t):
+    """A sword knot: a gold cord and its slide, and a full crimson tassel that swings after them."""
+    out = {(0, 0): "gold_md", (0, 1): "gold_lt", (0, 2): "gold_md"}
+    a, b = round(.8 * math.sin(t)), round(1.7 * math.sin(t - .9))
+    for c in range(-1, 2):
+        out[c, 3] = ("gold_hi", "gold_lt", "gold_md")[c + 1]
+        out[c, 4] = "cloak_md"
+    for r in range(5, 10):
+        for c in range(-1, 2 if r < 6 else 3):
+            out[c + (0 if r < 6 else a if r < 8 else b), r] = ("ember_md", "cloak_lt", "cloak_lt" if r < 8 else "cloak_md", "cloak_dk")[c + 1]
+    return out
 
 
-class Build:
-    def __init__(self):
-        self.a = np.zeros((BIG, BIG), np.uint8)
-        self.hx = self.hy = BIG // 2
-        self.blade = set()          # pixels the shine may brighten
-        self.runes = []             # axis steps that carry a rune core
-        self.points = {}
-        self.glow = set()           # axis points whose blade gets a violet glow outline
-
-    def axis(self, i):
-        return self.hx + i, self.hy - i
-
-    def put(self, x, y, ch):
-        self.a[y, x] = P[KEY[ch]]
-
-    def run(self, i, profile, ridge, blade=False):
-        ax, ay = self.axis(i)
-        for j, ch in enumerate(profile):
-            if ch != ".":
-                self.put(ax - ridge + j, ay, ch)
-                if blade and ch in "xLSDd":
-                    self.blade.add((ax - ridge + j, ay))
-
-    def guard(self, g, top="G", side="g", ends=("Y", "h")):
-        for k in range(-g, g + 1):
-            x, y = self.hx + k, self.hy + k
-            self.put(x, y, top)
-            self.put(x + 1, y, side)
-        self.put(self.hx - g, self.hy - g, ends[0])
-        self.put(self.hx + g, self.hy + g, ends[1])
-        self.put(self.hx + g + 1, self.hy + g, ends[1])
-        self.points["guard_end"] = (self.hx + g + 1, self.hy + g)
+def pennon(t):
+    """A swallow-tailed pennon, tied along the shaft: a wave runs out along it, and it lifts and sinks with that."""
+    out = {}
+    for i in range(64):                                           # finer than the pixels, so that the wave leaves no gaps
+        k = i / 4
+        lift, up = k * .3 + min(1, k / 4) * 1.4 * math.sin(t - k * .6), math.cos(t - k * .6)
+        for j in range(25):
+            r = j / 4
+            if k <= 9.5 + abs(r - 3) * 2.2:
+                hem = r < 1 or r >= 5.25
+                out[round(1 - r + k), round(r + lift)] = (("gold_hi" if up > .6 else "gold_lt" if up > -.3 else "gold_md") if hem
+                                                         else "ember_md" if up > .3 else "cloak_lt" if up > -.45 else "cloak_md")
+    return out
 
 
-# Steel, by width: a lit left bevel, a dark cut just right of the ridge, and a thin reflected edge on the right.
-# The first steps stand in the guard's shade; the last ones, nearest the light, catch it on the edge.
-STEEL = {3: "LSD", 5: "LLSdD", 7: "LLLSdDD"}
-STEEL_SHADE = {3: "SDd", 5: "SSDdd", 7: "LSSDddD"}
-STEEL_LIGHT = {3: "xLD", 5: "xLSdD", 7: "xLLSdDD"}
+CLOTH = {"ribbon": ribbon, "knot": knot, "pennon": pennon}
 
 
-def steel(i, w, n):
-    return (STEEL_SHADE if i <= 2 else STEEL_LIGHT if i > n * 0.55 else STEEL)[w]
+def cloth(rank, t):
+    """{pixel from the crossing: colour}"""
+    x, y = cell(*WEAPON[rank]["tie"])
+    return {(x + dx, y + 1 + dy): c for (dx, dy), c in CLOTH[WEAPON[rank]["cloth"]](t).items()}
 
 
-def blade(b, n, w, taper):
-    """n body steps w pixels wide, then the taper profiles toward the tip (each centred on its own ridge)."""
-    for i in range(1, n + 1):
-        b.run(i, steel(i, w, n), w // 2, blade=True)
-    for k, prof in enumerate(taper):
-        b.run(n + 1 + k, prof, len(prof) // 2, blade=True)
-    b.points["tip"] = b.axis(n + len(taper))
+# ------------------------------------------------------------------ the card
+BIG, MID = 128, 64
+TOP, BOTTOM = 1, 45
 
 
-def blob(b, i, rows):
-    """A small rounded part (pommel) centred on axis step i."""
-    cx, cy = b.axis(i)
-    for r, row in enumerate(rows):
-        for c, ch in enumerate(row):
-            if ch != ".":
-                b.put(cx - 1 + c, cy - 1 + r, ch)
+@lru_cache(None)
+def body(rank):
+    """The bare weapon on a wide canvas with its crossing at (MID, MID), and which part each pixel belongs to."""
+    parts = WEAPON[rank]["parts"]
+    places = [(x, y, x - y, x + y - 2 * MID) for y in range(BIG) for x in range(BIG)]
+    a, who = strike(parts, places, (BIG, BIG), CARD)
+    return settle(a, who, ACCENTS), who
 
 
-POMMEL = [".Gg.",
-          "GYGg",
-          "GGgh",
-          ".gh."]
-JEWEL_POMMEL = [".Gg.",               # a ruby in a gold ring
-                "GEeg",
-                "Geeh",
-                ".gh."]
-
-
-def grip(b, lo, hi, wires):
-    """Crimson leather, lit on the left, bound with turns of gold wire at the steps in `wires`."""
-    for t in range(lo, hi + 1):
-        b.run(-t, "Ggc" if t in wires else "Rrc", 1)
-
-
-def draw_dagger(b):
-    widths = [5, 5, 5, 5, 5, 5, 5, 5, 5, 3, 3, 3]                   # leaf: wide body, narrowing
-    for i, w in enumerate(widths, start=1):
-        b.run(i, steel(i, w, len(widths)), w // 2, blade=True)
-    b.run(len(widths) + 1, "L", 0, blade=True)
-    b.points["tip"] = b.axis(len(widths) + 1)
-    b.guard(4)
-    grip(b, 1, 4, (1,))
-    blob(b, -6, POMMEL)
-
-
-def draw_sword(b):
-    blade(b, 19, 5, ["xLD", "L"])
-    b.guard(6)
-    for x, y, ch in ((0, 0, "E"), (1, 0, "e")):                        # the guard gem
-        b.put(b.hx + x, b.hy + y, ch)
-    grip(b, 1, 6, (3, 6))
-    blob(b, -8, POMMEL)
-
-
-def draw_spear(b):
-    for t in range(1, 24):                     # shaft down to the butt, two gold bands under the socket, a leather hold
-        b.run(-t, "GGg" if t in (3, 4) else "Rrc" if 11 <= t <= 15 else "Ggc" if t in (10, 16) else "Wwo", 1)
-    b.run(-24, "GGg", 1)
-    b.run(-25, "gg", 0)
-    b.guard(2, ends=("Y", "h"))
-    b.points["socket"] = b.points["guard_end"]
-    for i, prof in enumerate(["SD", "LSD", "LSD", "LLSdD", "LLSdD", "LLLSdDD", "xLLSdDD", "xLLSdDD",
-                              "xLSdD", "xLSdD", "xLD", "xLD", "L"], start=1):
-        ridge = len(prof) // 2 if prof != "SD" else 0
-        b.run(i, prof, ridge, blade=True)
-    b.points["tip"] = b.axis(13)
-
-
-def draw_greatsword(b):
-    blade(b, 19, 7, ["xLSdD", "xLD", "L"])
-    b.guard(7)
-    for k in range(-7, 7):                     # second, darker guard row: the tyrant's two-row guard
-        b.put(b.hx + k, b.hy + k + 1, "h")
-    for x, y, ch in ((0, 0, "E"), (1, 0, "e"), (0, 1, "e")):           # a ruby where the guard crosses
-        b.put(b.hx + x, b.hy + y, ch)
-    grip(b, 2, 8, (2, 5, 8))
-    blob(b, -10, JEWEL_POMMEL)
-
-
-DRAW = {"dagger": draw_dagger, "sword": draw_sword, "spear": draw_spear, "greatsword": draw_greatsword}
-
-
-def has_runes(kind, level):
-    return level >= 2 or (kind == "greatsword" and level >= 1)   # 10, the deck's best weapon, gets both
-
-
-def has_tassel(kind, level):
-    return level >= 1
-
-
-TASSEL = [".O.",                  # bone cord and knot, so it reads apart from the crimson grip
-          "OOO",
-          "ERr",
-          "RRr",
-          "ERr",
-          "RRr",
-          "R.r"]
-KEY["O"] = "bone_md"
-
-RUNE_SPAN = {"sword": (3, 16), "greatsword": (3, 18)}
-TOP, BOTTOM = 4, 42             # tip no higher than row 4 (room for the sparkle), weapon no lower than row 42
-
-
-def build(rank, glow=1, tassel=(0, 0)):
-    """tassel: how far its middle and its fringe have swung (pixels to the right), or None to leave it off."""
-    kind, level = RANKS[rank]
-    b = Build()
-    DRAW[kind](b)
-    if has_runes(kind, level):
-        # enchanted blade: a dark channel just right of the ridge with violet rune marks in it, and
-        # (in sprite()) a violet glow in place of the ink outline along the span
-        lo, hi = RUNE_SPAN[kind]
-        for i in range(lo, hi + 1):
-            x, y = b.axis(i)
-            b.a[y, x + 1] = P["ice_deep"]
-            b.glow.add((x, y))
-        for i in range(lo + 2, hi - 1, 3):
-            x, y = b.axis(i)
-            b.a[y, x + 1] = P["glint"] if glow == 2 else P["arcane"]
-    if has_tassel(kind, level) and tassel is not None:
-        ex, ey = b.points["guard_end"]
-        for r, row in enumerate(TASSEL):
-            for c, ch in enumerate(row):
-                if ch != ".":
-                    b.a[ey + 1 + r, ex - 1 + c + (0 if r < 2 else tassel[0] if r < 4 else tassel[1])] = P[KEY[ch]]
-    return kind, b
-
-
-TOP_RANK = {"dagger": 3, "sword": 6, "spear": 8, "greatsword": 10}
-
-
+@lru_cache(None)
 def placement(rank):
-    """Shift that puts the weapon in the middle of the 48px box, centred across and between rows TOP and
-    BOTTOM. Every rank of a weapon uses the same shift (that of its most decorated rank), so a higher rank
-    only adds details and never moves the weapon."""
-    _, b = build(TOP_RANK[RANKS[rank][0]])
-    ys, xs = np.nonzero(b.a)
-    w, h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
-    assert h <= BOTTOM - TOP + 1 and w <= 44, (rank, w, h)
-    dx = (N - w) // 2 - xs.min()
-    dy = TOP + (BOTTOM - TOP + 1 - h) // 2 - ys.min()
-    return dx, dy
+    """Shift that puts the weapon in the middle of the 48px box, between rows TOP and BOTTOM; what hangs
+    on it may reach two rows lower."""
+    ys, xs = np.nonzero(body(rank)[0])
+    low = max([int(ys.max())] + [MID + y - 2 for t in range(8) for _, y in (cloth(rank, t * math.pi / 4) if has_cloth(rank) else ())])
+    w, h = xs.max() - xs.min() + 3, low - ys.min() + 3
+    assert h <= BOTTOM - TOP + 2 and w <= N, (rank, w, h)
+    return (N - w) // 2 + 1 - int(xs.min()), TOP + (BOTTOM - TOP + 1 - h) // 2 + 1 - int(ys.min())
 
 
-def weapon_layer(rank, glow=1, tassel=(0, 0)):
-    kind, b = build(rank, glow, tassel)
+def spot(rank, u, v):
+    x, y = cell(u, v)
     dx, dy = placement(rank)
+    return MID + x + dx, MID + y + dy
+
+
+def sprite(rank, t=None):
+    """The weapon as it hangs on its card, with its cloth at a moment t of its swing, or without it."""
     a = np.zeros((N, N), np.uint8)
-    ys, xs = np.nonzero(b.a)
-    a[ys + dy, xs + dx] = b.a[ys, xs]
-    return a
-
-
-def blade_pixels(rank):
-    _, b = build(rank)
     dx, dy = placement(rank)
-    return {(x + dx, y + dy) for x, y in b.blade}
+    if t is not None and has_cloth(rank):
+        for (x, y), c in cloth(rank, t).items():
+            a[MID + y + dy, MID + x + dx] = P[c]
+        a = outline(a)
+    b = body(rank)[0]
+    ys, xs = np.nonzero(b)
+    own = np.zeros((N, N), np.uint8)
+    own[ys + dy, xs + dx] = b[ys, xs]
+    own = outline(own)
+    return np.where(own > 0, own, a)
+
+
+def presence(rank):
+    """How much of its card the weapon takes up: how far it reaches across it, and then how many pixels it fills, cloth and all."""
+    a = sprite(rank, 0)
+    ys, xs = np.nonzero(sprite(rank))
+    return int(xs.max() - xs.min() + ys.max() - ys.min()), int((a > 0).sum())
 
 
 def tip(rank):
-    _, b = build(rank)
-    dx, dy = placement(rank)
-    x, y = b.points["tip"]
-    return x + dx, y + dy
+    return spot(rank, WEAPON[rank]["tip"], 0)
 
 
-SHADOW_W = {"dagger": 13, "sword": 17, "spear": 23, "greatsword": 21}
+SHADOW_W = {2: 13, 3: 13, 4: 17, 5: 19, 6: 21, 7: 21, 8: 25, 9: 27, 10: 31}
 
 
-def shadow_row(kind):
-    """Two rows under the lowest point of the weapon's most decorated rank, tassel included."""
-    ys = np.nonzero(weapon_layer(TOP_RANK[kind]).any(1))[0]
-    y = max(int(ys.max()) + 3, 44)             # never higher than the lit floor of the card
-    assert y <= N - 2, (kind, y)
-    return y
-
-
-def shadow(kind, up=0):
+def shadow(rank, up=0):
+    """Its shadow on the floor under it: dark in the middle, a paler rim. The higher it hangs, the smaller. Under an enchanted
+    blade the floor beside the shadow holds a little of its light."""
     s = np.zeros((N, N), np.uint8)
-    w = SHADOW_W[kind] - 2 * up                # the higher it hangs, the smaller
-    y0 = shadow_row(kind)
-    for y, ww in ((y0, w), (y0 + 1, w - 4)):
-        s[y, 24 - ww // 2:24 - ww // 2 + ww] = P["plum_dk"]
+    w = SHADOW_W[rank] - 2 * up
+    rows = [(44, w - 8, w - 14), (45, w, w - 6), (46, w - 4, w - 12)]
+    if has_runes(rank):
+        for y, ww in ((44, w), (45, w + 8), (46, w + 4)):
+            s[y, 24 - ww // 2:24 - ww // 2 + ww] = P["arcane_dk"]
+    for y, ww, core in rows:
+        s[y, 24 - ww // 2:24 - ww // 2 + ww] = P["wall_md"]
+        if core > 0:
+            s[y, 24 - core // 2:24 - core // 2 + core] = P["wall_dk"]
     return s
 
 
-def glow_cells(rank):
-    """Blade pixels within the rune span (glow outline goes around these)."""
-    _, b = build(rank)
-    dx, dy = placement(rank)
-    pts = set()
-    for x, y in b.glow:
-        for xx in range(x - 4, x + 5):
-            if (xx, y) in b.blade:
-                pts.add((xx + dx, y + dy))
-    return pts
-
-
-def sprite(rank, glow=1, tassel=(0, 0)):
-    a = weapon_layer(rank, glow, tassel)
-    out = outline(a)
-    kind, level = RANKS[rank]
-    if has_runes(kind, level):
-        colour = P["arcane"]
-        for x, y in glow_cells(rank):
-            for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                if out[ny, nx] == P["ink"] and a[ny, nx] == 0:
-                    out[ny, nx] = colour
-    return out
-
-
-def with_shadow(spr, kind, up=0):
-    out = spr.copy()
-    sh = shadow(kind, up)
-    free = (out == 0) & (sh > 0)
-    out[free] = sh[free]
-    return out
-
-
-def still(rank, glow=1):
-    return with_shadow(sprite(rank, glow), RANKS[rank][0])
+def with_shadow(spr, rank, up=0):
+    return np.where(spr > 0, spr, shadow(rank, up))
 
 
 # The hover: how high it hangs (pixels) and for how long (ms), then again. Slow at both ends, like something that breathes.
@@ -346,235 +330,314 @@ FLOAT = [0, 1, 2, 3, 2, 1]
 FLOAT_MS = [480, 170, 200, 560, 210, 180]
 
 
-# ------------------------------------------------------------------ what moves on a hanging weapon: the tassel and the runes
-TRIM_FRAMES = 16                               # two hovers
-MOTES = {6: ((4, 22, 19, -1), (10, 37, 15, 1)), 10: ((3, 21, 19, -1), (9, 38, 15, 1))}   # first frame, where from, which way
+# ------------------------------------------------------------------ what moves on a hanging weapon
+TRIM_FRAMES = 32                               # two hovers
+SWING = 8                                      # frames of one swing of the cloth
+MOTES = {6: ((6, 8, -3, -1), (19, 17, 4, 1)), 10: ((3, 9, -6, -1), (12, 19, 6, 1), (22, 13, -5, -1))}   # first frame, u/2, v, which way
+
+
+def breathe(rank, a, f):
+    """The runes light up one after another from the hilt to the tip, burn, and sink back; the gem in the hilt lights first."""
+    dx, dy = placement(rank)
+    cut, (gu, gv, gr) = WEAPON[rank]["cut"], WEAPON[rank]["gem"]
+    at = f / TRIM_FRAMES * 10 - 1.5                              # which glyph the light has reached; -1 is the gem
+
+    def heat(i):
+        k = at - i
+        return 2 if 0 <= k < .9 else 1 if .9 <= k < 2.4 else 0
+    for (x, y), i in beside(cut).items():
+        if a[MID + y + dy, MID + x + dx] == P["arcane_dk"] and heat(i) == 2:
+            a[MID + y + dy, MID + x + dx] = P["arcane"]
+    for (x, y), i in cut.items():
+        if heat(i):
+            a[MID + y + dy, MID + x + dx] = P["glint" if heat(i) == 2 else "arcane_hi"]
+    if heat(-1) == 2:
+        for y in range(BIG):
+            for x in range(BIG):
+                if math.hypot(x - y - gu, x + y - 2 * MID - gv) <= gr and a[y + dy if 0 <= y + dy < N else 0, x + dx if 0 <= x + dx < N else 0]:
+                    n = NAME[a[y + dy, x + dx]]
+                    if n in RAMP["amethyst"]:
+                        a[y + dy, x + dx] = P[RAMP["amethyst"][min(4, RAMP["amethyst"].index(n) + (2 if n == "arcane_dk" else 1))]]
+    for start, k, v, way in MOTES[rank]:                         # now and then a spark drifts off the blade
+        j = f - start
+        if 0 <= j < 9:
+            x, y = spot(rank, 2 * k, v * 2)
+            x, y = x + way * (0, 1, 1, 2, 2, 2, 1, 1, 0)[j], y - j
+            for ox, oy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)) if j in (1, 2) else ((0, 0),):
+                if 0 <= y + oy < N and 0 <= x + ox < N and a[y + oy, x + ox] == 0:
+                    a[y + oy, x + ox] = P["arcane_hi" if (ox, oy) == (0, 0) and j < 6 else "arcane" if j < 7 else "arcane_dk"]
 
 
 def trim_frames(rank):
-    """Lies over the sprite without its tassel, so the shine can sweep the blade while the tassel swings on. The tassel
-    follows the hover late, its fringe last. A light runs up the runes, and now and then a mote drifts off the blade."""
-    kind, level = RANKS[rank]
-    runes, tassel = has_runes(kind, level), has_tassel(kind, level)
-    if not runes and not tassel:
+    """Lies over the bare weapon, so that the shine can sweep the blade while the cloth swings on and the runes breathe."""
+    if not has_cloth(rank) and not has_runes(rank):
         return []
-    base = sprite(rank, tassel=None)
-    dx, dy = placement(rank)
-    _, b = build(rank)
-    lo, hi = RUNE_SPAN.get(kind, (0, 0))
-    glow = glow_cells(rank) if runes else ()
-    out = []
+    base, out = sprite(rank), []
     for f in range(TRIM_FRAMES):
-        t = 2 * np.pi * f / (TRIM_FRAMES / 2)
-        swing = 1.25 if f < TRIM_FRAMES / 2 else 0.9          # the second swing is a little shorter
-        full = sprite(rank, tassel=(round(0.8 * swing * np.sin(t)), round(1.6 * swing * np.sin(t - 0.9))) if tassel else None)
-        if runes:
-            at = lo + (hi + 6 - lo) * f / 9                   # the light's place along the blade, past its end for the rest
-            for i in range(lo + 2, hi - 1, 3):
-                x, y = b.axis(i)
-                if abs(i - at) < 2.2:
-                    full[y + dy, x + 1 + dx] = P["glint"]
-                elif 0 < at - i < 6:
-                    full[y + dy, x + 1 + dx] = P["arcane_hi"]
-            for x, y in glow:
-                i = ((x - b.hx - dx) - (y - b.hy - dy)) / 2
-                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                    if full[ny, nx] == P["arcane"] and (nx, ny) not in glow and abs(i - at) < 2.6:
-                        full[ny, nx] = P["arcane_hi"]
-            for start, x, y, way in MOTES[rank]:
-                k = f - start
-                if 0 <= k < 6:
-                    mx, my = x + way * (0, 1, 1, 2, 2, 1)[k], y - k - (k > 2)
-                    for ox, oy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)) if k == 1 else ((0, 0),):
-                        if full[my + oy, mx + ox] == 0:
-                            full[my + oy, mx + ox] = P["arcane_hi" if (ox, oy) == (0, 0) and k < 4 else "arcane" if k < 5 else "arcane_dk"]
+        full = sprite(rank, 2 * math.pi * f / SWING) if has_cloth(rank) else base.copy()
+        if has_runes(rank):
+            breathe(rank, full, f)
         out.append(np.where((full != base) & (full > 0), full, 0).astype(np.uint8))
     return out
 
 
+def edges(rank):
+    """The blade's two real edges on the card: {pixel: u}, the one in the light and the one in the shade."""
+    a, who = body(rank)
+    steel = {i for i, part in enumerate(WEAPON[rank]["parts"]) if part.__qualname__.startswith("blade.")}
+    on = np.isin(who, list(steel))
+    lit, dim = {}, {}
+    for y, x in zip(*np.nonzero(on)):
+        if not on[y - 1, x] and a[y - 1, x] == 0 or not on[y, x - 1] and a[y, x - 1] == 0:
+            lit[int(x), int(y)] = int(x - y)
+        elif not on[y + 1, x] and a[y + 1, x] == 0 or not on[y, x + 1] and a[y, x + 1] == 0:
+            dim[int(x), int(y)] = int(x - y)
+    return lit, dim
+
+
+SHINE_MS, STAR_MS = 36, (70, 90, 90, 70)
+PAD = 4                                        # a shine's cell is this much larger on every side: the star needs the room
+
+
 def glint_frames(rank):
-    """Shine, sprite only (no shadow, no tassel): light catches the pommel and runs up the whole weapon, a broad band with a
-    thin one after it. At the tip it breaks into a star, which dies in a small x."""
-    lighter = {P[a]: P[b] for a, b in (("ice_deep", "ice_md"), ("ice_dk", "ice_lt"), ("ice_md", "glint"), ("ice_lt", "glint"),
-               ("gold_dk", "gold_lt"), ("gold_md", "gold_hi"), ("gold_lt", "gold_hi"), ("gold_hi", "glint"),
-               ("cloak_md", "cloak_lt"), ("cloak_lt", "ember_md"), ("ember_md", "ember_lt"), ("ember_lt", "glint"),
-               ("oak_dk", "oak_md"), ("oak_md", "oak_lt"), ("oak_lt", "gold_hi"))}
-    kind, level = RANKS[rank]
-    base = sprite(rank, 2 if has_runes(kind, level) else 1, tassel=None)
-    px = [(int(x), int(y)) for y, x in zip(*np.nonzero(base)) if base[y, x] in lighter]
-    c = [x - y for x, y in px]                 # distance along the weapon
-    lo, hi = min(c), max(c)
-    steps = 10 if hi - lo > 60 else 9 if hi - lo > 40 else 8
+    """The shine. Light wakes in the pommel, catches each fitting as it passes, and runs up the edge as a long bright line, with
+    a broad bar across the blade under it, a thin one after that, and a cold echo on the far edge. At the tip it breaks into
+    a star."""
+    base = np.pad(sprite(rank), PAD)
+    dx, dy = (d + PAD for d in placement(rank))
+    lit, dim = edges(rank)
+    ys, xs = np.nonzero(body(rank)[0])
+    px = [(int(x), int(y), int(x - y)) for x, y in zip(xs, ys)]
+    lo, hi = min(c for *_, c in px), WEAPON[rank]["tip"]
+    steps = 8 if hi - lo < 60 else 9 if hi - lo < 80 else 10
+    brighter = lambda c: P[LIGHTER.get(NAME[c], NAME[c])]
     frames, durs = [], []
     for k in range(steps):
         f = base.copy()
-        b0 = lo - 2 + (hi - 2 - lo) * k / (steps - 1)
-        for (x, y), cc in zip(px, c):
-            if b0 <= cc < b0 + 5 or b0 - 5 <= cc < b0 - 3:
-                f[y, x] = lighter[f[y, x]]
-        frames.append(f); durs.append(36)
-    tx, ty = tip(rank)
-    assert ty >= 4 and tx <= N - 4, (rank, tx, ty)
-    cx, cy = tx + 1, ty - 1
+        at = lo + 2 + (hi + 8 - lo) * k / (steps - 1)
+        for x, y, c in px:
+            q, back = (y + dy, x + dx), at - c
+            if (x, y) in lit and -2 <= back <= 18:
+                f[q] = P["glint"]
+            elif (x, y) in dim and 6 <= back <= 16:
+                f[q] = P["ice_lt"]
+            elif 0 <= back <= 7:
+                f[q] = brighter(brighter(f[q]))
+            elif 11 <= back <= 13:
+                f[q] = brighter(f[q])
+        frames.append(f)
+        durs.append(SHINE_MS)
+    tx, ty = (q + PAD for q in tip(rank))
 
     def flare(points, ms):
         f = base.copy()
-        f[ty, tx] = P["glint"]
-        for (dx, dy), colour in points.items():
-            x, y = cx + dx, cy + dy
-            if 0 <= x < N and 0 <= y < N and f[y, x] in (0, P["ink"]) or (dx, dy) == (0, 0):
-                f[y, x] = P[colour]
-        frames.append(f); durs.append(ms)
-    cross = lambda n: {(d * a, d * b): "glint" if d < n or n < 3 else "ice_lt" for d in range(n + 1) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))}
-    flare({**cross(3), **{(a, b): "ice_lt" for a in (-1, 1) for b in (-1, 1)}}, 70)
-    flare(cross(2), 90)
-    flare({(0, 0): "glint", **{(a, b): "ice_lt" for a in (-1, 1) for b in (-1, 1)}}, 90)
-    flare({(0, 0): "ice_lt"}, 70)
+        for (ox, oy), colour in points.items():
+            if 0 <= ty + oy < f.shape[0] and 0 <= tx + ox < f.shape[1]:
+                f[ty + oy, tx + ox] = P[colour]
+        frames.append(f)
+        durs.append(ms)
+    arms = lambda n, faint: {(d * a, d * b): "ice_lt" if d > n - faint else "glint" for d in range(n + 1) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+    cross = lambda c: {(a, b): c for a in (-1, 1) for b in (-1, 1)}
+    flare({**arms(4, 1), **cross("glint")}, STAR_MS[0])
+    flare({**arms(3, 1), **cross("ice_lt")}, STAR_MS[1])
+    flare({(0, 0): "glint", **cross("ice_lt")}, STAR_MS[2])
+    flare({(0, 0): "glint"}, STAR_MS[3])
     return frames, durs
 
 
-def rgba(a, scale=1):
-    im = np.zeros(a.shape + (4,), np.uint8)
-    im[..., :3] = RGB[a]
-    im[..., 3] = (a > 0) * 255
-    if scale > 1:
-        im = np.kron(im, np.ones((scale, scale, 1), np.uint8))
-    return im
+def check(rank):
+    """Stray pixels: a colour that none of the eight neighbours shares, other than the marks that are meant to stand alone."""
+    keep = ACCENTS + tuple(P[c] for c in ("ember_md", "ember_lt", "jade_lt", "gold_hi", "gold_lt", "gold_md", "cloak_md", "cloak_lt"))
+    return [(rank, x, y, NAME[sprite(rank)[y, x]]) for x, y, _ in lone(sprite(rank), keep)]
 
 
-# ------------------------------------------------------------------ HUD icons (16x16, diagonal like the kit)
-def diag_icon(hx, hy, n, profile, g, grip, grip_cols, pommel, guard_cols=("G", "g")):
-    """Blade up-right from the crossing (hx, hy): row hy-i holds `profile` starting at x = hx+i.
-    A two-pixel guard crosses it; the grip runs down-left to the pommel. All inside 1..14."""
+# ------------------------------------------------------------------ icons for the dock: 16x16, each its own picture of its own weapon
+KEY = {"L": "ice_lt", "S": "ice_md", "D": "ice_dk", "d": "ice_deep", "x": "glint", "I": "steel_lt", "i": "steel_md", "j": "steel_dk",
+       "Y": "gold_hi", "G": "gold_lt", "g": "gold_md", "h": "gold_dk", "W": "oak_lt", "w": "oak_md", "o": "oak_dk",
+       "B": "bone_lt", "b": "bone_md", "n": "bone_dk", "e": "ember_md", "E": "ember_lt", "R": "cloak_lt", "r": "cloak_md", "c": "cloak_dk",
+       "H": "arcane_hi", "V": "arcane", "v": "arcane_dk", "J": "jade_lt", "q": "jade_md", "P": "violet_md", "p": "plum_lt"}
+ICON = {
+    2: ("..............",
+        "...........I..",
+        "..........Iii.",
+        ".........Iiij.",
+        "........IiiI..",
+        ".......IiiI...",
+        ".....w.iijI...",
+        ".....WwiiI....",
+        "......wwi.....",
+        "....BowWw.....",
+        "..BBbbo.w.....",
+        "..Bbbb........",
+        "...bBb........",
+        "...nbn........"),
+    3: (".............x",
+        "............LS",
+        "...........LS.",
+        "..........LS..",
+        ".........LS...",
+        "........LS....",
+        "....G..LS.....",
+        "....gGLS......",
+        ".....GJ.......",
+        ".....PqG......",
+        "..GG.p.gG.....",
+        ".G..g...g.....",
+        ".g..g.........",
+        "..gg.........."),
+    4: ("...........II.",
+        ".........IIIi.",
+        "........IIIiI.",
+        ".......IIiiI..",
+        "......IIiiiI..",
+        "......IjiiI...",
+        "..I..IjiiI....",
+        "..i.IjiiI.....",
+        "..iiIjiI......",
+        "...jiii.......",
+        "....wjii......",
+        "...wo..iij....",
+        ".Iio....jj....",
+        ".ij..........."),
+    5: ("............Lx",
+        "...........LSS",
+        "..........LdD.",
+        ".........LdS..",
+        "........LdS...",
+        ".......LdS....",
+        ".YG...LdS.....",
+        ".GgG.LdS......",
+        "...gGES.......",
+        "....Eeg.......",
+        "...Re.gGg.....",
+        ".YGr...gGG....",
+        ".Ggh....gg....",
+        "..h..........."),
+    6: ("............SL",
+        "..........SSSS",
+        ".........SvVD.",
+        "........SvVvD.",
+        "........SVvDD.",
+        "...G...SvVD...",
+        "..G...SvVvD...",
+        "..G...SVvD....",
+        "..Gg.SvVD.....",
+        "...gGHvD..G...",
+        "....VVg..Gg...",
+        ".YGPvgGGGg....",
+        ".HVg...gg.....",
+        ".gVh.........."),
+    7: (".............x",
+        "...........LLS",
+        "..........LLLD",
+        ".........LLLDD",
+        ".........LLDDS",
+        "......I..LDDS.",
+        ".......iISDS..",
+        "........iIS...",
+        ".......WwiI...",
+        "......Ww..iI..",
+        ".....oo....i..",
+        "....Ww........",
+        ".IiWw.........",
+        ".ij..........."),
+    8: (".............x",
+        "............LS",
+        ".....S....LLD.",
+        "....S....LLDD.",
+        "....S...LLDD..",
+        "....SS.LLDD...",
+        ".....SSLDD..S.",
+        "......SGDSSSS.",
+        "......YgSS....",
+        ".....YgeR.....",
+        "....Pp.ReeRG..",
+        "...Pp..gRreg..",
+        ".YG......Gg...",
+        ".Gg..........."),
+    9: ("..........LLLx",
+        ".........LSdS.",
+        ".........LdSD.",
+        ".......LLSdS..",
+        "......LSdSD...",
+        "......LdSD....",
+        ".II.LLSdS.....",
+        ".jiLRdSD......",
+        "...iRr........",
+        "...YGr........",
+        "..eYgii.......",
+        ".BRb..iI......",
+        "IIbe...ii.....",
+        "ijR..........."),
+    10: ("..........LLLx",
+         ".........LLSLL",
+         "........LLvVSD",
+         ".......LLvVvSD",
+         "......LLvVvSD.",
+         ".GRG.LLvVvSD..",
+         ".GRrGLSVvSD...",
+         "..GrGGSvSD....",
+         "...grYYSD..GG.",
+         "..GgGHVgGGGR..",
+         "....GVVgrrG...",
+         ".YGp.hgrrRG...",
+         ".HVg...gGg....",
+         ".gVh..........")}
+
+
+def icon(rank):
     a = np.zeros((16, 16), np.uint8)
-
-    def put(x, y, c):
-        assert 1 <= x <= 14 and 1 <= y <= 14, (x, y)
-        a[y, x] = P[KEY[c]]
-    for i in range(1, n + 1):
-        prof = profile if i < n else profile[:2]
-        for j, c in enumerate(prof):
-            put(hx + i + j, hy - i, c)
-    put(hx + n + 1, hy - n - 1, "x")
-    for k in range(-g, g + 1):
-        put(hx + k, hy + k, guard_cols[0])
-        put(hx + k + 1, hy + k, guard_cols[1])
-    for t in range(1, grip + 1):
-        for j, c in enumerate(grip_cols):
-            put(hx - t + j, hy + t + 1, c)
-    px, py = hx - grip, hy + grip + 2
-    for j, c in enumerate(pommel):
-        put(px - 1 + j, py, c)
-    return a
-
-
-def spear_icon():
-    rows = ["................",
-            "..............x.",
-            ".............LS.",
-            "............LLSD",
-            "...........LLSD.",
-            "............Gg..",
-            "...........G....",
-            "..........W.....",
-            ".........W......",
-            "........W.......",
-            ".......W........",
-            "......W.........",
-            ".....W..........",
-            "....W...........",
-            "...W............",
-            "................"]
-    rows = [r[1:] + "." for r in rows]          # keep a column free on the right for the outline
-    a = np.zeros((16, 16), np.uint8)
-    stamp(a, rows, 0, 0)
-    return a
-
-
-def icon(kind):
-    if kind == "dagger":
-        a = diag_icon(6, 10, 5, "LLSD", 1, 1, "rr", "GG")
-    elif kind == "sword":
-        a = diag_icon(5, 10, 7, "LSD", 2, 2, "Rr", "GG")
-    elif kind == "greatsword":
-        a = diag_icon(4, 10, 7, "LLSD", 3, 2, "Rr", "EE")
-    else:
-        a = spear_icon()
+    for y, row in enumerate(ICON[rank], 1):
+        for x, ch in enumerate(row, 1):
+            if ch != ".":
+                a[y, x] = P[KEY[ch]]
     return outline(a)
 
 
-ICONS = ("dagger", "sword", "spear", "greatsword")
+def put_away(a):
+    """The dark shape of it in its sheath."""
+    return np.where(a == P["ink"], P["ink"], np.where(a > 0, P["violet_dk"], 0)).astype(np.uint8)
 
 
-# Wear on the icon: nicks in the edge, (x, y, side it opens to), and one scratch, for each weapon at 1 to 3. It stays the
-# same weapon, only used. "Spent", when it can strike nothing more, also takes the light off the steel and the gold.
-NICKS = {"dagger": (((12, 7, 1),), ((12, 7, 1), (10, 6, -1)), ((12, 7, 1), (10, 6, -1), (10, 9, 1))),
-         "sword": (((11, 6, 1),), ((11, 6, 1), (11, 4, -1)), ((11, 6, 1), (11, 4, -1), (9, 8, 1))),
-         "spear": (((13, 4, 1),), ((13, 4, 1), (11, 3, -1)), ((13, 4, 1), (11, 3, -1))),
-         "greatsword": (((11, 6, 1),), ((11, 6, 1), (10, 4, -1)), ((11, 6, 1), (10, 4, -1), (9, 8, 1)))}
-SCRATCH = {"dagger": (9, 8), "sword": (8, 8), "spear": (7, 9), "greatsword": (8, 7)}
-DULL = {"glint": "ice_lt", "ice_lt": "ice_md", "ice_md": "ice_dk", "ice_dk": "ice_deep", "gold_hi": "gold_lt", "gold_lt": "gold_md",
-        "gold_md": "gold_dk", "oak_lt": "oak_md", "ember_lt": "cloak_lt", "cloak_lt": "cloak_md", "cloak_md": "cloak_dk"}
+# Wear on the icon, for each weapon at 1 to 3: nicks in the edge and then a scratch. It stays the same weapon, only used.
+# "Spent", when it can strike nothing more, also takes the light off the steel, the gold and the runes.
+STEEL = {P[c] for c in RAMP["steel"] + ["steel_lt", "steel_md", "steel_dk"]}
+DULL = {"glint": "ice_lt", "ice_lt": "ice_md", "ice_md": "ice_dk", "ice_dk": "ice_deep", "steel_lt": "steel_md", "steel_md": "steel_dk",
+        "gold_hi": "gold_lt", "gold_lt": "gold_md", "gold_md": "gold_dk", "oak_lt": "oak_md", "ember_lt": "cloak_lt", "ember_md": "cloak_md",
+        "cloak_lt": "cloak_md", "cloak_md": "cloak_dk", "bone_lt": "bone_md", "bone_md": "bone_dk",
+        "jade_lt": "jade_md", "jade_md": "jade_dk", "arcane_hi": "arcane", "arcane": "arcane_dk"}
 
 
-def worn_icon(kind, level, spent=False):
-    a = icon(kind)
-    for x, y, side in NICKS[kind][level - 1]:
-        assert a[y, x] and a[y, x + side] == P["ink"], (kind, x, y)
-        a[y, x], a[y, x + side] = P["ink"], 0
-    if level > 1:
-        x, y = SCRATCH[kind]
-        assert a[y, x] not in (0, P["ink"]), (kind, x, y)
-        a[y, x] = P["oak_md" if kind == "spear" else "ice_dk"]
-    if level > 2:                              # the point has lost its glint
-        a[a == P["glint"]] = P["ice_md"]
-    if spent:
-        a = np.where(a > 0, np.array([P[DULL.get(n, n)] for n, _ in PALETTE])[a], 0).astype(np.uint8)
-    return a
-
-
-def strays(f, allow=("glint", "ember_lt", "ember_md", "violet_lt", "mist_lt", "arcane", "gold_hi", "gold_lt", "gold_md")):
-    """Lone pixels whose colour none of their 8 neighbours share (deliberate highlights excepted)."""
-    keep = {P[c] for c in allow} | {0, P["ink"]}
-    pad = np.pad(f, 1)
+def edge_rows(a):
+    """[(row, first, last)] of the blade in an icon, from the tip down: the run of steel in the upper right of each row."""
     out = []
-    for y, x in zip(*np.nonzero(f)):
-        if f[y, x] in keep:
-            continue
-        nb = pad[y:y + 3, x:x + 3].flatten().tolist()
-        nb.pop(4)
-        if f[y, x] not in nb:
-            out.append((int(x), int(y), PALETTE[f[y, x]][0]))
+    for y in range(3, 10):
+        xs = [x for x in range(15, 15 - y - 3, -1) if a[y, x] not in (0, P["ink"])]
+        if xs and a[y, xs[0]] in STEEL:
+            x0 = xs[0]
+            while a[y, x0 - 1] not in (0, P["ink"]):
+                x0 -= 1
+            out.append((y, x0, xs[0]))
     return out
 
 
-def check(rank):
-    """Stray pixels on a card sprite (the sword's single crimson guard gem is the held design), plus places where
-    the tassel touches the weapon with no ink line between (it is tied only at its top)."""
-    kind, level = RANKS[rank]
-    bad = []
-    gem = None
-    if kind == "sword":
-        _, b = build(rank)
-        dx, dy = placement(rank)
-        gem = (b.hx + dx, b.hy + dy)
-    for glow in (1, 2):
-        bad += [s for s in strays(sprite(rank, glow)) if (s[0], s[1]) != gem]
-        bad += [s for s in strays(sprite(rank, glow, tassel=None)) if (s[0], s[1]) != gem]
-    if has_tassel(kind, level):
-        _, b = build(rank)
-        dx, dy = placement(rank)
-        ex, ey = b.points["guard_end"]
-        tas = np.zeros((N, N), bool)
-        for r, row in enumerate(TASSEL):
-            for c, ch in enumerate(row):
-                if ch != "." and r >= 2:
-                    tas[ey + 1 + r + dy, ex - 1 + c + dx] = True
-        lay = weapon_layer(rank)
-        body = (lay > 0) & ~tas
-        near = np.zeros_like(tas)
-        near[:, 1:] |= tas[:, :-1]; near[:, :-1] |= tas[:, 1:]; near[1:] |= tas[:-1]; near[:-1] |= tas[1:]
-        tags = [(int(x), int(y), "tassel touches") for y, x in zip(*np.nonzero(near & body))
-                if not (abs(x - (ex + dx)) <= 1 and y <= ey + dy + 3)]
-        bad += tags
-    return sorted(set(bad))
+def worn_icon(rank, level, spent=False):
+    a = icon(rank)
+    rows = edge_rows(a)
+    for k, side in ((3, 1), (1, -1), (5, 1))[:level]:
+        y, x0, x1 = rows[k]
+        x = x1 if side > 0 else x0
+        if x1 - x0 < 2:                        # a needle is dented, not notched
+            a[y, x] = P[DULL[NAME[a[y, x]]]] if NAME[a[y, x]] in DULL else a[y, x]
+        else:
+            assert a[y, x + side] == P["ink"], (rank, x, y)
+            a[y, x], a[y, x + side] = P["ink"], 0
+    if level > 1:
+        y, x0, x1 = rows[4]
+        x = (x0 + x1) // 2
+        a[y, x] = P[DULL.get(NAME[a[y, x]], NAME[a[y, x]])]
+    if level > 2:                              # the point has lost its glint
+        a[a == P["glint"]] = P["ice_md"]
+    if spent:
+        a = np.where(a > 0, np.array([P[DULL.get(n, n)] for n in NAME])[a], 0).astype(np.uint8)
+    return a

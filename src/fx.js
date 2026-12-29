@@ -3,7 +3,7 @@ import { textBitmap } from "./gothic.js";
 import { fightShots, fightTimes, blowKind } from "./fight.js";
 import { skipFights, dropFights } from "./fight-view.js";
 import { weaponKind, hasRunes, flightPath, wearLevel, tallyMarks, EQUIP_FRAMES, EQUIP_FRAME_MS, ICON_ROWS } from "./weapon.js";
-import { ICON_ORDER } from "./weapon-data.js";
+import { ICON_RANKS } from "./weapon-data.js";
 import { heartsFor, pipFillsAt, burstRow, stopperRow, BOIL_MS, HEART_FRAMES, HEART_FRAME_MS } from "./potion.js";
 import { POTION_POPS } from "./potion-view.js";
 import { strikeLimit } from "./arms.js";
@@ -615,7 +615,7 @@ function swellHeart(ms, big) {
 // ---------- the sheets of the potions and weapons (tools/potions/heal.py, tools/weapons/flight.py) ----------
 // Longer and of other sizes than the big flashes above. name: [a cell's side in art pixels, frames in a row, rows]
 const ITEMS = { burst: [96, 6, 4], stopper: [16, 4, 3], hearts: [16, 6, 1], swell: [25, 5, 1], fizzle: [64, 8, 1],
-  blade: [24, 22, 4], clank: [64, 6, 2], ward: [96, 6, 1] };
+  blade: [24, 22, 9], clank: [64, 6, 2], ward: [96, 6, 1] };
 const SPIN = 64, SPINS = {};                // each weapon's flight has a sheet of its own
 for (let rank = 2; rank <= 10; rank++) SPINS[rank] = fxSheet(`spin_${String(rank).padStart(2, "0")}`);
 const ITEM_URLS = Object.fromEntries(Object.keys(ITEMS).map((name) => [name, fxSheet(name)]));
@@ -912,18 +912,18 @@ const iconEl = () => socketEl()?.querySelector(".weapon-icon") ?? null;
 const hideBlade = { backgroundPosition: "-999px 0px" };          // the wall behind it stays
 const FLASH = [0, 1, 2, 3, 4, 5, 6, 7], AWAY = [8, 9, 10, 11, 12, 13], TUMBLE = 14;   // the columns of blade.png
 // The blade in the socket, drawn over its icon from that sheet: only the blade ever lights up, never the wall behind it.
-function bladeEl(kind, cls = "") {
+function bladeEl(rank, cls = "") {
   const icon = iconEl(), r = rectOf(icon), [size, cols, rows] = ITEMS.blade;
-  if (!r || !kind) return null;
+  if (!r || !rank) return null;
   const el = sheetEl(ITEM_URLS.blade, size, cols, rows, centre(r), cls);
   Object.assign(el.style, { left: `${r.left + r.width / 2 - size * P / 2}px`, top: `${r.top + r.height / 2 - size * P / 2}px` });
   return el;
 }
-const bladeAt = (kind, k) => cellAt(ITEMS.blade[0], k, ICON_ORDER.indexOf(kind));
-function flashBlade(kind, list, ms = 32) {
-  const el = bladeEl(kind);
+const bladeAt = (rank, k) => cellAt(ITEMS.blade[0], k, ICON_RANKS.indexOf(rank));     // every weapon has a row
+function flashBlade(rank, list, ms = 32) {
+  const el = bladeEl(rank);
   if (!el) return null;
-  frames(el, list.map((k) => bladeAt(kind, k)), ms);
+  frames(el, list.map((k) => bladeAt(rank, k)), ms);
   removeAfter(el, list.length * ms);
   return el;
 }
@@ -947,8 +947,8 @@ function equip(weapon, saved, old) {
     removeAfter(g, EQUIP_FRAME_MS * 2 + 6 * 28);
   }
   frames(icon, [hideBlade], EQUIP_LAND_MS, { fill: "none", stale: true });
-  const rest = old ? bladeEl(weaponKind(old.rank), "fx-old-weapon fx-stale") : null;      // it lies there until it is hit
-  if (rest) frames(rest, [bladeAt(weaponKind(old.rank), TUMBLE)], EQUIP_LAND_MS);
+  const rest = old ? bladeEl(old.rank, "fx-old-weapon fx-stale") : null;      // it lies there until it is hit
+  if (rest) frames(rest, [bladeAt(old.rank, TUMBLE)], EQUIP_LAND_MS);
   const flying = [rest];
   for (const back of [1, 0.5, 0]) {
     const path = flightPath(from, to, back), el = sheetEl(SPINS[weapon.rank], SPIN, EQUIP_FRAMES, 3, from, "fx-flyer fx-stale");
@@ -961,15 +961,15 @@ function equip(weapon, saved, old) {
   }
   beat(EQUIP_LAND_MS, () => {
     flying.forEach((el) => el?.remove());
-    if (lastGame?.weapon?.id === weapon.id) landed(weaponKind(weapon.rank), old ? weaponKind(old.rank) : null);
+    if (lastGame?.weapon?.id === weapon.id) landed(weapon.rank, old?.rank);
   });
 }
-function landed(kind, old) {
+function landed(rank, old) {
   const slot = socketEl(), icon = iconEl();
   if (!icon) return;
-  const c = centre(rectOf(icon)), dock = rectOf(slot.closest(".hud, .panel") ?? slot), heavy = { dagger: 1, greatsword: 3 }[kind] ?? 2;
+  const c = centre(rectOf(icon)), dock = rectOf(slot.closest(".hud, .panel") ?? slot), heavy = { dagger: 1, greatsword: 3 }[weaponKind(rank)] ?? 2;
   playSheet("clank", c, { ms: 34 });
-  const blade = flashBlade(kind, FLASH);
+  const blade = flashBlade(rank, FLASH);
   slot.querySelectorAll(".index").forEach((p) => hitFlash(p, { color: "white", blinks: 1 }));
   jolt([slot, blade], [[0, heavy], [0, heavy], [0, -1], [0, 0]]);
   if (!old) return;
@@ -991,7 +991,7 @@ function block(cardId) {
   const card = spots.get(cardId)?.rect;
   if (card) { const c = centre(card); playSheet("ward", { x: c.x, y: c.y - P * 4 }, { list: [0, 1, 1, 2, 2, 3, 3, 4, 5], ms: 28 }); }
   playSheet("clank", centre(rectOf(icon)), { row: 1, ms: 36 });
-  const blade = flashBlade(weaponKind(lastGame.weapon.rank), [0, 1, 0, 1, 6, 7], 36);
+  const blade = flashBlade(lastGame.weapon.rank, [0, 1, 0, 1, 6, 7], 36);
   jolt([slot, blade], [[-2, 1], [-2, 1], [1, 0], [0, 0]]);
 }
 
@@ -1025,11 +1025,11 @@ function weaponKillFlash(after = 0) {
 // Put away, the blade slides into the dark with the light running down it, and clicks home; drawn, it comes back out and
 // catches the light at its tip.
 function slideBlade(away) {
-  const icon = iconEl(), kind = weaponKind(lastGame?.weapon?.rank), el = icon && !reducedMotion() ? bladeEl(kind, "fx-stale") : null;
+  const icon = iconEl(), rank = lastGame?.weapon?.rank, el = icon && !reducedMotion() ? bladeEl(rank, "fx-stale") : null;
   if (!el) return;
   const list = away ? AWAY : [...AWAY.slice(0, 5).reverse(), 6, 7], ms = 28;
   frames(icon, [hideBlade], list.length * ms, { fill: "none", stale: true });
-  frames(el, list.map((k) => bladeAt(kind, k)), ms);
+  frames(el, list.map((k) => bladeAt(rank, k)), ms);
   removeAfter(el, list.length * ms);
 }
 

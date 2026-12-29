@@ -14,10 +14,13 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
 | Club face, jewel | `121826 1c2436 283249 37445f 4a5b78`, `1f4f4c 4a9a86 a9dfc4` | slate, verdigris |
 | Heart face, jewel | `261020 36182f 482140 5c2d50 733d62`, `74283b c8424f f2907f` | plum, ruby |
 | Diamond face, jewel | `161330 221d43 302a58 403a70 514b86`, `3b5488 7fa9dc dff0ff` | indigo, ice |
-| Steel | `2f3a5e 52668f 97aecd dfebf8`, glint `fffaf0` | blades |
-| Oak | `4a2a2c 7d4a38 b27a50` | spear shafts |
+| Steel | `2f3a5e 52668f 97aecd dfebf8`, glint `fffaf0` | polished blades: a bright ground edge, a dark core, a cold bounce on the far edge |
+| Worn iron | `3a2347 5d5a73 9896ad dcdbe8`, rust `7d4a38` | the plain weapons: 2 and 4, the fittings of 7 and 9 |
+| Oak, ebony | `4a2a2c 7d4a38 b27a50`, `1b0f22 2a1a33 453050 59406a` | the shafts of 7 and 8 |
+| Leather, cloth | `4a1a2c 74283b 9c3d4c c8424f`, `241530 3a2347 59406a 8a78a0`, `4a2c2e 6e4438 96664c` | grips, and the ribbon, knot and pennon of 3, 5 and 8 |
 
-`a874f0` is the enchanted violet: only the blades of 6 and 10 and the spade's jewel use it.
+`a874f0` is the enchanted violet: only the runes, stones and floor light of weapons 6 and 10 and the spade's jewel use it. It
+is light inside a dark cut in the steel, with `4b2c86` where it stains the metal beside it; never an outline round a blade.
 
 ## Rules
 
@@ -28,7 +31,9 @@ and the weapons' fittings are made of the same gold, so the whole screen reads a
    two steps darker than the figure. Potions and weapons get the darker pool, because glass, gold and the violet glow
    sink into the lightest tone.
 5. A suit is told by four things together: jewel shape, corner stones, arch shape and wall tint.
-6. A higher rank only adds details to a weapon. Its silhouette never changes.
+6. Every weapon card is a weapon of its own: nine silhouettes, nine hilts, each to be told apart in black at 2x and as its own
+   16x16 icon in the dock. The kind (dagger, sword, spear, greatsword) says how it fights; within a kind the higher rank is the
+   finer and larger one, from plain iron to gold and stones, and the greatswords fill their cells. `test/weapon.test.js` checks this.
 7. The violet flame burns on monsters only.
 8. The backs, and the empty seats cut after them, belong to no suit: the house's ruby in the corners, a skull in a rose
    window, two blades. The seat is that emblem in ebony alone, so it recedes.
