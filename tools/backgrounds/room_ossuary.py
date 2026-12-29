@@ -102,6 +102,10 @@ def ossuary():
     pt.joints()
     for m_, w, sd in ((face, ws, 61), (back, wb, 62), (floor, wf, 63)):
         pt.wear(m_, w, sd)
+    pt.cracks(face | back, fmt(12, 6), 7, fmt((30, 450, 14, 210), (24, 216, 26, 76)))
+    pt.moss(face | back | st.mask("ledge"), 64, 0.14, 12, 1)
+    for x, y, n, dx in fmt(((163, 14, 13, 1), (317, 14, 13, -1)), ((63, 19, 12, 1), (177, 19, 12, -1))):
+        pt.web(x, y, n, dx, 1)
     # bone keeps its own colours
     eyes = []
     for name, holes in heads:

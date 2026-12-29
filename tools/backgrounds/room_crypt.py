@@ -92,8 +92,10 @@ def crypt_gate():
         pt.even(t, 24)
     pt.streaks(side | back, 32)
     pt.moss(side | back | st.mask("hood", "abacus", "step"), 33, 0.24, 11)
-    for x, y, n, sd in fmt((), ((50, 40, 16, 5), (188, 30, 18, 8), (171, 44, 12, 3), (34, 74, 20, 4))):
-        pt.crack(x, y, n, sd, on=side | back)
+    pt.cracks(side | back, fmt(14, 7), 5, fmt((30, 450, 18, 200), (24, 216, 28, 76)))
+    pt.cracks(floor, 5, 6, fmt((110, 370, 178, 216), (40, 200, 196, 214)), (6, 12))
+    for x, y, n, dx in fmt(((139, 30, 13, -1), (341, 30, 13, 1)), ((69, 30, 10, 1), (171, 30, 10, -1))):
+        pt.web(x, y, n, dx, 1)
     kx, ky = st.project(0, top - 4, 96)
     pt.put(SKULL11, int(kx) - 5, int(ky) - 6, PALE_KEY, 94, LEAN)
     for t in torches:
@@ -106,9 +108,12 @@ def crypt_gate():
     hollow = st.hollow(planes=((0, -x1), (0, x1), (1, y1), (1, y0)))
     pt.ambient(0.55, hollow, near=0.3)
     for i, t in enumerate(torches):
-        pt.lamp(t, 7.4, 84, i + 1, hollow, curve=1.9, jitter=0.2)
+        pt.lamp(t, 7.0, fmt(98, 84), i + 1, hollow, curve=fmt(1.8, 1.9), jitter=0.2)
     for i, t in enumerate(wax):
         pt.lamp((t[0], t[1] - 9, t[2] - 3), 4.6, 46, i + 3, hollow, curve=1.6)
+    # the arch is what the eye should come to, so both torches reach it
+    for i, t in enumerate(torches):
+        pt.lamp(t, fmt(3.2, 1.2), fmt(130, 100), i + 1, hollow, curve=1.0, only=st.mask("ring", "hood"), skip=("column", "abacus"))
     # the mist behind the gate shines on the stair, through the bars and on to the floor
     pt.lamp((0, -40, 285), 5.6, 300, 5, None, wrap=0.35, skip=("farwall", "farring"), only=(st.Z > 99) & ~st.mask("farwall", "bar", "cross"), curve=1.0, whole=0.2, relief=0.2, jitter=0)
     pt.lamp((0, 10, 190), 3.2, 180, 5, None, wrap=0.3, only=floor | st.mask("step"), curve=0.8, whole=0.2)

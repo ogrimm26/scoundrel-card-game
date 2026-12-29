@@ -98,6 +98,9 @@ def chapel():
     for m, w, sd in ((side, ws, 151), (back, wb, 152), (floor, wf, 153)):
         pt.wear(m, w, sd)
     pt.streaks(side | back, 154, 0.04)
+    pt.cracks(side | back, fmt(12, 6), 10, fmt((30, 450, 14, 160), (24, 216, 28, 76)))
+    for x, y, n, dx in fmt(((141, 24, 12, 1), (339, 24, 12, -1)), ((66, 30, 10, 1), (174, 30, 10, -1))):
+        pt.web(x, y, n, dx, 1)
     iron = st.mask("stand")
     pt.own[iron] = IDX["dusk"]
 

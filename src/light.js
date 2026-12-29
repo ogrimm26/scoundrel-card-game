@@ -116,7 +116,7 @@ export function mapRows(field, map, y0, y1, lights, look, spots, mood = {}) {
   field.seam = CUT;
   const flame = RAMP_ID[mood.tyrant ? "blood" : look.flame], glow = RAMP_ID[mood.tyrant ? "blood" : look.glow ?? look.flame];
   const head = Array.from({ length: 8 }, (_, by) => spots.findIndex((f) => f.by === by) + 1);
-  const gain = (mood.tyrant && look.flame === "blood" ? 1.22 : 1) / LEVELS;
+  const gain = (mood.tyrant && look.flame === "blood" ? 1.12 : 1) / LEVELS;
   for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) {
     const p = y * w + x, by = map[p] >> 5;
     let v = (map[p] & 31) * gain;

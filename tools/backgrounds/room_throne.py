@@ -108,12 +108,13 @@ def throne():
     for m_, w, sd in ((side, ws, 251), (wall, wb, 252), (floor, wf, 253)):
         pt.wear(m_, w, sd)
     pt.streaks(side | wall, 254, 0.03)
+    pt.cracks(side | wall | st.mask("steps"), fmt(16, 9), 9, fmt((30, 450, 14, 216), (24, 216, 28, 214)))
 
     # ---- cloth, bone and steel ----
     carpet = st.mask("carpet")
-    pt.own[carpet] = IDX["wine"]
+    pt.own[carpet] = IDX["blood"]
     pt.own[carpet & (np.abs(np.abs(X) - 8.6) < 0.8)] = IDX["gold"]
-    pt.own[carpet & (np.abs(X) > 9.6)] = IDX["blood"]
+    pt.own[carpet & (np.abs(X) > 9.6)] = IDX["wine"]
     ban = st.mask("banner")
     u, v = (Z - bz[0]) / (bz[1] - bz[0]), (Y - by_[0]) / (by_[1] - by_[0])
     u = np.where(X < 0, u, 1 - u)
@@ -171,13 +172,14 @@ def throne():
         flames += heap(pt, st, f, i + 3, i)
         lamps.append((f[0], f[1] - 15, f[2] - 3))
     hollow = st.hollow(planes=((0, -x1), (0, x1), (1, y1), (1, y0)))
-    pt.ambient(0.5, hollow, near=0.3)
+    pt.ambient(0.45, hollow, near=0.12)
     for i, b in enumerate(braz):
         pt.lamp((b[0], b[1] - 4, b[2] - 2), 6.4, fmt(104, 86), i + 1, hollow, curve=1.6, jitter=0.2, skip=("bowl",) if False else ())
     for i, f in enumerate(lamps):
         pt.lamp(f, 5.0, 54, i + 3, hollow, curve=1.6)
     # the window burns behind the throne: it edges the blades and lies on the steps
     pt.lamp((0, wy, 112), 3.0, 70, 5, None, wrap=0.2, skip=("back", "ring"), only=st.mask("ring", "back", "blade", "tframe", "arm", "knob"), curve=1.0)
+    pt.lamp((0, wy + 40, 60), 3.0, 120, 5, None, wrap=0.3, only=st.mask("carpet", "steps", "floor"), curve=1.0, skip=("seat", "arm", "knob", "tback", "tframe", "blade"), whole=0.3)
     pt.level[moon] = np.where(lead, 1.0, 3.3 + 0.9 * (1 - d) + (pane - 0.5) * 0.9)[moon]
     pt.owner[moon] = 5
     pt.level[ban] *= 0.72                              # cloth drinks light

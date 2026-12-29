@@ -239,6 +239,18 @@ class Paint:
         return np.where(self.own >= 0, self.own, s).astype(np.int64)
 
     # ---- growth and wear ----
+    def cracks(self, mask, n, seed, within, steps=(7, 16)):
+        """n cracks that start from a joint somewhere in the box (x0, x1, y0, y1)."""
+        r = rng(seed)
+        x0, x1, y0, y1 = within
+        js, is_ = np.nonzero(mask & self.joint)
+        ok = (is_ >= x0) & (is_ < x1) & (js >= y0) & (js < y1)
+        js, is_ = js[ok], is_[ok]
+        for _ in range(n if len(js) else 0):
+            k = r.randint(len(js))
+            side = 1 if r.uniform() < 0.5 else -1
+            self.crack(is_[k], js[k], r.randint(*steps), r.randint(10 ** 6), (side * r.uniform(0.2, 0.9), 1.0), on=mask)
+
     def moss(self, mask, seed, amount=0.4, size=7.0, drop=2):
         """Moss on the tops of stones and ledges, hanging over the edge in tufts."""
         st, P = self.st, self.st.P
@@ -274,16 +286,16 @@ class Paint:
     def web(self, x, y, size, dx, dy, tone=4.6):
         """A cobweb in a corner: dx and dy, 1 or -1, say which way it spreads."""
         dots = set()
-        for a in np.linspace(0, np.pi / 2, 4):
+        for a in np.linspace(0, np.pi / 2, 3):
             for r in range(size):
                 dots.add((int(round(np.cos(a) * r)), int(round(np.sin(a) * r))))
-        for ring in range(size // 3 + 1, size, 3):
-            for k in range(3):
-                a0, a1 = np.pi / 6 * k, np.pi / 6 * (k + 1)
+        for ring in range(size // 3 + 1, size, 4):
+            for k in range(2):
+                a0, a1 = np.pi / 4 * k, np.pi / 4 * (k + 1)
                 p0, p1 = (np.array([np.cos(a) * ring, np.sin(a) * ring]) for a in (a0, a1))
                 for t in np.linspace(0, 1, ring * 2):
                     q = p0 * (1 - t) + p1 * t
-                    q = q * (1 - 0.16 * np.sin(np.pi * t))
+                    q = q * (1 - 0.12 * np.sin(np.pi * t))
                     dots.add((int(round(q[0])), int(round(q[1]))))
         for i, j in dots:
             px, py = x + dx * i, y + dy * j

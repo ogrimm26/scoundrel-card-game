@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 import numpy as np
 from PIL import Image
 from scenekit import RGB, IDX, TALL, W, H
-from kit import SPRITES, SIZES, light_map
+from kit import SPRITES, SIZES, finish
 import scenes
 
 # Writes src/assets/scenes/*.png and src/scene-data.js. Run from anywhere: python3 -I tools/backgrounds/export.py
@@ -41,7 +41,7 @@ data, report = [], []
 CODES = np.array([((b >> 4) * 17, (b & 15) * 17, 0) for b in range(256)])
 for slug, title, fn in scenes.SCENES:
     pt, st, flames, _ = fn()
-    buf, light = pt.picture(), light_map(pt)
+    buf, light = finish(pt)
     colours = len(np.unique(buf))
     assert colours <= 24, (slug, colours)
     for f in flames:

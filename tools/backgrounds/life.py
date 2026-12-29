@@ -138,8 +138,7 @@ def banner(cloth, right):
     for k in range(6):
         wave = (gy - y0 - along * 0.7 - k * 4) % 24
         f = np.full((H, W), CLEAR, dtype=np.uint8)
-        f[m & (gy > y0 + 5) & (wave < 3)] = IDX["crim"]
-        f[m & (gy > y0 + 5) & (wave < 1)] = IDX["scar"]
+        f[m & (gy > y0 + 5) & (wave < 2)] = IDX["crim"]
         frames.append(f[y0:y1, x0:x1])
     return frames, [x0, y0]
 

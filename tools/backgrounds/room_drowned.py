@@ -70,6 +70,17 @@ def drowned():
             cx = s * (w + 4)
             prof = [(cap - 1, 6.4), (cap + 2, 6.4), (cap + 2.1, 5.2), (cap + 5, 4.2), (cap + 5.1, 5), (cap + 6.5, 5), (cap + 6.6, 3.9), (wy - 6, 3.9), (wy - 5.9, 5), (wy - 3, 5.6), (wy - 2.9, 6.6), (wy + 40, 6.6)]
             st.add(f"pier{i}", turned(cx, z, prof))
+    # roots have come through the vault
+    r = np.random.RandomState(3)
+    for k in range(fmt(9, 6)):
+        x, z = r.uniform(-x1 * 0.9, x1 * 0.9), r.uniform(58, 120)
+        if abs(x) < 16:
+            continue
+        pts = [(x, y0 - 2, z)]
+        for _ in range(r.randint(4, 7)):
+            a, b, c = pts[-1]
+            pts.append((a + r.uniform(-3.5, 3.5), b + r.uniform(5, 9), c))
+        st.add("root", tube(pts, 0.9))
     torches = [(s * (x1 - fmt(24, 20.5)), fmt(-14, -9), fmt(66, 70)) for s in (-1, 1)]
     P = st.P
     X, Y, Z = P
@@ -86,6 +97,7 @@ def drowned():
         cap = fmt(-34, -22) - i * 1.5
         pt.pieces(st.mask(f"rib{i}"), np.floor(np.arctan2(Y - cap, X) / 0.17) + 100 + 200 * (np.abs(st.N[2]) < 0.6), 80 + i, 3.1, 0.5)
         pt.pieces(st.mask(f"pier{i}"), np.where(Y < cap + 5, 0, np.where(Y < cap + 6.5, 1, np.where(Y > wy - 6, 2, 3 + np.floor((Y - cap) / 13)))) + 100 * (X > 0), 85 + i, 3.4, 0.2, flat=False)
+    pt.pieces(st.mask("root"), 0 * X + 1, 89, 2.6, 0, flat=False)
     pt.joints()
     pt.wear(side, ws, 91)
     pt.wear(back, wb, 92)
@@ -108,7 +120,11 @@ def drowned():
     pt.lamp((0, -46, 300), 6.4, 330, 5, None, wrap=0.35, skip=("farwall",), only=(Z > 108) & ~st.mask("farwall"), curve=1.0, whole=0.3, relief=0.3, jitter=0)
     pt.lamp((0, -20, 170), 2.6, 120, 5, None, wrap=0.3, only=Z < 131, curve=1.0)
     m = st.mask("mist")
-    pt.level[m], pt.owner[m] = 5, 5
+    # the mist is palest where the shaft of light stands, and slim far pillars stand before it
+    glare = np.sqrt((X * 0.9) ** 2 + ((Y + fmt(96, 60)) * 0.6) ** 2)
+    pt.level[m], pt.owner[m] = np.where(glare < 44, 5, np.where(glare < 88, 4, 3))[m] + 0.2, 5
+    pillar = m & (np.abs((np.abs(X) + 6) % 34 - 17) < 3.4) & (np.abs(X) > 20)
+    pt.level[pillar] -= 1
     # the cage hangs in the open middle; its chain runs up into the dark
     cx, cy = int(st.cx) - 9, fmt(26, 21)
     for y in range(0, cy):
@@ -124,7 +140,7 @@ def drowned():
     on = rows != "."
     # it is lit from both sides, so its edges are bright and its middle dark
     i = np.arange(rows.shape[1])[None, :] - 9
-    glow = 1.1 + 2.4 * (np.abs(i) / 9.0) ** 1.5 + np.where(rows == "h", 0.8, 0)
+    glow = 1.7 + 2.2 * (np.abs(i) / 9.0) ** 1.5 + np.where(rows == "h", 0.8, 0)
     pt.level[part] = np.where(on, np.broadcast_to(glow, rows.shape), pt.level[part])
     pt.owner[part] = np.where(on, np.where(i < 0, 1, 2), pt.owner[part])
     mirror(pt, st, wy)

@@ -27,10 +27,22 @@ LEVELS = 5   # the same as in src/light.js
 def light_map(pt):
     """One byte a pixel: how much light in steps of a fifth of a band, and in the top three bits whose it is."""
     n = np.clip(np.floor(pt.level * LEVELS + 0.5), 0, 31).astype(np.int64)
+    n = np.where(pt.level <= 0, 0, n)
     # a stone that lies just on a seam would be dithered all over: it goes a step up or down instead
     seam = (n % LEVELS == 0) & (n > 0)
     n = np.where(seam, np.where(pt.level * LEVELS >= n, n + 1, n - 1), n)
     return (n | pt.owner << 5).astype(np.uint8)
+
+
+def finish(pt):
+    """The two pictures of a scene: palette indices and light map. A pixel on its own, unlike all four round it, goes over to them, for
+    a speck is noise and not detail."""
+    buf, light = pt.picture(), light_map(pt)
+    for _ in range(2):
+        lone, _n = lone_pixels(buf * 8 + np.minimum(light & 31, 29) // LEVELS, pt.protect)
+        for d in ((1, 0),):
+            buf, light = (np.where(lone, np.roll(a, d, (0, 1)), a) for a in (buf, light))
+    return buf, light
 
 # A skull as it looks out of a wall. t l r u: its top, sides and underside; b: its face; k: its holes.
 SKULL11 = [
@@ -70,19 +82,21 @@ def candles(pt, st, at, sizes, by, gap=5):
 
 
 def skull(x, y, z, r, turn):
-    """A skull of radius r set at a point. turn: where it looks, 0 at the eye, 90 to the right. Gives the solid and holes(P), true in its sockets and nose."""
+    """A skull of radius r set at a point. turn: where it looks, 0 at the eye, 90 to the right. Gives the solid and holes(P), true in its sockets and nose.
+    Far to the side the eye would see it drawn out sideways, as a wide lens does; it is made that much narrower, so it stays round."""
     a = np.radians(turn)
+    slim = np.cos(np.arctan2(abs(x), z))
     fx, fz, sx, sz = np.sin(a), -np.cos(a), np.cos(a), np.sin(a)
 
     def local(px, py, pz):
-        dx, dz = px - x, pz - z
+        dx, dz = (px - x) / slim, pz - z
         return (dx * sx + dz * sz) / r, (py - y) / r, (dx * fx + dz * fz) / r   # to its left, down, out
 
     def f(px, py, pz):
         u, v, w = local(px, py, pz)
         dome = np.sqrt(u * u + (v * 1.08) ** 2 + (w * 0.95) ** 2) - 1
         q = np.maximum(np.maximum(np.abs(u) - 0.52, np.abs(v - 0.82) - 0.42), np.abs(w - 0.42) - 0.36)
-        return np.minimum(dome, q) * r * 0.9
+        return np.minimum(dome, q) * r * 0.9 * slim
 
     def holes(px, py, pz):
         u, v, w = local(px, py, pz)
