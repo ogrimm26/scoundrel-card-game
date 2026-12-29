@@ -144,7 +144,7 @@ def drowned():
     pt.level[part] = np.where(on, np.broadcast_to(glow, rows.shape), pt.level[part])
     pt.owner[part] = np.where(on, np.where(i < 0, 1, 2), pt.owner[part])
     mirror(pt, st, wy)
-    flames += floats(pt, st, fmt(((150, 188, 1), (322, 181, 2), (206, 206, 3), (394, 214, 4), (76, 222, 3)), ((44, 208, 1), (103, 209, 3), (194, 207, 2), (142, 270, 4))))
+    flames += floats(pt, st, fmt(((150, 188, 1), (322, 181, 2), (206, 206, 3), (394, 214, 4), (76, 222, 3)), ((44, 210, 1), (118, 150, 3), (194, 209, 2), (100, 211, 4))))
     pt.sink()
     pt.dim_top()
     return pt, st, flames, {"cage": (cx, cy)}
