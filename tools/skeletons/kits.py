@@ -31,6 +31,9 @@ class Kit:
     skirt: Art = None
     chest: Art = None
     belt: Art = None
+    strap: Art = None                                # over bare ribs, which show on both sides of it
+    muzzled: bool = False                            # what it wears covers the chin: a jaw that drops would hang loose under it
+    heap: int = 0                                    # its heap lies this many columns further right
     sleeve: tuple = (BONE, BONE)
     thick: float = 3
     hands: tuple = (bones.HAND_L, bones.HAND_R)
@@ -187,15 +190,28 @@ PAN = art(4, 2, """
     ..........uuuuuuuuuuuuuuuuuuuu....
     """)
 
-STRAP = art(18, 25, """
-    ........tTu.
+SCARF = art(13, 22, """
+    ....RRrrrrrrrrrrcc....
+    ..RRRrrrrrrrrrrrrrcc..
+    .RRrrrrrcccccccrrrrcc.
+    .Rrrc............crrc.
+    ..rc..............cc..
+    """)
+STRAP = art(18, 26, """
     .......tTu..
     ......tTu...
-    .....tYGk...
+    .....tTu....
     ....tTu.....
     ...tTu......
     ..tTu.......
     .tTu........
+    tTu.........
+    """)
+CLOUT = art(18, 34, """
+    tTTTTyGTTTTu
+    .RRrrrrrrrc.
+    .RRrrrrrrcc.
+    ..RrrrRrrc..
     """)
 
 # ---- 5: a hood, a leather jerkin and the lid of a barrel ----
@@ -336,11 +352,10 @@ QUILT_PADS = (art(11, 23, """
 
 # ---- 7: a pointed helmet with its mail, a breastplate ----
 
-BASCINET = art(10, 1, """
+BASCINET = art(10, 2, """
     ..............S.............
     ............SSSs............
     ...........SS*Ssd...........
-    ..........SS*SSssd..........
     .........SS*SSSsssd.........
     ........SS**SSSssssd........
     .......SS**SSSSsssssd.......
@@ -459,7 +474,7 @@ SPAULDERS = (art(12, 22, """
 
 # ---- 9: a closed helmet with a plume, full plate ----
 
-PLUME_9 = art(4, 1, """
+PLUME_9 = art(4, 2, """
     ...........EEEEEEE.........
     .......EEEEERRRRRRRR.......
     .....EERRRRRRRRRRRRRRr.....
@@ -793,7 +808,7 @@ SLIPPERS = (art(17, 37, """
 
 # ---- K: horns, blued plate, a wolf on his shoulders ----
 
-HORN_L = art(8, 1, """
+HORN_L = art(8, 2, """
     ...WW.........
     ..WWb.........
     .WWbb.........
@@ -807,13 +822,16 @@ HORN_L = art(8, 1, """
     ....bbbbgggyyG
     ......ggggqkkG
     """)
-HORN_R = art(26, 7, """
-    ........b..
-    ......gbgg.
-    .....bbbgg.
-    .Yybbbbggq.
-    yyGbggggq..
-    yGGggqqq...
+HORN_R = art(28, 2, """
+    ...bb.
+    ..Wbb.
+    ..Wbbg
+    .WWbbg
+    .Wbbbg
+    .Wbbbg
+    .Wbbgg
+    .yYyGk
+    ..GGk.
     """)
 GREATHELM = art(10, 3, """
     ...........AyGB.............
@@ -1003,32 +1021,31 @@ def nicked(i, n, body, tip):
     return tip[i - (n - len(tip))] if i >= n - len(tip) else body
 
 
-KNIFE = arms.slanted(7, lambda i: nicked(i, 7, "SSsd", ["SSs", "*S"]), {(-1, -2): "G", (0, -1): "y", (1, 0): "G", (2, 1): "k", (-1, -1): "G", (0, 0): "G", (1, 1): "k"}, "TtT")
-RUSTY = arms.slanted(11, lambda i: "SSsd" if i not in (4, 8) else ".Ssd" if i == 4 else "SSs." if i == 8 else "", {
+POINT = ["SSs", "*S", "*"]                                      # how a blade ends: three pixels, two, one
+KNIFE = arms.slanted(8, lambda i: nicked(i, 8, "SSsd", POINT), {(-1, -2): "G", (0, -1): "y", (1, 0): "G", (2, 1): "k", (-1, -1): "G", (0, 0): "G", (1, 1): "k"}, "TtT")
+RUSTY = arms.slanted(10, lambda i: nicked(i, 10, "SSsd" if i != 4 else ".Ssd", POINT), {
     (-2, -3): "s", (-1, -2): "S", (0, -1): "s", (1, 0): "d", (2, 1): "d", (3, 2): "V", (-1, -1): "d", (0, 0): "d", (1, 1): "V"}, "duTu")
-ARMING = arms.slanted(11, lambda i: nicked(i, 11, "SSsd", ["SSs", "*S"]), {
+ARMING = arms.slanted(10, lambda i: nicked(i, 10, "SSsd", POINT), {
     (-3, -3): "S", (-2, -2): "S", (-1, -1): "s", (0, 0): "s", (1, 1): "d", (2, 2): "d", (3, 3): "d", (-2, -3): "s", (-1, -2): "s", (0, -1): "d", (1, 0): "d", (2, 1): "V", (3, 2): "V"}, "sdrRr")
-
-
-BRASS = arms.slanted(11, lambda i: nicked(i, 11, "S*sd", ["SSs", "*S"]), {
+BRASS = arms.slanted(10, lambda i: nicked(i, 10, "S*sd", POINT), {
     (-3, -3): "Y", (-2, -2): "y", (-1, -1): "y", (0, 0): "y", (1, 1): "G", (2, 2): "G", (3, 3): "k", (-1, -2): "Y", (0, -1): "y", (1, 0): "G", (2, 1): "G"}, "yGTut")
-FALCHION = arms.slanted(11, lambda i: nicked(i, 11, "SSsd" if i < 4 else "SS*sd", ["SSSsd", ".SSs", ".*S"]), {
+FALCHION = arms.slanted(10, lambda i: nicked(i, 10, "SSsd" if i < 3 else "SS*sd", ["SSSs", "SSs", "*"]), {
     (-2, -3): "S", (-1, -2): "S", (0, -1): "s", (1, 0): "s", (2, 1): "d", (-1, -1): "s", (0, 0): "d", (1, 1): "d", (2, 2): "V", (3, 2): "V"}, "sduTu")
-KNIGHTLY = arms.slanted(11, lambda i: "rRrc" if i == 0 else nicked(i, 11, "S*dsd", ["SS*sd", ".S*s", "..*"]), {
+KNIGHTLY = arms.slanted(10, lambda i: "rRrc" if i == 0 else nicked(i, 10, "S*dsd", ["SS*s", *POINT]), {
     (-4, -4): "Y", (-3, -3): "Y", (-2, -2): "y", (-1, -1): "y", (0, 0): "E", (1, 1): "G", (2, 2): "G", (3, 3): "G", (4, 4): "k", (-3, -4): "y", (-1, -2): "Y", (0, -1): "y", (1, 0): "G",
     (2, 1): "G", (4, 3): "k"}, "YGrRr")
 KNIFE_E = arms.level(7, "Ssd", ["Ss.", "*.."], ("y.", "Gy", "Gk", "k."), "tT")
-RUSTY_E = arms.level(12, "Ssd", ["Ss.", "*.."], ("s.", "S.", "sd", "dV", "V."), "duT")
-ARMING_E = arms.level(12, "Ssd", ["Ss.", "*.."], ("s.", "S.", "Ss", "sd", "dV", "d."), "srR")
-BRASS_E = arms.level(12, "S*d", ["Ss.", "*.."], ("Y.", "yY", "yy", "GG", "G.", "k."), "tyG")
-FALCHION_E = arms.level(12, "SSsd", ["SSsd", ".Ss.", "..*."], ("S.", "Ss", "sd", "dd", "V."), "suT")
-KNIGHTLY_E = arms.level(13, "S*dsd", ["S*sd.", ".S*s.", "..*.."], ("Y.", "Y.", "yY", "yE", "GG", "G.", "k."), "YrR")
+RUSTY_E = arms.level(12, "Ssd", ["Ssd", ".s."], ("s.", "S.", "sd", "dV", "V."), "duT")
+ARMING_E = arms.level(12, "Ssd", ["Ssd", ".*."], ("s.", "S.", "Ss", "sd", "dV", "d."), "srR")
+BRASS_E = arms.level(12, "S*d", ["Ssd", ".*."], ("Y.", "yY", "yy", "GG", "G.", "k."), "tyG")
+FALCHION_E = arms.level(12, "SSsd", ["SSsd", "SSs.", ".*.."], ("S.", "Ss", "sd", "dd", "V."), "suT")
+KNIGHTLY_E = arms.level(13, "S*dsd", [".S*s.", "..*.."], ("Y.", "Y.", "yY", "yE", "GG", "G.", "k."), "YrR")
 
 
 def sword(ne, e):
     """A one-handed blade: up and to the right at rest, down to the left at the end of its cut, level on its way back."""
     ways = {"": ne.art(), "sw": ne.across().art(), "e": e.art()}
-    return lambda pose: [ways[pose.point].moved(*arms.grip(pose))]
+    return lambda pose: [ways[pose.point].moved(*arms.grip(pose))] if pose.point in ways else []
 
 
 WINGED = arms.pole("""
@@ -1084,15 +1101,15 @@ PARTISAN = arms.pole("""
     """, 5)
 HALBERD = arms.pole("""
     ....SS........
-    ....Ss........
-    ...S*sd.......
-    ...S*sd...S...
-    ...S*sd..SSs..
-    .S..Ss..SSSsd.
-    SSsyyGGASSSssd
-    dSSsyGAASSSssd
-    .dsyyGGAASSssd
-    .d..Ss.BASSssd
+    ....*s........
+    ....*s........
+    ....*s....S...
+    ....*s...SSs..
+    ....*d..SSSsd.
+    ...yyGGASSSssd
+    ...yyGAASSSssd
+    ...yyGGAASSssd
+    ....Ss.BASSssd
     ....yG..BASsd.
     ....yG...Bsd..
     ....yG....d...
@@ -1164,23 +1181,23 @@ def greatsword(p):
 CLOAK = {"top": 23, "hem": 37, "left": (13, 11), "right": (34, 36), "tones": "ERrc", "rags": (0, 0, 1, 2, 1, 0, 0, 1)}
 
 KITS = {
-    2: Kit(2, always(HOOD_TORN), collar=RAG_COLLAR, belt=ROPE, weapon=sword(KNIFE, KNIFE_E)),
+    2: Kit(2, always(HOOD_TORN), collar=RAG_COLLAR, belt=ROPE, muzzled=True, weapon=sword(KNIFE, KNIFE_E)),
     3: Kit(3, always(KERCHIEF), cape=CLOAK, collar=CLOAK_TOP, belt=ROPE, weapon=sword(KNIFE, KNIFE_E)),
-    4: Kit(4, always(PAN), cape=CLOAK, collar=RAG_COLLAR, belt=ROPE, chest=STRAP, shoulders=(LEATHER_PADS[1],), weapon=sword(RUSTY, RUSTY_E)),
-    5: Kit(5, always(HOOD), cape=CLOAK, chest=JERKIN, skirt=JERKIN_SKIRT, shoulders=LEATHER_PADS, shield=LID, legs=(BOOT_L, BOOT_R), weapon=sword(RUSTY, RUSTY_E)),
-    6: Kit(6, always(COIF, KETTLE), chest=QUILT, skirt=QUILT_SKIRT, shoulders=QUILT_PADS, sleeve=("RRr", "Wbg"), legs=(BOOT_L, BOOT_R), weapon=sword(ARMING, ARMING_E)),
+    4: Kit(4, always(PAN), cape=CLOAK, collar=SCARF, belt=CLOUT, strap=STRAP, shoulders=(LEATHER_PADS[1],), heap=2, weapon=sword(RUSTY, RUSTY_E)),
+    5: Kit(5, always(HOOD), cape=CLOAK, chest=JERKIN, skirt=JERKIN_SKIRT, shoulders=LEATHER_PADS, shield=LID, legs=(BOOT_L, BOOT_R), muzzled=True, weapon=sword(RUSTY, RUSTY_E)),
+    6: Kit(6, always(COIF, KETTLE), chest=QUILT, skirt=QUILT_SKIRT, shoulders=QUILT_PADS, sleeve=("RRr", "Wbg"), legs=(BOOT_L, BOOT_R), muzzled=True, weapon=sword(ARMING, ARMING_E)),
     7: Kit(7, always(BASCINET), collar=AVENTAIL, chest=PLATE, skirt=SURCOAT, sleeve=("RRr", "Ssd"), hands=(GLOVE_L, GLOVE_R), legs=(BOOT_L, BOOT_R), weapon=sword(BRASS, BRASS_E)),
     8: Kit(8, always(SALLET), chest=PLATE, skirt=FAULDS, shoulders=SPAULDERS, sleeve=("sdV", "Ssd"), hands=(GLOVE_L, GLOVE_R), legs=(GREAVE_L, GREAVE_R), far=0,
            shield=SHIELD, collar=GORGET, weapon=sword(FALCHION, FALCHION_E)),
     9: Kit(9, always(ARMET), behind_head=always(PLUME_9), cape=CLOAK, chest=PLATE, skirt=FAULDS, shoulders=PAULDRONS, sleeve=("sdV", "Ssd"), hands=(GLOVE_L, GLOVE_R),
-           legs=(GREAVE_L, GREAVE_R), far=0, collar=GORGET, weapon=sword(KNIGHTLY, KNIGHTLY_E)),
+           legs=(GREAVE_L, GREAVE_R), far=0, collar=GORGET, muzzled=True, heap=2, weapon=sword(KNIGHTLY, KNIGHTLY_E)),
     10: Kit(10, always(CASSIS), behind_head=always(crest()), cape=dict(CLOAK, hem=40, left=(13, 9), right=(34, 38)), chest=CUIRASS, skirt=STRIPS, shoulders=STRIP_PADS, sleeve=("RRr", "Wbg"),
             legs=SANDALS, weapon=spear(WINGED)),
     11: Kit(11, always(CAP), behind_head=always(WING_L, WING_R), cape=dict(CLOAK, hem=41, left=(13, 9), right=(34, 38), tones="ijJ%"), chest=COAT, skirt=COAT_SKIRT, collar=FUR,
-            sleeve=("jjJ", "tTu"), legs=(BOOT_L, BOOT_R), weapon=spear(GLAIVE)),
+            sleeve=("jjJ", "tTu"), legs=(BOOT_L, BOOT_R), heap=1, weapon=spear(GLAIVE)),
     12: Kit(12, always(CIRCLET, PEARLS), behind=always(FAN), chest=BODICE, skirt=GOWN, sleeve=("ERr", "Wbg"), legs=SLIPPERS, far=0, weapon=spear(PARTISAN)),
-    13: Kit(13, always(BEVOR, GREATHELM), behind_head=always(HORN_L, HORN_R), cape=dict(CLOAK, hem=43, left=(12, 7), right=(35, 41), tones="RrcC".replace("C", "%")), chest=DARK_PLATE, skirt=DARK_FAULDS,
-            shoulders=DARK_PADS, sleeve=("ABD", "ABD"), hands=dyed((GLOVE_L, GLOVE_R), "SAsBdD*S"), legs=DARK_GREAVES, far=0, weapon=spear(HALBERD)),
+    13: Kit(13, always(BEVOR, GREATHELM, HORN_R), behind_head=always(HORN_L), cape=dict(CLOAK, hem=43, left=(12, 7), right=(35, 41), tones="RrcC".replace("C", "%")), chest=DARK_PLATE, skirt=DARK_FAULDS,
+            shoulders=DARK_PADS, sleeve=("ABD", "ABD"), hands=dyed((GLOVE_L, GLOVE_R), "SAsBdD*S"), legs=DARK_GREAVES, far=0, muzzled=True, weapon=spear(HALBERD)),
     14: Kit(14, always(VEIL, CROWN), cape=dict(CLOAK, hem=44, left=(12, 4), right=(35, 44), tones="ERrc"), chest=TYRANT_PLATE, skirt=TYRANT_FAULDS, shoulders=TYRANT_PADS, collar=ERMINE, mantled=True,
             sleeve=("lVv", "yGk"), hands=dyed((GLOVE_L, GLOVE_R), "SysGdk*Y"), legs=dyed(DARK_GREAVES, "AlBVDv*WSL"), far=0, weapon=greatsword(TYRANT_SWORD)),
 }

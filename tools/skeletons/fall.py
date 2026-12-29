@@ -27,6 +27,9 @@ PATHS = {
 }
 # The skull, and how far its helmet is from it: up and down again as it lands, and then askew.
 SKULL = {4: (0, -1, 0), 5: (0, 1, 0), 6: (-1, 6, 3), 7: (-2, 11, 5), 8: (-3, 16, 0), 9: (-4, 12, -4), 10: (-4, 15, -13), 11: (-4, 15, -5), 12: (-4, 15, -9)}
+# A sword: its middle, and how far it points down from level. Your strike leaves it low on the left (attack.py), and a skeleton
+# that never got to strike holds it high on the right: from both it comes to the middle, point down, by frame 5.
+SWORD = {4: (36, 33, 22), 5: (26, 36, 68), 6: (33, 39, 30)}
 HELM = {4: (0, 0, 0), 5: (0, -1, 0), 6: (0, -2, 0), 7: (0, -2, 0), 8: (0, 1, 0), 9: (0, -3, 3), 10: (0, 0, 0), 11: (-1, 1, -6), 12: (-1, 1, -5)}
 
 
@@ -78,7 +81,8 @@ def rags(kit):
 
 
 def weapon(kit, kind, frame):
-    """What it held: a spear slides down behind it, a sword drops at its side, and the tyrant's comes down before him."""
+    """What it held: a spear slides down behind it, a sword drops on its point
+    and topples over to the right, and the tyrant's comes down before him."""
     rest = REST[kind]
     if kind == "spear":                              # it slides away under its own weight and comes to lean on the heap
         foot, turn = {4: (35, 6), 5: (31, 19), 6: (23, 36), 7: (15, 50), 8: (11, 57), 9: (10, 53)}.get(frame, (10, 56))
@@ -90,25 +94,25 @@ def weapon(kit, kind, frame):
             return kit.weapon(rest.but(point="w", at=(36, 43 - (frame == 8))))[0]
         x, y, _ = between({4: (35, 26, 0), 5: (30, 31, 0), 6: (25, 38, 0)}, frame)
         return placed(piece, (x, y, turn))
-    turn = {4: 6, 5: 22, 6: 40}.get(frame)
-    if turn is None:
-        return kit.weapon(rest.but(point="e", at=(32, 44 - (frame == 8))))[0]
-    x, y, _ = between({4: (41, 29, 0), 5: (41, 34, 0), 6: (40, 40, 0)}, frame)
-    return placed(kit.weapon(rest)[0], (x, y, turn))
+    piece = kit.weapon(rest.but(point="e"))[0]
+    if frame in SWORD:
+        return placed(piece, SWORD[frame])
+    return piece.moved(46 - piece.x - piece.a.shape[1], 46 - piece.y - piece.a.shape[0] - (frame == 8))
 
 
 def dust(c, frame):
     """Knocked up on both sides as the skull lands."""
-    for x, y, k in {8: ((3, 41, "L"), (4, 40, "l"), (2, 42, "l"), (44, 41, "l"), (43, 40, "L"), (45, 42, "q")),
-                    9: ((1, 39, "l"), (3, 38, "L"), (45, 39, "l"), (43, 37, "q"))}.get(frame, ()):
+    for x, y, k in {8: ((4, 41, "L"), (5, 40, "l"), (3, 42, "l"), (43, 41, "l"), (42, 40, "L"), (44, 42, "q")),
+                    9: ((2, 39, "l"), (4, 38, "L"), (44, 39, "l"), (42, 37, "q"))}.get(frame, ()):
         c.under(art(x - 1, y, k * 3)).under(art(x, y - 1, k)).under(art(x, y + 1, k))
 
 
 def heap(kit, kind, frame):
     c = Canvas()
     held = weapon(kit, kind, frame)
+    aside = min(kit.heap, max(0, frame - 4))         # the weapon stays where it is, for it reaches the other edge
     if kind == "spear":
-        c.lay(held)
+        c.lay(held, -aside)
     if kit.behind:
         for piece in kit.behind(Pose()):
             c.lay(placed(piece, between(PATHS["fan"], frame)))
@@ -127,6 +131,8 @@ def heap(kit, kind, frame):
             c.lay(placed(piece, between(PATHS["skirt"], frame)), cast=OVER)
     c.lay(placed(arm(kit, True), between(PATHS["arm_r"], frame)), cast=OVER)
     trunk = Canvas().lay(bones.RIBS)
+    if kit.strap:
+        trunk.lay(kit.strap, rim="")
     for piece in (kit.chest, kit.belt):
         if piece:
             trunk.lay(piece)
@@ -140,23 +146,31 @@ def heap(kit, kind, frame):
     if kit.shield:
         c.lay(placed(kit.shield, between(PATHS["shield"], frame)), cast=OVER)
     if kind not in ("spear", "greatsword"):
-        c.lay(held, cast=OVER)
+        c.lay(held, -aside, cast=OVER)
     dust(c, frame)
     x, y, turn = between(SKULL, frame)
     head(c, kit, Pose(look="dead", jaw="gape" if frame < 8 or frame == 9 else "", tilt=turn), round(x), round(y), between(HELM, frame), cast=((0, 1), (1, 1), (1, 2)))
     if kind == "greatsword":
         c.lay(held, cast=((0, 1),))
+    c.a = np.roll(c.a, aside, 1)
     return c.ink().picture()
+
+
+def shock(kind):
+    return REST[kind].but(head=(2, -1), body=(1, -1), look="dead", jaw="gape", wind=(0, 1, 1, 0), lee=(0, 1, 1, 0))
 
 
 def frames(kit, kind):
     rest = REST[kind]
-    shock = rest.but(head=(2, -1), body=(1, -1), look="dead", jaw="gape", wind=(0, 1, 1, 0), lee=(0, 1, 1, 0))
     white = struck(draw(kit, rest.but(look="dead")).picture())
-    out = [white, draw(kit, shock).picture(), draw(kit, rest.but(head=(1, 0), look="dead")).picture(),
+    out = [white, draw(kit, shock(kind)).picture(), draw(kit, rest.but(head=(1, 0), look="dead")).picture(),
            draw(kit, rest.but(head=(0, -1), look="dead", jaw="gape", hips=(0, 1), knee=1)).picture()]
     return out + [heap(kit, kind, f) for f in range(4, LAST + 1)]
 
 
-def short(long):
-    return [long[f] for f in SHORT]
+def short(kit, kind, long):
+    """The short death. It has no time for a frame of letting go, so a sword has slipped from the hand by its second."""
+    out = [long[f] for f in SHORT]
+    if kind not in ("spear", "greatsword"):
+        out[1] = draw(kit, shock(kind).but(point="gone"), (weapon(kit, kind, 4), OVER)).picture()
+    return out

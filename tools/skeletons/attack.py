@@ -5,18 +5,19 @@ import numpy as np
 from figure import Pose, draw
 from rig import AT, Art, struck
 
-REST = {"dagger": Pose(), "sword": Pose(), "soldier": Pose(), "spear": Pose(rh=(36, 33)), "greatsword": Pose(rh=(37, 33))}
+REST = {"dagger": Pose(), "sword": Pose(rh=(33, 34)), "soldier": Pose(rh=(33, 34)), "spear": Pose(rh=(36, 33)), "greatsword": Pose(rh=(37, 33))}
 
 
 def cut(kind):
     """Dagger and swords: raised over the shoulder, down across the body, and back."""
     rest = REST[kind]
+    up, high, low = ((36, 19), (35, 18), (20, 34)) if kind == "dagger" else ((34, 21), (34, 19), (21, 33))   # a sword's hand, so that its point keeps inside the cell
     return [
         rest,
-        rest.but(head=(1, 0), body=(1, 1), hips=(0, 1), knee=1, lh=(17, 33), rh=(36, 19), re=1, over=True, look="angry", wind=(0, 0, 1, 1), lee=(0, 1, 1, 0), sway=-1),
-        rest.but(head=(2, -1), body=(1, -1), hips=(0, -1), lh=(16, 32), rh=(35, 18), re=1, over=True, look="anger", wind=(0, 1, 2, 1), lee=(1, 1, 1, 1), sway=0),
+        rest.but(head=(1, 0), body=(1, 1), hips=(0, 1), knee=1, lh=(17, 33), rh=up, re=1, over=True, look="angry", wind=(0, 0, 1, 1), lee=(0, 1, 1, 0), sway=-1),
+        rest.but(head=(2, -1), body=(1, -1), hips=(0, -1), lh=(16, 32), rh=high, re=1, over=True, look="anger", wind=(0, 1, 2, 1), lee=(1, 1, 1, 1), sway=0),
         rest.but(head=(-2, 3), body=(-1, 3), hips=(0, 2), knee=1, lh=(11, 27), rh=(25, 30), point="sw", hot=True, look="angry", wind=(0, 0, 0, 0), lee=(1, 2, 3, 3), sway=2),
-        rest.but(head=(-2, 3), body=(-2, 3), hips=(0, 2), knee=1, lh=(11, 26), rh=(20, 34), point="sw", look="angry", wind=(0, 1, 1, 0), lee=(0, 1, 2, 3), sway=1),
+        rest.but(head=(-2, 3), body=(-2, 3), hips=(0, 2), knee=1, lh=(11, 26), rh=low, point="sw", look="angry", wind=(0, 1, 1, 0), lee=(0, 1, 2, 3), sway=1),
         rest.but(head=(-1, 1), body=(0, 1), hips=(0, 1), knee=1, lh=(15, 34), rh=(28, 34), point="e", look="half", wind=(0, 0, 1, 1), lee=(0, 0, 0, 1)),
         rest.but(body=(0, 0), look="calm", wind=(0, 0, 0, 1)),
         rest,
@@ -27,11 +28,11 @@ def thrust():
     """The spears: levelled, drawn back, driven home to the right, and stood on the ground again."""
     rest = REST["spear"]
     low = {"point": "e", "le": 1, "re": -1}
-    tilted = rest.but(head=(0, -1), body=(0, -1), lh=(23, 35), rh=(30, 28), point="ne", look="angry", wind=(0, 1, 1, 0), lee=(0, 1, 1, 0), extra={"both": True, "slide": 10, "from": 22})
+    tilted = rest.but(head=(0, -1), body=(0, -1), lh=(23, 35), rh=(30, 28), point="ne", look="angry", wind=(0, 1, 1, 0), lee=(0, 1, 1, 0), extra={"both": True, "slide": 9, "from": 22})
     back = rest.but(head=(-1, 1), body=(-1, 1), hips=(0, 1), knee=1, lh=(17, 35), rh=(25, 34), look="anger", wind=(0, 1, 1, 0), lee=(0, 0, 1, 2),
-                    extra={"both": True, "slide": -19, "from": 14}, **low)
-    out = rest.but(head=(1, 1), body=(1, 1), hips=(1, 2), knee=1, lh=(23, 35), rh=(31, 34), look="angry", wind=(0, 1, 2, 2), extra={"both": True, "slide": -19, "from": 20}, **low)
-    home = out.but(head=(2, 1), body=(2, 1), wind=(0, 1, 3, 3), hot=True, extra={"both": True, "slide": -17, "from": 20})
+                    extra={"both": True, "slide": -18, "from": 14}, **low)
+    out = rest.but(head=(1, 1), body=(1, 1), hips=(1, 2), knee=1, lh=(23, 35), rh=(31, 34), look="angry", wind=(0, 1, 2, 2), extra={"both": True, "slide": -18, "from": 20}, **low)
+    home = out.but(head=(2, 1), body=(2, 1), wind=(0, 1, 3, 3), hot=True, extra={"both": True, "slide": -16, "from": 20})
     return [rest, tilted, back, out, home, home.but(hot=False, wind=(0, 1, 2, 4)), back.but(head=(-1, 0), body=(-1, 0), look="angry"),
             tilted.but(look="calm"), rest.but(head=(0, -1), body=(0, -1), lift=1, rh=(36, 32), wind=(0, 0, 1, 1)), rest]
 

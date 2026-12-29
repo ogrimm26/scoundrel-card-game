@@ -48,10 +48,12 @@ def level(n, body, tip, guard, pommel):
     p = Plot()
     for i, k in enumerate(pommel):
         p.put(i - len(pommel) - 1, 0, k)
+    for i in range(-1, 2):                                    # the grip, seen when no hand is on it
+        p.put(i, 0, pommel[-1])
     for i in range(n):
         keys = tip[i - (n - len(tip))] if i >= n - len(tip) else body
         for j, k in enumerate(keys):
-            p.put(i + 4, j - 1, k)
+            p.put(i + 4, j - (len(keys) - 1) // 2, k)
     for j, row in enumerate(guard):
         for i, k in enumerate(row):
             p.put(i + 2, j - len(guard) // 2, k)
@@ -72,7 +74,7 @@ def slanted(n, body, guard, grip, start=2):
     return p
 
 
-def pole(head, middle, foot="Yk", length=44, top=2):
+def pole(head, middle, foot="Yk", length=43, top=3):
     """A spear standing on the ground beside its bearer: a head drawn about its two middle columns, and an oak shaft."""
     p = Plot()
     rows = [r.strip() for r in head.strip().split("\n")]

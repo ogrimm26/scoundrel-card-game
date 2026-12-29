@@ -79,9 +79,12 @@ def head(c, kit, pose, dx, dy, helm=(0, 0, 0), cast=()):
     """Skull, face and helmet, dx and dy from where they are at rest and put on one side by pose.tilt. The eyes keep their
     shape however it leans. helm: where the helmet is on the skull, if not where it belongs: columns, rows and degrees."""
     hx, hy, askew = round(helm[0]), round(helm[1]), helm[2]
+    if kit.muzzled:
+        hy = max(0, hy)                              # it holds the chin, so it cannot hop off the skull
     for piece in kit.behind_head(pose) if kit.behind_head else ():
         c.lay(turned(piece, pose.tilt + askew, NECK), dx + hx, dy + hy, cast=cast)
-    c.lay(turned(bones.JAWS[pose.jaw], pose.tilt, NECK), dx, dy, cast=cast)
+    jaw = "" if kit.muzzled and pose.jaw == "gape" else pose.jaw
+    c.lay(turned(bones.JAWS[jaw], pose.tilt, NECK), dx, dy, cast=cast)
     for x, eye in zip((19.5, 27.5), bones.eyes(kit.rank, pose.look)):
         ex, ey = turning(x, 15, pose.tilt)
         c.lay(eye, dx + ex, dy + ey, rim="")
@@ -89,7 +92,8 @@ def head(c, kit, pose, dx, dy, helm=(0, 0, 0), cast=()):
         c.lay(turned(piece, pose.tilt + askew, NECK), dx + hx, dy + hy, cast=((0, 1),))
 
 
-def draw(kit, pose):
+def draw(kit, pose, dropped=None):
+    """The whole figure. dropped: a weapon that has left the hand, and its shadow."""
     c = Canvas()
     bx, by = pose.body
     hx, hy = pose.hips
@@ -108,6 +112,8 @@ def draw(kit, pose):
     c.lay(bones.RIBS_WIDE if pose.wide else bones.RIBS, bx, by)
     if kit.chest:
         c.lay(kit.chest, bx, by, cast=OVER)
+    if kit.strap:
+        c.lay(kit.strap, bx, by, rim="")
     if kit.belt:
         c.lay(kit.belt, hx, hy, cast=((0, 1),))
     # the arms hang from the shoulders, under the plates that cover those
@@ -144,4 +150,6 @@ def draw(kit, pose):
     if pose.over:
         c.lay(bones.limb(elbow, pose.rh, fore, kit.thick), cast=OVER)
     weapon()
+    if dropped:
+        c.lay(dropped[0], cast=dropped[1])
     return c.ink()
