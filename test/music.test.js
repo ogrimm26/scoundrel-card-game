@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { midiOf, readVoice, readPart, nextPart } from "../src/music/notes.js";
 import { INSTRUMENTS, renderNote, recordingOf, exact } from "../src/music/instruments.js";
 import { SONGS, MOTIF, ANSWER } from "../src/music/songs.js";
-import { TUNES } from "../src/sounds/world.js";
+import { TUNES, SONG_BEATS } from "../src/sounds/world.js";
 import { TRACKS, drawTrack, areasOf, musicEnabled, setMusicEnabled } from "../src/music.js";
 
 const seconds = (song, parts) => parts.reduce((s, p) => s + readPart(song, p).seconds, 0);
@@ -35,26 +35,44 @@ const pitched = (song, voice) => !exact(song.voices[voice].play);
 // A step of D minor's scale, whether it is raised or not.
 const step = (note) => Math.floor((note - 2) / 12) * 7 + { 0: 0, 1: 0, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4, 8: 5, 9: 5, 10: 6, 11: 6 }[(note - 2) % 12];
 const steps = (line) => line.slice(1).map((n, i) => step(n.midi) - step(line[i].midi));
-const CROUCH_POUNCE_SLINK = [-2, 5, -1, -2, -1];
-// Where the motif starts in a line of single notes, the right way up or in a mirror: two short, a long one on the beat, a short one, and a long one to land on.
+const ASKS = [-2, 5, -4, 1], COMES_HOME = [-2, 5, -5, 1];   // a third down, a sixth up, then down to a step under where it lands
+// Where the motif starts in a line of single notes, the right way up or in a mirror: long and short, long and short, and a long one to land on, from a beat.
 function motifs(line, beats) {
   const found = [];
-  for (let i = 0; i + 6 <= line.length; i++) {
-    const six = line.slice(i, i + 6), shape = steps(six), gap = six.slice(1).map((n, k) => n.at - six[k].at);
-    const same = CROUCH_POUNCE_SLINK.every((s, k) => s === shape[k]) || CROUCH_POUNCE_SLINK.every((s, k) => s === -shape[k]);
-    if (same && gap[0] === gap[1] && gap[2] >= 1.8 * gap[1] && gap[3] < gap[2] && six[5].len > gap[3] && six[2].at % beats === 0) found.push(six[0].at);
+  for (let i = 0; i + 5 <= line.length; i++) {
+    const five = line.slice(i, i + 5), shape = steps(five), gap = five.slice(1).map((n, k) => n.at - five[k].at);
+    const same = [ASKS, COMES_HOME].some((s) => [1, -1].some((way) => s.every((d, k) => d === way * shape[k])));
+    if (same && gap[0] >= 1.5 * gap[1] && gap[2] >= 1.3 * gap[3] && five[4].len >= 0.9 * gap[2] && five[0].at % beats === 0) found.push(five[0].at);
   }
   return found;
 }
 const lines = (song, round) => Object.keys(song.voices).filter((v) => pitched(song, v)).map((v) => round.flatMap((p) => p.notes.filter((n) => n.voice === v)).sort((a, b) => a.at - b.at || b.midi - a.midi).filter((n, i, all) => !i || n.at > all[i - 1].at));
 
-test("the motif is one crouch, one pounce and one way home, and its answer is the same a step lower", () => {
-  const [ask, answer] = [MOTIF, ANSWER].map((text) => readVoice(text, 6, 1));
-  for (const line of [ask, answer]) assert.deepEqual(steps(line), CROUCH_POUNCE_SLINK);
+test("the motif is a crouch, a pounce and a landing, in a limp, and its answer is the same a step lower", () => {
+  const [ask, answer] = [MOTIF, ANSWER].map((text) => readVoice(text, 3, 2));
+  for (const line of [ask, answer]) assert.deepEqual(steps(line), ASKS);
   assert.deepEqual(ask.map((n) => [n.at, n.len]), answer.map((n) => [n.at, n.len]));
+  assert.deepEqual(ask.map((n) => n.at), [0, 1, 1.5, 2.5, 3], "two in a bar of three");
+  assert.ok(ask[2].vel > ask[0].vel, "it leans on the pounce");
   assert.ok(ask.every((n, i) => step(answer[i].midi) === step(n.midi) - 1));
-  assert.equal(ask.at(-1).midi % 12, 4, "it asks on E");
-  assert.equal(answer.at(-1).midi % 12, 2, "and is answered on D");
+  assert.deepEqual([ask, answer].map((line) => line.at(-1).midi % 12), [5, 4], "it lands on F, and asks on E");
+});
+
+// The first motif this music had turned out to be the opening of Dark Eyes, a waltz everybody knows: here it is, so that nobody writes it again.
+test("it is not Dark Eyes: another rhythm, other notes on the beat, and its way down is in none of the songs", () => {
+  const theirs = readVoice("-:2 e5:1/2 f5:1/2 | bb5:3/2 a5:1/2 f5:1 | e5:2 d5:1/2 e5:1/2 | a5:3/2 g5:1/2 e5:1 | d5:3", 3, 5).map((n) => ({ ...n, at: n.at - 3 }));
+  const ours = readVoice(`${MOTIF} | ${ANSWER}`, 3, 4), at = (line, t) => line.find((n) => n.at === t)?.midi;
+  // Wherever the two are laid over each other, and whatever key either is in, fewer than half of their notes fall together on the same pitch.
+  for (let shift = -12; shift <= 12; shift += 0.5) for (let key = -12; key <= 12; key++) {
+    const shared = ours.filter((n) => at(theirs, n.at + shift) === n.midi + key).length;
+    assert.ok(shared < ours.length / 2, `${shared} notes in common, ${shift} beats and ${key} semitones apart`);
+  }
+  for (const bar of [0, 3, 6, 9]) assert.notEqual(at(ours, bar), at(theirs, bar), `the first beat of bar ${bar / 3 + 1}`);
+  // A long note on the first beat, a short step down, a third down and a step down: that is how anybody would know it.
+  for (const song of Object.values(SONGS)) for (const line of lines(song, once(song))) for (let i = 0; i + 4 <= line.length; i++) {
+    const four = line.slice(i, i + 4), gap = four.slice(1).map((n, k) => n.at - four[k].at);
+    assert.ok(!(four[0].at % song.beats === 0 && String(steps(four)) === "-1,-2,-1" && gap[0] >= 2 * gap[1]), `${song.name}, beat ${four[0].at}`);
+  }
 });
 
 test("every song has the motif, soon, and never goes on for more than eight bars without it", () => {
@@ -75,9 +93,7 @@ test("the theme is eight bars, stands at the front, and comes back before it is 
     const theme = head(round[0]), back = round.map((p, i) => (head(p) === theme ? i : -1)).filter((i) => i >= 0);
     assert.ok(back.length >= 2, `${song.name}: the theme is heard once`);
     const apart = [...back, round.length].slice(1).map((next, i) => round.slice(back[i] + 1, next).reduce((n, p) => n + p.bars, 0));
-    // Whoever has the tune brings its own upbeat: split between two, the motif is lost.
-    const whole = once(song);
-    whole.forEach((p) => { if (head(p) === theme) assert.ok(motifs(whole.flatMap((q) => q.notes.filter((n) => n.voice === p.tune)).sort((a, b) => a.at - b.at), song.beats).some((t) => t < p.at && t >= p.at - song.beats), `${song.name}, ${p.part}: another voice has its upbeat`); });
+    for (const p of round) if (head(p) === theme) assert.equal(motifs(p.notes.filter((n) => n.voice === p.tune), song.beats)[0], p.at, `${song.name}, ${p.part} does not open with the motif`);
     assert.ok(Math.max(...apart) <= 16, `${song.name}: ${apart} bars between one theme and the next`);
     assert.ok(round.every((p) => p.bars === 8 || p.bars === 4), song.name);
     assert.ok(song.form.every((p) => typeof p === "string"), `${song.name}: nothing in it is drawn by lot`);
@@ -145,13 +161,14 @@ test("a song goes round for ever, without a hole where it turns", () => {
 
 test("a run ends on the motif: won, in major and up to a real close, lost, slower and slower and down to D", () => {
   const semitones = (tune) => tune.slice(1).map(([, n], i) => n - tune[i][1]), { win, lose } = TUNES;
-  assert.deepEqual(semitones(win).slice(0, 5), [-4, 9, -2, -3, -2]);
-  assert.deepEqual(semitones(lose).slice(0, 5), [-3, 8, -1, -4, -1]);
+  assert.deepEqual(semitones(win).slice(0, 4), [-4, 9, -7, 2]);
+  assert.deepEqual(semitones(lose).slice(0, 4), [-3, 8, -6, 1]);
   assert.deepEqual(win.slice(-2).map(([, n]) => n % 12), [1, 2]);
   assert.equal(win.at(-1)[1], Math.max(...win.map(([, n]) => n)), "it ends at the very top");
   assert.equal(lose.at(-1)[1] % 12, 2);
-  const late = lose.slice(4).map(([at], i) => at - lose[i + 3][0]);
+  const beats = SONG_BEATS.lose, late = beats.slice(1).map((at, i) => at - beats[i]);
   assert.ok(late.every((gap, i) => !i || gap > late[i - 1]), `it slows down: ${late}`);
+  assert.ok(beats.every((ms) => lose.some(([at]) => Math.abs(at * 1000 - ms) < 1)), "and is felt where it is heard");
 });
 
 test("the instruments sound, are even, small, and go round without a seam", () => {

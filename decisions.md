@@ -189,7 +189,8 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 ## Music
 
 - Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
-- One motif holds all of it together, and it is the scoundrel: a crouch (a third down), a pounce (a sixth up, onto the beat, and held), and off down the scale. F D | B flat A F | E asks, and a step lower it is answered. Winning, losing and a cleared room quote it.
+- One motif holds all of it together, and it is the scoundrel: a crouch (a third down), a pounce (a sixth up, leaned on), a drop of a tritone and a step up to land. F D, B flat E, F. It limps, long and short, long and short, against whatever bar it is in. A step lower it lands on E and asks. Winning, losing and a cleared room quote it.
+- The first motif, F D | B flat A F | E, was Dark Eyes, note for note where it matters. A test keeps this one away from it.
 - Every piece has a theme of eight bars that starts with that pair and comes back within sixteen, in a fixed order. Nothing is drawn by lot, and nothing goes on for more than eight bars without the motif. The tests hold it to that, because music that only wanders is noise after a minute.
 - The four differ in pace and in what they do with it: the castle's waltz climbs, the lantern creeps down the stairs with it, the ribs dance a gigue on it, the candle lets it sink.
 - One voice has the tune, louder than the rest where a phone can play it, and never more than five sound at once.

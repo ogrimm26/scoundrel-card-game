@@ -57,13 +57,13 @@ export const INSTRUMENTS = {
   // A big plucked bass. Its second, third and fourth partials are as strong as the first: they are what a phone can play of it.
   bass: { s: 1.3, notes: [38, 45, 52], let: 0.12, gain: 1, make: (t, n) => wire(t, n, { pick: 0.24, dark: 0.2, long: 0.5, count: 6 }).crack(0, { freq: 700, decay: 0.008, gain: 0.35 }).done(0.85, 1.2) },
   // Nobody is singing down there. Two women and a man, on "oo".
-  choir: { s: 2, notes: [53, 61, 69], hold: [0.6, 1.95], let: 0.5, gain: 0.72, make: (t, n, hold) => {
+  choir: { s: 2, notes: [53, 61, 69, 76], hold: [0.6, 1.95], let: 0.5, gain: 0.72, make: (t, n, hold) => {
     const f = midi(n), partials = Array.from({ length: 12 }, (_, i) => [i + 1, (1 / (i + 1)) * (0.12 + formant(f * (i + 1), [420, 210]) + 0.5 * formant(f * (i + 1), [860, 260]) + 0.1 * formant(f * (i + 1), [2500, 500]))]);
     held(t, n, { hold, partials, rise: 0.22, shake: 0.0045, speed: 4.6, voices: [[-7, 0.3], [0, 0.8], [6, 0.35]] });
     return breath(t, 900, 0.12, 0.55);
   } },
   // Old viols, bowed softly.
-  viols: { s: 2, notes: [46, 55, 64], hold: [0.5, 1.95], let: 0.28, gain: 0.66, make: (t, n, hold) => {
+  viols: { s: 2, notes: [46, 55, 64, 73], hold: [0.5, 1.95], let: 0.28, gain: 0.66, make: (t, n, hold) => {
     const f = midi(n), partials = Array.from({ length: 14 }, (_, i) => [i + 1, (1 / (i + 1)) * (0.35 + formant(f * (i + 1), [300, 160]) + 0.6 * formant(f * (i + 1), [700, 260]) + 0.25 * formant(f * (i + 1), [1500, 500]))]);
     return held(t, n, { hold, partials, rise: 0.13, shake: 0.0035, speed: 5.4, voices: [[-6, 0.8], [5, 0.4]] });
   } },

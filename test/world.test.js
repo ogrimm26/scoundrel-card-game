@@ -39,21 +39,21 @@ test("nothing stirs twice in a row", () => {
   }
 });
 
-test("each cleared room pounces like the music, in D minor, and they climb", () => {
-  const all = Array.from({ length: 14 }, (_, i) => motif(i + 1)), notes = all.map((m) => m.map(([n]) => n)), root = (i) => notes[i].at(-3);
+test("each cleared room limps and pounces like the music, in D minor, and they climb", () => {
+  const all = Array.from({ length: 14 }, (_, i) => motif(i + 1)), notes = all.map((m) => m.map(([n]) => n));
   const key = [0, 2, 4, 5, 7, 9, 10];
   notes.forEach((m, i) => {
     assert.ok(m.every((n) => key.includes((((n + 9) % 12) + 12) % 12)), `${i + 1}: ${m}`);
-    const [low, high, step] = m.slice(-3);
-    assert.ok([8, 9].includes(high - low) && [1, 2].includes(high - step), `${i + 1} does not jump a sixth and step down: ${m}`);
-    if (m.length > 3) assert.ok([3, 4].includes(m[0] - low), `${i + 1} does not crouch: ${m}`);
-    const times = all[i].map(([, ms]) => ms);
-    assert.equal(times.at(-1) - times.at(-2), 2 * (times.at(-2) - times.at(-3)), "the top note is held");
-    if (i) { assert.notDeepEqual(m, notes[i - 1]); assert.ok(root(i) >= root(i - 1)); }
+    assert.equal(m.length, i % 2 ? 5 : 3);
+    assert.ok([3, 4].includes(m[0] - m[1]) && [8, 9].includes(m[2] - m[1]), `${i + 1} does not crouch and jump a sixth: ${m}`);
+    if (m.length > 3) assert.ok(m[4] === m[0] && [1, 2].includes(m[4] - m[3]), `${i + 1} does not step up to land where it began: ${m}`);
+    const gaps = all[i].slice(1).map(([, ms], k) => ms - all[i][k][1]);
+    assert.ok(gaps.every((ms, k) => ms === gaps[0] / (k % 2 ? 2 : 1)), `${i + 1} does not limp: ${gaps}`);
+    if (i) { assert.notDeepEqual(m, notes[i - 1]); assert.ok(m[1] >= notes[i - 1][1]); }
   });
-  assert.ok(root(13) >= root(0) + 12);
+  assert.ok(notes[13][1] >= notes[0][1] + 12);
   const cues = cuesOf([{ type: "roomClear" }], { blow: 100, game: { roomsCleared: 2 } });
-  assert.deepEqual(cues.map((c) => c.name), ["room", "room", "room", "room"]);
+  assert.deepEqual(cues.map((c) => c.name), Array(5).fill("room"));
   assert.ok(cues.every((c, i) => c.lead && c.gain <= 1 && (!i || c.at - cues[i - 1].at > 25)), "a tap drops what is left of it");
 });
 
