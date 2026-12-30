@@ -35,7 +35,7 @@ def throne():
     st.plane("floor", 1, y1, lambda x, y, z: z < 101)
     st.plane("vault", 1, y0, lambda x, y, z: z < 101)
     # the round window
-    wy, wr = fmt((-30, 34), (-5, 28))
+    wy, wr = fmt((-30, 34), (-5, 40))
     disc = lambda x, y: np.sqrt(x ** 2 + (y - wy) ** 2) - wr
     st.add("back", pierced(-x1 - 4, x1 + 4, y0 - 4, y1 + 2, 100, 110, disc))
     st.add("ring", band(disc, 0, 4.5, 97, 101, (-wr - 6, wr + 6, wy - wr - 6, wy + wr + 6)))
@@ -166,7 +166,7 @@ def throne():
     sx, sy = int(tx) - 8, int(ty) - 9
     pt.put(SKULL17, sx, sy, SKULL17_KEY, tz - 6, {**LEAN, "h": (0, -0.6), "s": (0, 0.7)})
     # candles on skulls at the foot of the dais
-    feet = [(s * fmt(78, 41), y1, fmt(70, 84)) for s in (-1, 1)]
+    feet = [(s * fmt(78, 41), y1, fmt(70, 72)) for s in (-1, 1)]     # upright, behind the lower cards
     lamps = []
     for i, f in enumerate(feet):
         flames += heap(pt, st, f, i + 3, i)

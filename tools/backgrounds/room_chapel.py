@@ -152,11 +152,12 @@ def chapel():
     # what the window gives: a glow round its stone, and the sun, which comes down through it in one slant beam
     pt.lamp((0, spring + 6, 95), 4.4, 58, 5, hollow, wrap=0.55, skip=("tracery",), only=st.mask("back", "ring", "hood", "sill"), curve=1.0)
     pt.lamp((0, spring + 10, 130), 5.0, 80, 5, None, wrap=0.6, skip=("tracery", "glass"), only=st.mask("ring", "back") & (Z > 96.5), curve=0.8)
-    sun(pt, st, opened, fmt((-0.5, 2.5, -1.0), (-0.7, 4.9, -1.0)), wood | floor | side | st.mask(*[f"pier{i}" for i in range(len(zs))], "stand"), hollow)
+    way = fmt((-0.5, 2.5, -1.0), (-0.12, 4.9, -1.0))      # upright it falls straight down the aisle, where the strip between the cards shows it
+    sun(pt, st, opened, way, wood | floor | side | st.mask(*[f"pier{i}" for i in range(len(zs))], "stand"), hollow)
     pt.level[glass] = np.where(lead, 1, 3.4 + other * 2.6)[glass]
     pt.level[odd] = 1.6
     pt.owner[glass] = 5
-    beams(pt, st, opened, fmt((-0.5, 2.5, -1.0), (-0.7, 4.9, -1.0)))
+    beams(pt, st, opened, way)
     pt.sink()
     pt.dim_top()
     return pt, st, flames, marks

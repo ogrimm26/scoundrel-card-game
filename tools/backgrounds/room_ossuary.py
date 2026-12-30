@@ -45,7 +45,7 @@ def ossuary():
         for i in range(5):
             for j in range(-1, 5 if TALL else 5):
                 z, y = z00 + (i + 0.5) * cz, y00 + j * ch + 8.6
-                if y > ledge - 4 or z < fmt(34, 44):
+                if y > ledge - 4 or z < fmt(45, 44):    # nearer the eye than that a skull is drawn out of shape
                     continue
                 n += 1
                 if hash2(np.array([i + 7 * (s > 0)]), np.array([j]), 5)[0] > 0.12:
@@ -128,7 +128,7 @@ def ossuary():
     wax = [((-x1 + 3, ledge, fmt(66, 71)), (9, 12, 7), 1), ((x1 - 3, ledge, fmt(66, 71)), (8, 11, 9), 2),
            ((-hw - 7, land, 93), (7, 10), 3), ((hw + 7, land, 93), (9, 6), 4)]
     if TALL:
-        wax += [((-36, y1, 84), (7, 9, 6), 1), ((36, y1, 84), (9, 6, 8), 2)]
+        wax += [((-36, y1, 71), (7, 9, 6), 1), ((36, y1, 71), (9, 6, 8), 2)]     # behind the lower cards, as in the crypt
     else:
         wax += [((-64, y1, 69), (8, 11, 6), 1), ((64, y1, 69), (7, 11, 9), 2)]
     lamps = []
