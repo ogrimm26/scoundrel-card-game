@@ -7,13 +7,14 @@
 const hex = (s) => s.split(" ").map((c) => [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)));
 
 // Dark to bright, ten steps each. All share the scenes' void at the dark end, so the rooms stay one world.
-// Torches burn a clear blue and candles a paler one, kept well off the cards' purple and the drowned room's teal.
+// Torches burn in the blue of the weapons' steel and candles in a paler one, kept well off the cards' purple and the drowned
+// room's teal; blood is the crimson of the skeletons' cloaks. A room is never brighter in colour than what stands before it.
 export const RAMPS = {
-  torch: hex("0a0610 0b0e1d 10192d 172942 23405f 2f5c92 3c7cbe 5a9edc 94c8f2 eaf7ff"),
-  candle: hex("0a0610 0b0e1d 131a2c 1d2b44 2d4562 48678e 6b91b6 86aed6 a9cdec f2faff"),
-  drowned: hex("0a0610 0c0c1a 101527 15263a 1a3d4d 225b63 2f7e7a 4fa593 88cdb0 d2f2d6"),
+  torch: hex("0a0610 0c0e1e 151a30 1e2a48 2a3c62 38527f 4a6ea0 6a91c0 97b8dc e4f1fd"),
+  candle: hex("0a0610 0e101f 1a1c31 272d49 384364 505f82 6f81a3 92a3c2 b7c4da f0f4fb"),
+  drowned: hex("0a0610 0d0c1b 121627 182739 1f3b49 2a565c 3d776f 5f9d8a 93c5ac d6f0d8"),
   glass: hex("0a0610 140a1b 211129 371c3f 542a56 783b69 a0527c c87289 e79c98 f9d3b6"),
-  blood: hex("0a0610 160916 260d1e 421426 661c2d 8f2a32 b84239 dc6d45 f3a35c ffdc98")
+  blood: hex("0a0610 160916 260e1f 3c1527 561f30 74283b 9c3d4c c25f55 e79a74 ffdfa8")
 };
 export const BANDS = 6;
 

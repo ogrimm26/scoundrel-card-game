@@ -14,6 +14,7 @@ This document records the agreed visual direction for Scoundrel. Treat these as 
 - The game should have a **strong gothic background**, with the gameplay UI layered over it rather than presented as a flat abstract interface.
 - The background changes as the player progresses through stages. Each stage should have its own atmosphere and visual identity while remaining part of the same world.
 - Environments should feel alive through restrained ambient animation: for example, flickering candles, drifting particles, moving shadows, and subtle distant activity.
+- One palette for everything: the blue of a room's flames is the blue of the weapons' steel, and its red is the crimson of the cloaks. A room is never more colourful than the cards before it.
 - Light has a source and a direction: stones are bright on the edge that faces the flame, joints and hollows stay dark, and whatever stands in the way throws a shadow. It falls in hard steps, one to a whole stone, never as a soft round glow. Shadows are violet, light has the room's colour.
 - Each room has one thing to look at, in the part of the screen the cards leave free: the open door behind the portcullis, the skull at the end of the passage, the cage before the far light, the window, the throne against its red one. The wall behind the cards and the top bar stays quieter and darker than the cards.
 - Stage changes should use dedicated transition screens or sequences, not just an abrupt background swap. The transition should communicate arrival in a new part of the dungeon.
@@ -51,6 +52,8 @@ Each monster suit/family contains 13 ranks, with the same tier mapping:
 - Rank 2 is the weakest; rank A is the unique boss.
 - Progression within a family should preserve its recognisable base identity while making the creature increasingly formidable.
 - Grunts should have relatively small visual differences; warriors gain more substantial equipment or armour; elites become more distinctive and powerful; the ace is a unique boss design.
+- The skeletons are four figures: a grunt in a crimson hood (2 to 5), a soldier whose hood is steel (6 to 9), a commander in blued steel and gold with a long cape and a spear (10 to K), and the tyrant, the grunt's hood again under the only full crown (A). Within a group each rank wears what the one below it wears and one small thing more.
+- No thick armour, no comic hats, no costumes. They were tried (a pan, a kettle hat, full plate, wings, a gown, horns) and thrown out: they made the figures bulky and out of place. Every skeleton keeps the same slim body, with its ribs and legs bare, and one close hood round its skull. The tests hold them to that.
 - Avoid making every rank an unrelated creature. The progression should be legible at a glance.
 - The tier mapping is fixed unless explicitly revised. Do not use the earlier incorrect grouping of 2–3 as grunts, 4–6 as warriors, or 7–9 as elites.
 

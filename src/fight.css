@@ -14,11 +14,14 @@
 .flare:before{content:"";position:absolute;left:calc(var(--art-x) - 24px*var(--a));top:calc(var(--art-y) - 40px*var(--a));width:calc(96px*var(--a));height:calc(128px*var(--a));background:url("./assets/fx/flare.png") 0 0/300% 200%;image-rendering:pixelated}
 .grunt-ghost[data-tier="tyrant"] .flare:before,.fx-ghost[data-tier="tyrant"] .flare:before{background-position-y:100%}
 
+/* It gathers itself: down a little, then up and away from you, until the blow. */
+.grunt-ghost.fight-wind .grunt-art{animation:fight-wind .16s step-end both}
+@keyframes fight-wind{0%{transform:translateY(calc(1px*var(--a)))}30%{transform:none}55%{transform:translateY(calc(-1px*var(--a)))}100%{transform:translateY(calc(-2px*var(--a)))}}
 /* The blow lands: the figure lunges and rattles, the harder the higher its rank (--s, in art pixels). */
 .grunt-ghost .grunt-art{--s:1;--dir:-1}
 .grunt-ghost[data-tier="commander"] .grunt-art{--s:2;--dir:1}
 .grunt-ghost.fight-hit .grunt-art{animation:fight-hit .2s step-end both}
-@keyframes fight-hit{0%{transform:translate(calc(1px*var(--s)*var(--dir)*var(--a)),calc(2px*var(--a)))}30%{transform:translateX(calc(-1px*var(--s)*var(--dir)*var(--a)))}55%{transform:translateX(calc(1px*var(--dir)*var(--a)))}80%{transform:none}}
+@keyframes fight-hit{0%{transform:translate(calc(1px*var(--s)*var(--dir)*var(--a)),calc(3px*var(--a)))}30%{transform:translate(calc(-1px*var(--s)*var(--dir)*var(--a)),calc(1px*var(--a)))}55%{transform:translateX(calc(1px*var(--dir)*var(--a)))}80%{transform:none}}
 /* The tyrant is dragged along by his own blade, dead level. */
 .grunt-ghost[data-tier="tyrant"].fight-hit .grunt-art{animation:fight-sweep .24s step-end both}
 @keyframes fight-sweep{0%{transform:translateX(calc(-3px*var(--a)))}35%{transform:translateX(calc(2px*var(--a)))}60%{transform:translateX(calc(-1px*var(--a)))}80%{transform:none}}
