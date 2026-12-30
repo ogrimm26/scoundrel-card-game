@@ -1,83 +1,57 @@
-// The theme of the castle, and the tune of the whole game: a scoundrel's strut, sixteen bars and home again in 35 seconds.
+// The theme of the castle, and of the whole game: one candle in a high window, and a slow waltz on a music box.
 //
 // The subject is five notes, D F E G# A: up a third and back a step, twice, and the second time it slides into its last note from just below.
-// Every song of the game opens with it (lantern.js on tiptoe, ribs.js at four times the pace, candle.js as a lament).
-//   bars 1-4    it is said; a fall answers; it is said again in the major; and the question is left hanging, with two knocks at the door
-//   bars 5-8    it is said, reaches higher, and comes all the way home
-//   bars 9-12   the other way up: a third down and a step back, long and smooth, until it hangs from the highest hook
-//   bars 13-16  it is said, said again from higher still, and tumbles home. Two knocks. The bass walks back to the front.
-// a and b are the tune on the harpsichord. a2 and b2 are the same tune with company: the ocarina has it, turned and curled, and they end together.
-const HIT = "c2+e2:1/2! c2+e2:1/2";                               // the two knocks
-
+// Every song of the game opens with it (lantern.js, ribs.js, scoundrel.js). Here it has all the time in the world: the slide has become a sigh,
+// and every phrase leans on one, up into the A, down into the E, and at the end home.
+//   bars 1-4    it is said and sighs upwards; the answer comes down and sighs lower
+//   bars 5-8    said in the major, a little hope; and it is left open
+//   bars 9-12   three long falls, one below the other
+//   bars 13-16  it is said, reaches for the high D, and lets go. Two knocks, far off.
+// The second time the ocarina has it, and the box only answers.
+const FAR = "c2:1? c2:1??";
 const LOW_A = `
-  d3:1! -:1 a2:1 -:1    | g2:1 -:1 a2:1 -:1     | f2:1! -:1 c3:1 -:1    | g2:1 e2:1? a2:1! -:1
-  d3:1! -:1 f2:1 -:1    | bb2:1 a2:1? f2:1 -:1  | g2:1 -:1 a2:1 a2:1?   | d3:1! a2:1? d2:1! -:1`;
-const CHORDS_A = `
-  -:1 b3+d4+g#4:1? -:1 a3+d4+f4:1?  | -:1 bb3+d4+g4:1? -:1 a3+c#4+g4:1?
-  -:1 b3+d4+g4:1? -:1 c4+e4+g4:1?   | -:1 bb3+c#4+e4:1? -:2
-  -:1 b3+d4+g#4:1? -:1 a3+d4+f4:1?  | -:1 a3+c4+f4:1? -:1 a3+c4+f4:1?
-  -:1 bb3+d4+g4:1? -:1 a3+c#4+g4:1? | -:1 a3+d4+f4:1? -:2`;
+  d3:3! | f2:3  | g2:3 | a2:3
+  f2:3! | a2:3  | g2:3 | a2:2 a2:1?`;
 const LOW_B = `
-  bb2:2 a2:2            | f2:2 g2:2             | e2:2 f2:2             | a2:1! -:3
-  d3:1! -:1 a2:1 -:1    | g2:1! a2:1 bb2:1! -:1 | g2:1 -:1 a2:1 a2:1?   | d2:1! -:2 a2:1/2 c#3:1/2`;
-const CHORDS_B = `
-  -:1/2 f3:1/2? bb3:1/2? d4:1/2? -:1/2 f3:1/2? a3:1/2? c4:1/2?  | -:1/2 f3:1/2? a3:1/2? c4:1/2? -:1/2 g3:1/2? bb3:1/2? d4:1/2?
-  -:1/2 g3:1/2? bb3:1/2? e4:1/2? -:1/2 a3:1/2? d4:1/2? f4:1/2?  | a3+c#4+g4:1! -:3
-  -:1 b3+d4+g#4:1? -:1 a3+d4+f4:1?  | -:1 a3+c#4+g4:1? -:1 bb3+d4+f4:1?
-  -:1 bb3+d4+g4:1? -:1 a3+c#4+g4:1? | a3+d4+f4:1! -:3`;
-const DOOR_A = `-:12 | -:3 ${HIT} | -:12 | -:3 ${HIT}`, DOOR_B = `-:12 | -:2 ${HIT} -:1 | -:12 | -:2 ${HIT} -:1`;
-const HOME = "c6:1/2! bb5:1/2? a5:1/2 g5:1/2? f5:1/2! e5:1/2? c#5:1/2 e5:1/2";
+  bb2:3! | a2:3 | g2:3 | a2:2 c#3:1?
+  d3:3!  | bb2:3 | g2:3/2 a2:3/2 | d2:3`;
+const HARP_A = `
+  -:1/2 a3:1/2? d4:1/2 f4:1/2? d4:1/2? a3:1/2??    | -:1/2 a3:1/2? d4:1/2 f4:1/2? d4:1/2? a3:1/2??
+  -:1/2 bb3:1/2? d4:1/2 g4:1/2? d4:1/2? bb3:1/2??  | -:1/2 a3:1/2? c#4:1/2 g4:1/2? c#4:1/2? a3:1/2??
+  -:1/2 a3:1/2? c4:1/2 f4:1/2? c4:1/2? a3:1/2??    | -:1/2 c4:1/2? f4:1/2 a4:1/2? f4:1/2? c4:1/2??
+  -:1/2 bb3:1/2? d4:1/2 g4:1/2? d4:1/2? bb3:1/2??  | -:1/2 a3:1/2? c#4:1/2 e4:1/2? g4:1?`;
+const HARP_B = `
+  -:1/2 f3:1/2? bb3:1/2 d4:1/2? f4:1/2? d4:1/2??   | -:1/2 f3:1/2? a3:1/2 c4:1/2? f4:1/2? c4:1/2??
+  -:1/2 g3:1/2? bb3:1/2 d4:1/2? g4:1/2? d4:1/2??   | -:1/2 g3:1/2? a3:1/2 c#4:1/2? e4:1?
+  -:1/2 a3:1/2? d4:1/2 f4:1/2? d4:1/2? a3:1/2??    | -:1/2 f3:1/2? bb3:1/2 d4:1/2? f4:1/2? d4:1/2??
+  -:1/2 bb3:1/2? d4:1/2 c#4:1/2? e4:1/2? g4:1/2??  | -:1/2 a3:1/2? d4:1/2? f4:3/2??`;
+const SIGHS = `
+  d5:1! f5:1? e5:1    | g#5:1/2! a5:5/2     | bb5:1! a5:1? g5:1      | f5:1/2! e5:5/2?
+  f5:1! a5:1? g5:1    | b5:1/2! c6:5/2      | d6:1! c6:1/2? bb5:1/2 g5:1?   | bb5:1/2! a5:3/2 -:1`;
+const FALLS = `
+  d6:2! bb5:1?        | c6:2! a5:1?         | bb5:2! g5:1?           | a5:1! g5:1/2? e5:1/2 c#5:1?
+  d5:1! f5:1? e5:1    | g#5:1/2! a5:1 d6:3/2!   | bb5:1! a5:1/2? g5:1/2 e5:1/2? c#5:1/2   | e5:1/2! d5:5/2`;
 
 export default {
-  name: "menu", bpm: 108, beats: 4, gain: 0.6,
+  name: "menu", bpm: 88, beats: 3, gain: 0.5,
   voices: {
-    lead: { play: "harpsichord", gain: 1.9, x: 0.08, wet: 0.28 },
-    pipe: { play: "ocarina", gain: 0.6, x: 0.22, wet: 0.4 },
-    box: { play: "box", gain: 0.5, x: -0.35, wet: 0.5 },
-    harp: { play: "harp", gain: 0.72, x: -0.22, wet: 0.3 },
-    bass: { play: "bass", gain: 0.8, wet: 0.12 },
-    ooh: { play: "choir", gain: 0.26, x: -0.05, wet: 0.5 },
-    door: { play: "drums", gain: 1, x: 0.1, wet: 0.45 }
+    box: { play: "box", gain: 1, x: 0.08, wet: 0.45 },
+    pipe: { play: "ocarina", gain: 0.62, x: 0.15, wet: 0.45 },
+    harp: { play: "harp", gain: 0.78, x: -0.18, wet: 0.35 },
+    bass: { play: "bass", gain: 0.7, wet: 0.2 },
+    ooh: { play: "choir", gain: 0.28, wet: 0.7 },
+    far: { play: "drums", gain: 0.9, x: 0.25, wet: 0.8 }
   },
   parts: {
-    a: { bars: 8, bass: LOW_A, harp: CHORDS_A, door: DOOR_A,
-      lead: `
-        d5:3/4! f5:1/4 e5:3/4 g#5:1/4 a5:2!       | bb5:3/4! a5:1/4 g5:3/4 f5:1/4 e5:1 a4:1?
-        f5:3/4! a5:1/4 g5:3/4 b5:1/4 c6:2!        | bb5:1/2! g5:1/2? e5:1/2 c#5:1/2? a4:1! -:1
-        d5:3/4! f5:1/4 e5:3/4 g#5:1/4 a5:1 d6:1!  | bb5:3/4 d6:1/4 c6:3/4 bb5:1/4? a5:1 f5:1?
-        g5:3/4! bb5:1/4 a5:1/2 g5:1/2? f5:1/2! e5:1/2? c#5:1/2 e5:1/2 | d5:2! -:2` },
-    b: { bars: 8, bass: LOW_B, harp: CHORDS_B, door: DOOR_B,
-      pipe: `
-        d6:3/2! bb5:1/2? c6:2  | c6:3/2! a5:1/2? bb5:2  | bb5:3/2! g5:1/2? a5:3/2 f5:1/2?  | e5:1/2 g5:1/2 bb5:1/2 c#6:1/2! -:2
-        -:16`,
-      box: "-:3 f6:1/2? c6:1/2?? | -:3 g5:1/2? d6:1/2?? | -:4 | -:4 | -:4 | -:3 f6:1/2? d6:1/2?? | -:8",
-      lead: `
-        -:16
-        d5:3/4! f5:1/4 e5:3/4 g#5:1/4 a5:2!       | g5:3/4! bb5:1/4 a5:3/4 c#6:1/4 d6:2!
-        ${HOME}  | d4+a4+d5:1! -:3` },
-    a2: { bars: 8, bass: LOW_A, harp: CHORDS_A, door: DOOR_A,
-      pipe: `
-        d5:3/4! f5:1/4 e5:3/4 g#5:1/4 a5:1/6! bb5:1/6 a5:1/6 g#5:1/2? a5:1  | bb5:3/4! a5:1/4 g5:3/4 f5:1/4 e5:1 a4:1?
-        f5:3/4! a5:1/4 g5:3/4 b5:1/4 c6:1/6! d6:1/6 c6:1/6 b5:1/2? c6:1     | bb5:1/2! g5:1/2? e5:1/2 c#5:1/2? a4:1! -:1
-        d5:3/4! f5:1/4 e5:3/4 g#5:1/4 a5:1/2 c#6:1/2? d6:1!                 | bb5:1/4 c6:1/4 d6:1/2 c6:1/4 d6:1/4 bb5:1/2? a5:1/4 bb5:1/4 g5:1/2? f5:1?
-        g5:1/4! a5:1/4 bb5:1/2 a5:1/2 g5:1/2? f5:1/2! e5:1/2? c#5:1/2 e5:1/2 | d5:2! -:2`,
-      lead: `
-        -:2 f4+a4:1/2?? d5:1/2?? a4:1/2?? f4:1/2??   | -:2 g4+c#5:1/2?? e5:1/2?? c#5:1/2?? g4:1/2??
-        -:2 g4+c5:1/2?? e5:1/2?? c5:1/2?? g4:1/2??   | -:4
-        -:2 f4+a4:1/2?? a4:1/2?? d5:1/2?? a4:1/2??   | -:2 f4+c5:1/2?? a4:1/2?? f4:1/2?? a4:1/2??
-        -:2 g4:1/2?? c#5:1/2?? a4:1/2?? g4:1/2??     | f4+a4:1 -:3`,
-      ooh: "d4+f4:4? | d4+g4:2? c#4+e4:2? | f4:1? d4+g4:1? e4+g4:2? | c#4+e4:3? -:1 | d4+f4:4? | f4+bb4:1? f4+a4:3? | d4+g4:2? c#4+g4:2? | d4+f4:2? -:2" },
-    b2: { bars: 8, bass: LOW_B, harp: CHORDS_B, door: DOOR_B,
-      lead: `
-        d6:3/2! bb5:1/2? c6:2  | c6:3/2! a5:1/2? bb5:2  | bb5:3/2! g5:1/2? a5:3/2 f5:1/2?  | e5:1/2 g5:1/2 bb5:1/2 c#6:1/2! -:2
-        d5:3/4! f5:1/4 e5:3/4 g#5:1/4 a5:2!       | g5:3/4! bb5:1/4 a5:3/4 c#6:1/4 d6:2!
-        ${HOME}  | d4+a4+d5:1! -:3`,
-      pipe: `
-        f5:2? f5:1? a5:1?      | a5:2? g5:1? d5:1?      | e5:2? f5:1? d5:1?    | -:4
-        d5:3/4 f5:1/4 e5:3/4 g#5:1/4 a5:2         | g5:3/4 bb5:1/4 a5:3/4 c#6:1/4 d6:2
-        ${HOME}  | d5:1 -:3`,
-      box: "-:4 | -:4 | -:4 | -:4 | d6:3/4 f6:1/4 e6:3/4 g#6:1/4? a6:2? | -:2 d6:1/2? f6:1/2? a6:1? | -:8",
-      ooh: "d4+f4:2? c4+f4:2? | c4+f4:2? d4+g4:2? | e4+g4:2? d4+a4:2? | c#4+g4:1 -:3 | d4+f4:4? | d4+g4:1? c#4+g4:1? d4+f4:2 | d4+g4:2? c#4+g4:2? | d4+f4:1 -:3" }
+    a: { bars: 8, loud: "p 2 mf 2 p 2 mf 1 f 1 mf", box: SIGHS, harp: HARP_A, bass: LOW_A },
+    b: { bars: 8, loud: "f 4 p 2 f 2 p", box: FALLS, harp: HARP_B, bass: LOW_B, far: `-:21 | -:1 ${FAR}`,
+      ooh: "d4+f4:3? | c4+f4:3? | d4+g4:3? | c#4+e4:2? -:1 | -:12" },
+    a2: { bars: 8, loud: "mp 2 mf 2 mp 2 f 2 mf", pipe: SIGHS, harp: HARP_A, bass: LOW_A,
+      box: "-:3 | -:1 d6:1/2? f6:1/2? e6:1?? | -:3 | -:1 a5:1/2? c#6:1/2? g5:1?? | -:3 | -:1 f6:1/2? a6:1/2? g6:1?? | -:3 | -:2 c#6:1/2? e6:1/2??",
+      ooh: "d4+f4:6? | d4+g4:3? | c#4+e4:3? | c4+f4:3? | c4+f4:3? | d4+g4:3? | c#4+e4:2? -:1" },
+    b2: { bars: 8, loud: "f 4 mp 2 f 2 pp", pipe: FALLS, harp: HARP_B, bass: LOW_B, far: `-:21 | -:1 ${FAR}`,
+      box: "f5:2? d5:1?? | f5:2? c5:1?? | d5:2? d5:1?? | c#5:1? -:2 | -:3 | -:2 f6:1/2? a6:1/2?? | -:3 | -:1 a5:1/2? d6:3/2??",
+      ooh: "d4+f4:3? | c4+f4:3? | d4+g4:3? | c#4+e4:2? -:1 | d4+f4:3? | d4+f4:3? | d4+g4:3/2? c#4+g4:3/2? | d4+f4:2? -:1" }
   },
   form: ["a", "b", "a2", "b2"]
 };

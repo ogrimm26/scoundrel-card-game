@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { midiOf, readVoice, readPart, nextPart } from "../src/music/notes.js";
+import { midiOf, octaves, readLoud, readVoice, readPart, nextPart } from "../src/music/notes.js";
 import { INSTRUMENTS, renderNote, recordingOf, exact } from "../src/music/instruments.js";
 import { SONGS } from "../src/music/songs.js";
 import { TRACKS, drawTrack, areasOf, musicEnabled, setMusicEnabled } from "../src/music.js";
@@ -8,7 +8,7 @@ import { TRACKS, drawTrack, areasOf, musicEnabled, setMusicEnabled } from "../sr
 const seconds = (song, parts) => parts.reduce((s, p) => s + readPart(song, p).seconds, 0);
 const names = (song) => song.form;
 // The first tune of a song: from the front to its first close, before the same tune comes again in other clothes.
-const TUNES = { menu: ["a", "b"], lantern: ["a", "b"], ribs: ["a", "a2", "b", "a4"], candle: ["a", "b"] };
+const TUNES = { menu: ["a", "b"], lantern: ["a", "b", "a2"], ribs: ["a", "a2", "b", "a4"], scoundrel: ["a", "b", "a2"] };
 const drum = (song, { voice }) => exact(song.voices[voice].play);
 // What is on top, one note at a time.
 function top(song, part) {
@@ -24,6 +24,38 @@ test("notes, lengths, marks and bar lines are read as they are written", () => {
   assert.throws(() => readVoice("d4:2", 3, 1), /beats long/);
   assert.throws(() => readVoice("d4", 3, 1), /what is/);
   assert.throws(() => midiOf("h4"), /no such note/);
+});
+
+test("a hairpin swells evenly, jumps where it is told to, and lasts as long as its part", () => {
+  const at = readLoud("p 2 f 0 p 2 mf", 4, 4);
+  assert.deepEqual([0, 4, 7.999, 8, 16].map((b) => Number(at(b).toFixed(3))), [0.54, 0.945, 1.35, 0.54, 1]);
+  assert.equal(readLoud("mp", 3, 8)(20), 0.75);
+  assert.throws(() => readLoud("p 3 f", 4, 4), /lasts/);
+  assert.throws(() => readLoud("p 4 loud", 4, 4), /how loud/);
+  assert.equal(octaves("d5+bb4:3/2! -:1/2 f#5:1", -1), "d4+bb3:3/2! -:1/2 f#4:1");
+});
+
+test("every song breathes: it swells and fades in every part, and its loudest note is twice its softest", () => {
+  for (const [name, song] of Object.entries(SONGS)) {
+    const bar = song.beats * 60 / song.bpm, vels = names(song).flatMap((p) => readPart(song, p).notes.map((n) => n.vel));
+    for (const p of names(song)) {
+      const levels = Array.from({ length: song.parts[p].bars }, (_, i) => readLoud(song.parts[p].loud, song.beats, song.parts[p].bars)((i + 0.5) * song.beats));
+      assert.ok(levels.some((v, i) => i && v > levels[i - 1]) && levels.some((v, i) => i && v < levels[i - 1]), `${name}, ${p} only goes one way`);
+    }
+    assert.ok(Math.max(...vels) / Math.min(...vels) >= 2, `${name} stays at one level`);
+    const held = names(song).flatMap((p) => readPart(song, p).notes).filter((n) => INSTRUMENTS[song.voices[n.voice].play].hold && n.len > bar / 3);
+    assert.ok(held.some((n) => n.to > n.vel) && held.some((n) => n.to < n.vel), `${name}: its long notes neither swell nor fade`);
+  }
+});
+
+test("the tune never stops: no silence longer than a second in any song", () => {
+  for (const [name, song] of Object.entries(SONGS)) {
+    const from = []; let t = 0;
+    for (const p of names(song)) { for (const n of readPart(song, p).notes) from.push(t + n.at); t += readPart(song, p).seconds; }
+    from.sort((a, b) => a - b);
+    const longest = Math.max(from[0] + t - from.at(-1), ...from.slice(1).map((v, i) => v - from[i]));
+    assert.ok(longest < 1, `${name}: ${longest.toFixed(2)} s without a new note`);
+  }
 });
 
 test("every song is written without a slip, in the dungeon's own key", () => {
@@ -51,7 +83,7 @@ test("a song is short: one tune of about half a minute, once more in other cloth
   for (const [name, song] of Object.entries(SONGS)) {
     const tune = TUNES[name], once = seconds(song, tune), round = seconds(song, song.form);
     assert.deepEqual(song.form.slice(0, tune.length), tune);
-    assert.ok(once >= 25 && once <= 40, `${name}: its tune takes ${once.toFixed(0)} s`);
+    assert.ok(once >= 25 && once <= 45, `${name}: its tune takes ${once.toFixed(0)} s`);
     assert.ok(round <= 75, `${name}: it takes ${round.toFixed(0)} s to come round`);
     assert.deepEqual([nextPart(song, -1), nextPart(song, song.form.length - 1)], [[0, "a"], [0, "a"]]);
   }

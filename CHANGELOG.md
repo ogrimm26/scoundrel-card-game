@@ -4,7 +4,8 @@ The number is the one in the game's menu. It comes from `package.json`.
 
 ## 1.1.0 (30 December 2026)
 
-- **A new soundtrack.** Four short tunes in place of four long ones. Each opens with the same five notes, takes about half a minute, ends with two knocks at the door and goes round.
+- **A new soundtrack.** Four short tunes in place of four long ones, all from the same five notes: a waltz by candlelight for the castle, and a creeping dance, a polka and a tango for the dungeon. Each takes half a minute or a little more, ends with two knocks and goes round.
+- **Crescendos and diminuendos.** The music swells and fades, inside its long notes too.
 - **Fixed:** the harpsichord and the harp were out of tune, by up to a third of a semitone.
 
 ## 1.0.0 (30 December 2026)

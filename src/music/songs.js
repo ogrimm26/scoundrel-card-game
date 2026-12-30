@@ -2,6 +2,6 @@
 import menu from "./menu.js";
 import lantern from "./lantern.js";
 import ribs from "./ribs.js";
-import candle from "./candle.js";
+import scoundrel from "./scoundrel.js";
 
-export const SONGS = { menu, lantern, ribs, candle };
+export const SONGS = { menu, lantern, ribs, scoundrel };

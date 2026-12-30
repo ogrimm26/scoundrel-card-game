@@ -197,9 +197,12 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 
 ## Music
 
-- Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
+- Four pieces: the castle's theme, for the opening screen and after a run, a slow waltz by candlelight; and three for the dungeon, drawn at random: a creeping dance (lantern), a polka (ribs) and a tango (scoundrel). One lasts for one area or two and changes on the stairs, never to itself.
 - One subject for the whole game: D F E G# A, up a third and back a step, twice, sliding into the last note from just below. Every song opens with it and brings it back before the end. It begins like the songs of winning and losing, and is in their key, so a blade or a bell never clashes with the music.
 - A song is short. One tune of about half a minute: the subject, an answer, something else, the subject again, and a real ending on D with two knocks at the door. Then the same tune once more in other clothes, and from the front again. Nothing is drawn by chance.
+- One instrument has the tune, from one end of a section to the other, and it starts on the beat. Under it something keeps moving, always. A strut full of stops, dotted notes and block chords was tried and sounded clunky; a tune made of rests, going down step by step, sounded like wandering.
+- Songs breathe: every part has its crescendos and diminuendos in the score, and long notes swell and fade as they sound. The peak of a tune is its loudest place.
+- The second time round, something real has changed: another instrument, an octave lower, a second voice in thirds.
 - Songs of two minutes and more, in eight or ten sections, were tried. Nobody could tell where the tune was, or when it was over.
 - Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
 - It stays under the blows and steps back for the big ones. Behind a dialog it sounds as if a door had been shut.

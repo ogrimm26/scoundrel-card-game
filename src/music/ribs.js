@@ -38,7 +38,7 @@ const PAH_B = `
 const FEET_B = `${Array(7).fill("-:1/2 a2:1/2? -:1/2 a2:1/2?").join(" | ")} | -:2`;
 
 export default {
-  name: "ribs", bpm: 116, beats: 2, gain: 0.34,
+  name: "ribs", bpm: 116, beats: 2, gain: 0.33,
   voices: {
     bones: { play: "bones", gain: 1.5, x: 0.1, wet: 0.25 },
     lead: { play: "harpsichord", gain: 1.6, x: -0.25, wet: 0.25 },
@@ -48,13 +48,13 @@ export default {
     feet: { play: "drums", gain: 0.95, x: 0.2, wet: 0.25 }
   },
   parts: {
-    a: { bars: 8, bones: DANCE, pah: PAH, bass: LOW, feet: FEET },
-    a2: { bars: 8, bones: DANCE, lead: PARTNER, pah: PAH, bass: LOW, feet: FEET },
-    b: { bars: 8, pipe: OTHERS, pah: PAH_B, bass: LOW_B, feet: FEET_B },
-    a3: { bars: 8, lead: octaves(DANCE, -1), bones: octaves(PAH, 1), bass: LOW, feet: FEET },
-    b2: { bars: 8, bones: OTHERS, pah: PAH_B, bass: LOW_B, feet: FEET_B,
+    a: { bars: 8, loud: "mp 4 mf 0 mp 3 f 1 mf", bones: DANCE, pah: PAH, bass: LOW, feet: FEET },
+    a2: { bars: 8, loud: "mf 4 f 0 mf 3 f 1 f", bones: DANCE, lead: PARTNER, pah: PAH, bass: LOW, feet: FEET },
+    b: { bars: 8, loud: "mp 3 mf 1 mp 2 mp 2 f", pipe: OTHERS, pah: PAH_B, bass: LOW_B, feet: FEET_B },
+    a3: { bars: 8, loud: "mp 4 mf 0 mp 4 mf", lead: octaves(DANCE, -1), bones: octaves(PAH, 1), bass: LOW, feet: FEET },
+    b2: { bars: 8, loud: "mp 3 mf 1 mp 2 mp 2 f", bones: OTHERS, pah: PAH_B, bass: LOW_B, feet: FEET_B,
       pipe: "f5:2? | e5:2? | f5:1? a5:1? | g5:1? a5:1/2 -:1/2 | bb5:2? | a5:2? | b5:2 | a5:1/2 -:3/2" },
-    a4: { bars: 8, bones: DANCE, lead: DANCE, pipe: PARTNER, pah: PAH, bass: LOW, feet: FEET }
+    a4: { bars: 8, loud: "f 4 mf 3 ff 1 f", bones: DANCE, lead: DANCE, pipe: PARTNER, pah: PAH, bass: LOW, feet: FEET }
   },
   form: ["a", "a2", "b", "a4", "a3", "b2", "a4"]
 };

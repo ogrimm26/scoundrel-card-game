@@ -72,6 +72,12 @@ export const INSTRUMENTS = {
     held(t, n, { hold, partials, rise: 0.22, shake: 0.0045, speed: 4.6, voices: [[-7, 0.3], [0, 0.8], [6, 0.35]] });
     return breath(t, 900, 0.12, 0.55);
   } },
+  // A small squeezebox: two reeds to a note, a hair apart, so that it shivers a little.
+  reed: { s: 2, notes: [60, 68, 76, 84], hold: [0.5, 1.95], let: 0.09, gain: 0.5, make: (t, n, hold) => {
+    const f = midi(n), partials = Array.from({ length: 11 }, (_, i) => [i + 1, (i % 2 ? 0.75 : 1) / (i + 1) ** 1.15 * (0.55 + 0.6 * formant(f * (i + 1), [1300, 700]))]);
+    held(t, n, { hold, partials, rise: 0.05, shake: 0.0016, speed: 5.2, late: 0.6, voices: [[-3, 0.6], [4, 0.45]] });
+    return breath(t, 1800, 0.14, 0.05);
+  } },
   // An ocarina of bone: nearly one pure tone, with breath in it.
   ocarina: { s: 1.6, notes: [65, 74, 83], hold: [0.55, 1.55], let: 0.1, gain: 0.6, make: (t, n, hold) => {
     held(t, n, { hold, partials: [[1, 1], [2, 0.07], [3, 0.09]], rise: 0.035, shake: 0.006, speed: 5.1, late: 0.5 });

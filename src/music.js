@@ -2,7 +2,7 @@
 // the instruments). It keeps the browser's own clock, so a busy moment on the page is never heard in it.
 import { studio, askFor, soundEnabled } from "./sound.js";
 import { INSTRUMENTS, recordingOf } from "./music/instruments.js";
-import { readPart, nextPart } from "./music/notes.js";
+import { readPart, nextPart, voicesOf } from "./music/notes.js";
 import { SONGS } from "./music/songs.js";
 import { read, write } from "./store.js";
 
@@ -66,7 +66,7 @@ function start(next, { out = 0.5, wait = 0 } = {}) {
   silence = wait;
   tick();
 }
-const recordings = (one) => [...new Set(Object.values(one.parts).flatMap(({ bars, ...voices }) => Object.keys(voices)).map((v) => one.voices[v].play))]
+const recordings = (one) => [...new Set(Object.values(one.parts).flatMap((part) => Object.keys(voicesOf(part))).map((v) => one.voices[v].play))]
   .flatMap((name) => INSTRUMENTS[name].notes.map((note) => [name, note]));
 // Has its instruments made, beside the page.
 function gather(one) {
@@ -134,16 +134,18 @@ function turn(at) {
   const [form, name] = nextPart(song, on.form), { seconds, notes } = readPart(song, name);
   Object.assign(on, { form, notes, i: 0, start: at, end: at + seconds });
 }
-function play({ midi, len, vel, voice }, at) {
+function play({ midi, len, vel, to, voice }, at) {
   const { ctx } = on, name = song.voices[voice].play, { hold, let: end } = INSTRUMENTS[name], { from, rate } = recordingOf(name, midi);
   const source = ctx.createBufferSource(), level = ctx.createGain(), late = Math.max(at + Math.random() * 0.008, ctx.currentTime);   // nobody plays like a clock
   source.buffer = bufferOf(ctx, name, from);
   source.playbackRate.value = rate;
   if (hold) Object.assign(source, { loop: true, loopStart: hold[0], loopEnd: hold[1] });
-  level.gain.value = vel * (0.94 + Math.random() * 0.12);
+  const touch = 0.94 + Math.random() * 0.12;
+  level.gain.value = vel * touch;
   source.connect(level).connect(on.strips[voice].strip);
   source.start(late);
   if (end) {
+    if (hold && to !== vel) level.gain.setValueAtTime(vel * touch, late).linearRampToValueAtTime(to * touch, late + len);   // it swells, or fades
     level.gain.setTargetAtTime(0, late + len, end / 3);
     source.stop(late + len + end * 2);
   }
