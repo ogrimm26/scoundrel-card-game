@@ -166,12 +166,13 @@ test("every room has few colours, a map that knows its flames, and first rows da
 });
 
 test("stones catch the light on the edge that faces the flame, and what stands in its way throws a shadow", () => {
+  // The area reaches further down than up: there is more bare stone below a flame.
   const isJoint = (px, i) => px[i * 4] === 10 || px[i * 4] === 18;   // the void and the shade above it
   for (const [slug, kind] of [["crypt_gate", "torch"], ["drowned", "torch"], ["throne", "brazier"], ["ossuary", "candle"], ["chapel", "candle"]]) for (const end of ["", "_tall"]) {
     const { w, h, rgba } = pixelsOf(slug + end), map = readMap(pixelsOf(`${slug}${end}_light`).rgba), scene = SCENES.find((s) => s.slug === slug);
     const flame = (end ? scene.tallFlames : scene.flames).find((f) => f.kind === kind), sp = FLAME_SPRITES[kind], fx = flame.x + sp.w / 2, fy = flame.y + sp.h / 2;
     let to = 0, off = 0, n = 0, bright = 0, dark = 0;
-    for (let y = Math.max(28, Math.round(fy - 30)); y < fy + 30; y++) for (let x = Math.max(2, Math.round(fx - 44)); x < Math.min(w - 2, fx + 44); x++) {
+    for (let y = Math.max(28, Math.round(fy - 30)); y < fy + 60; y++) for (let x = Math.max(2, Math.round(fx - 44)); x < Math.min(w - 2, fx + 44); x++) {
       const i = y * w + x, v = (map[i] & 31) / LEVELS, far = Math.hypot(x - fx, y - fy);
       if (far > 18 && far < 30 && !isJoint(rgba, i)) { if (v >= 2) bright++; else if (v < 1) dark++; }
       if (Math.abs(x - fx) < 6 || !isJoint(rgba, i) || isJoint(rgba, i - 1) || isJoint(rgba, i + 1)) continue;
@@ -180,7 +181,7 @@ test("stones catch the light on the edge that faces the flame, and what stands i
       to += map[i + side] & 31; off += map[i - side] & 31; n++;
     }
     // In the ossuary the darkest pixels are mostly sockets, not joints, and candles stand on every side: only its shadows are measured.
-    if (slug !== "ossuary") assert.ok(n > 40 && to > off * 1.04, `${slug}${end}: near edges ${(to / n / LEVELS).toFixed(2)}, far edges ${(off / n / LEVELS).toFixed(2)}`);
+    if (slug !== "ossuary") assert.ok(n > 40 && to > off * 1.04, `${slug}${end}: ${n} joints, near edges ${(to / n / LEVELS).toFixed(2)}, far edges ${(off / n / LEVELS).toFixed(2)}`);
     assert.ok(bright > 60 && dark > 60, `${slug}${end}: at one distance from the flame ${bright} pixels are lit and ${dark} lie in shadow`);
   }
 });
