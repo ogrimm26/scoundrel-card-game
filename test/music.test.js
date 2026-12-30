@@ -93,7 +93,7 @@ test("the theme is eight bars, stands at the front, and comes back before it is 
     const theme = head(round[0]), back = round.map((p, i) => (head(p) === theme ? i : -1)).filter((i) => i >= 0);
     assert.ok(back.length >= 2, `${song.name}: the theme is heard once`);
     const apart = [...back, round.length].slice(1).map((next, i) => round.slice(back[i] + 1, next).reduce((n, p) => n + p.bars, 0));
-    for (const p of round) if (head(p) === theme) assert.equal(motifs(p.notes.filter((n) => n.voice === p.tune), song.beats)[0] ?? p.at, p.at, `${song.name}, ${p.part} does not open with the motif`);
+    for (const p of round) if (head(p) === theme) assert.equal(motifs(p.notes.filter((n) => n.voice === p.tune), song.beats)[0], p.at, `${song.name}, ${p.part} does not open with the motif`);
     assert.ok(Math.max(...apart) <= 16, `${song.name}: ${apart} bars between one theme and the next`);
     assert.ok(round.every((p) => p.bars === 8 || p.bars === 4), song.name);
     assert.ok(song.form.every((p) => typeof p === "string"), `${song.name}: nothing in it is drawn by lot`);

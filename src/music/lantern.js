@@ -8,7 +8,7 @@ import { octave } from "./notes.js";
 
 const STILL = "f4:1 d4:1/2? bb4:1! e4:1/2? f4:1 | -:4 | e4:1 c#4:1/2? a4:1! d4:1/2? e4:1 | -:4";
 const STAIRS = "f4:1 d4:1/2? bb4:1! e4:1/2? f4:1 | e4:1 c4:1/2? a4:1! d4:1/2? e4:1";
-const OPEN = `${STILL} | ${STAIRS} | d4:1 bb3:1/2? g4:1! c4:1/2? d4:1 | c#4:1/2 -:1/2 e4:1/2 -:1/2 a4:3/2! -:1/2`;
+const OPEN = `${STILL} | ${STAIRS} | d4:1 bb3:1/2? g4:1! c4:1/2? d4:1 | c#4:1/2 -:1/2 e4:1/2 -:1/2 a4:2!`;
 const BACK = "d4:1 bb3:1/2? g4:1! e4:1/2? c#4:1", HOME = `${STILL} | ${STAIRS} | ${BACK} | d4:3/2 -:5/2`;
 
 const toes = (text) => text.replace(/([a-g][#b]?\d)([!?]*)/g, "$1:1/2$2 -:1/2");
@@ -49,7 +49,7 @@ export default {
         -:4 | d5:1 d5:1/2? f5:1! d5:1/2? d5:1 | -:4 | c#5:1 c#5:1/2? e5:1! c#5:1/2? c#5:1
         -:4 | bb4:1 bb4:1/2? d5:1! bb4:1/2? bb4:1 | -:8`,
       bass: `d3:1 -:3 | a2:1 -:3 | a2:1 -:3 | c#3:1 -:3 | bb2:1 -:3 | g2:1 -:3 | g2:1 -:2 a2:1 | ${toes("a2! e2? a2 c#3?")}`,
-      feet: feet(8), lead: "-:28 | c#4:1/2 -:1/2 e4:1/2 -:1/2 a4:3/2! -:1/2" }
+      feet: feet(8), lead: "-:28 | c#4:1/2 -:1/2 e4:1/2 -:1/2 a4:2!" }
   },
   form: ["in", "a", "a2", "b", "a3", "c"], from: 1
 };
