@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDeck, createGame, resolveCard, fleeRoom, canFlee, isMonster } from "../src/game.js";
+import { createDeck, createGame, resolveCard, fleeRoom, canFlee, canUndo, isMonster } from "../src/game.js";
 
 const fixedRandom = () => 0.5;
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
@@ -135,4 +135,21 @@ test("no run reaches a full room with an empty dungeon", () => {
       game = resolveCard(game, game.room[Math.floor(random() * game.room.length)].id, random() < 0.7 ? "weapon" : "bare");
     }
   }
+});
+
+test("only the first card played in a room can be taken back: never the second, a flee, or the end of a run", () => {
+  let seen = 0;
+  for (let i = 0; i < 400; i++) {
+    let game = createGame();
+    while (game.status === "playing") {
+      const before = game, flee = canFlee(game) && Math.random() < 0.2;
+      game = flee ? fleeRoom(game) : resolveCard(game, game.room[Math.floor(Math.random() * game.room.length)].id);
+      const undo = canUndo(before, game);
+      assert.equal(undo, !flee && before.actionsThisRoom === 0 && game.status === "playing");
+      if (!undo) continue;
+      seen++;
+      assert.deepEqual(game.deck, before.deck, "nothing new was turned up, so there is nothing to learn from it");
+    }
+  }
+  assert.ok(seen > 400);
 });

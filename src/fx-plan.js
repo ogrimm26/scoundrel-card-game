@@ -12,14 +12,25 @@ import { isMonster, isPotion, isWeapon } from "./game.js";
 //   weaponKill  the equipped weapon killed a monster, so it wears a little more (weaponId, bound)
 //   defeat      a monster was beaten (cardId, rank, attacked: whether it struck you first)
 //   roomClear   a room was finished and the next one dealt
+//   undo        the last card played was taken back (cardId); it is dealt again
 //   flee        the room was sent back under the deck (ids of the cards that left)
 //   win / lose  the run ended
 export function isFreshGame(state) {
   return !!state && state.lastAction === null && state.log.length === 1 && state.roomsCleared === 0;
 }
 
+// The card that is back on the table because its play was taken back, or null. Everything else in the room is as it was.
+function takenBack(prev, next) {
+  const id = prev?.lastAction?.cardId;
+  if (!id || prev.actionsThisRoom !== 1 || next.actionsThisRoom !== 0 || next.roomsCleared !== prev.roomsCleared) return null;
+  const now = new Set(next.room.map((c) => c.id));
+  return now.has(id) && next.room.length === prev.room.length + 1 && prev.room.every((c) => now.has(c.id)) ? id : null;
+}
+
 export function planEffects(prev, next) {
   if (!next || prev === next) return [];
+  const undone = takenBack(prev, next);
+  if (undone) return [{ type: "undo", cardId: undone }, { type: "deal", ids: [undone] }];
   if (!prev || isFreshGame(next)) return [{ type: "deal", ids: next.room.map((c) => c.id), fresh: true }];
 
   const effects = [];

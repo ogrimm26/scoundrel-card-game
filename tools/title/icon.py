@@ -8,7 +8,7 @@ PICK = 1
 N, M = 32, 2                      # art size; extra margin drawn around it (36 x 5 = 180 for Apple)
 P = dict(k='120a18', K='1b0f22', e='241530', v='3a2347', V='59406a', i='5b4a72', m='8a78a0', l='b9a9cc', L='dcdbe8',
          d='4a1a2c', r='74283b', R='9c3d4c', c='c8424f', p='f2907f', s='a08f8c', b='dccfb6', B='f6eedb', w='fffaf0',
-         g='9896ad', n='172942', o='23405f', q='2f5c92', t='3c7cbe', u='5a9edc', x='94c8f2', z='eaf7ff')
+         g='9896ad', n='1e2a48', o='2a3c62', q='38527f', t='4a6ea0', u='6a91c0', x='97b8dc', z='e4f1fd')
 C = {a: tuple(int(h[j:j + 2], 16) for j in (0, 2, 4)) for a, h in P.items()}
 
 

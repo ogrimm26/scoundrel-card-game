@@ -47,5 +47,6 @@ export function statsMarkup(s = loadStats()) {
     <div class="end-stats">${tile("Won", s.won)}${tile("Lost", s.lost)}${tile("Given up", s.left)}</div>
     ${ended ? chartMarkup(s) : ""}
     ${rows ? `<dl>${rows}</dl>` : '<p class="modal-copy">No runs yet.</p>'}
+    ${rows ? '<button class="px-btn wide" id="reset-stats"><span>Reset stats</span></button>' : ""}
   </div>`;
 }

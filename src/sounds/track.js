@@ -94,8 +94,6 @@ export const thump = (t, { at = 0, low, end, body, knock, slap, len = body }) =>
   .tone(at, { f0: knock * 1.83, f1: knock * 1.2, glide: 0.03, decay: 0.012 + body * 0.16, gain: 0.6, wave: "triangle" })
   .crack(at, { freq: slap, decay: 0.012 + body * 0.12, gain: 1.3 });
 
-export const STEEL = [[1710, 0.5, 0.07], [2730, 0.42, 0.05], [3790, 0.24, 0.032], [4790, 0.2, 0.03]];
-export const GREAT = [[690, 0.5, 0.2], [1130, 0.42, 0.16], [1870, 0.34, 0.12], [2650, 0.22, 0.08], [3820, 0.14, 0.05]];
 // over: the bell's own overtone, in semitones. A minor third (and an octave) as real bells have it, but a major one
 // where the chord is major, or the bell would ring against its own harmony.
 export const bell = (t, at, note, gain, decay, over = 15) => t

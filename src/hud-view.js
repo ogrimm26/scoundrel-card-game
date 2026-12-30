@@ -26,7 +26,7 @@ const read = (hud) => ({
   reach: hud.querySelector(".reach")?.innerHTML,
   kill: hud.querySelector(".slain .index")?.innerHTML ?? "",
   line: hud.querySelector(".narration")?.textContent,
-  flee: !hud.querySelector("#flee-btn")?.disabled
+  flee: hud.querySelector("#flee-btn")?.disabled === false
 });
 
 // What the dock says is news of something you can see, so it comes with that: your health with the blow or the first heart, the

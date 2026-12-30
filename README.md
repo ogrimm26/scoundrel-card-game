@@ -16,6 +16,14 @@ npm test
 npm run build
 ```
 
+## Release a version
+
+The number in `package.json` is the one the game shows, in its menu and on its opening screen.
+
+1. Put a new heading with the number at the top of `CHANGELOG.md`, and say below it what changed.
+2. Run `npm version 1.1.0 --no-git-tag-version`, with your number. A test checks that the two agree.
+3. Merge to `main`. GitHub tests it, builds it and puts it live.
+
 ## Rules implemented
 
 - Standard 52-card deck, excluding jokers and J/Q/K/A of hearts and diamonds (44 cards remain).
@@ -23,12 +31,14 @@ npm run build
 - Start with 20 health. Rooms contain four cards; resolve three and carry the fourth into the next room.
 - Weapons reduce damage by their rank. After a weapon kills a monster, it can only fight monsters of strictly lower rank. Barehanded combat is always available.
 - Only the first potion in a room heals, up to 20 health.
+- The first card played in a room can be taken back until the second one is played. A flee can't be, nor the end of a run.
 - Fleeing returns the entire room to the bottom of the dungeon; consecutive escapes are forbidden, and so is fleeing from an empty dungeon.
 
 ## Project structure
 
 - `src/game.js`: pure game rules and state transitions.
 - `src/main.js`: browser UI and interaction flow.
+- `src/version.js`: the version number, put in by the build.
 - `src/hud.js`, `src/ui.css`, `src/arms.js`, `src/seats.js`: the phone-first screen: top bar, cards in fixed places, the dock with health, weapon and its last kill, and the dialogs. Sprites in `src/assets/ui` come from `tools/ui/ui_kit.py`.
 - `src/stats.js`, `src/stats-view.js`, `src/stats.css`, `src/store.js`: the Stats page. The top of `stats.js` says what counts as a win, a loss and a given-up run, and how time is kept. The numbers live in this browser's storage (`scoundrel.stats`).
 - `src/run.js`: the run under way, kept in this browser (`scoundrel.run`) as its deck and its moves, so a closed page or a reload goes on where it was.

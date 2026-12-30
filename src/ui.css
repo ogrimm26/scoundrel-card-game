@@ -29,7 +29,7 @@ html body:before,html body:after{display:none}
 /* ---- sprites ---- */
 #app .gothic{display:block;width:auto;overflow:visible}
 #app .px-icon{display:inline-block;flex:none;width:calc(16px*var(--u));height:calc(16px*var(--u));
-  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(256px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
+  background:url("./assets/ui/icons_16.png") calc(-16px*var(--u)*var(--ix)) 0/calc(272px*var(--u)) calc(32px*var(--u)) no-repeat;image-rendering:pixelated;font-style:normal}
 #app .px-icon.inline{vertical-align:middle;margin-left:6px}
 #app .panel{border:solid transparent;border-width:calc(5px*var(--u));border-image:url("./assets/ui/panel.png") 5 fill/calc(5px*var(--u)) stretch;image-rendering:pixelated;background:none}
 
@@ -216,7 +216,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 @keyframes slain-thud{0%{transform:none}33.3%{transform:translateY(2px)}50%{transform:none}}
 @keyframes say{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
 
-/* weapon | last kill | what it can strike now | the way out */
+/* weapon | last kill | what it can strike now | the way out, or back */
 #app .arms{display:grid;grid-template-columns:auto auto minmax(0,1fr) 60px;gap:2px 0;align-items:center}
 #app .hud-label{font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
 #app .socket{display:flex;align-items:center;justify-content:center;gap:4px;width:74px;height:60px;padding:0;border-radius:0;
@@ -229,7 +229,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .arms .socket.slain{margin-left:-6px}
 #app .arms .hud-label:nth-child(3),#app .reach{margin-left:14px}
 #app .flee-label{text-align:center}
-#app #flee-btn{width:60px;height:60px;padding-left:0;padding-right:0}
+#app :is(#flee-btn,#undo-btn){width:60px;height:60px;padding-left:0;padding-right:0}
 /* While the way out is open, its door shows it: now and then the arrow draws back and goes, and moonlight stands in the door. */
 #app #flee-btn:not(:disabled) .px-icon{background:url("./assets/ui/flee_door.png") 0 0/calc(64px*var(--u)) 100% no-repeat;animation:way-out 3.6s var(--now,0s) step-end infinite}
 #app #flee-btn.woke:not(:disabled){animation:btn-struck .1s step-end}

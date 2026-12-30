@@ -21,5 +21,6 @@ const offline = {
 
 export default defineConfig({
   base: "./",
+  define: { __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync("package.json", "utf8")).version) },
   plugins: [offline]
 });

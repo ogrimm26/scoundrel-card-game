@@ -7,7 +7,7 @@ from PIL import Image
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 VIO = ['0a0610', '120a18', '1b0f22', '241530', '3a2347', '59406a']
-BLU = ['10192d', '172942', '23405f', '2f5c92', '3c7cbe', '5a9edc', '94c8f2', 'eaf7ff']
+BLU = ['151a30', '1e2a48', '2a3c62', '38527f', '4a6ea0', '6a91c0', '97b8dc', 'e4f1fd']
 EXTRA = ('5b4a72 8a78a0 b9a9cc 4a1a2c 74283b 9c3d4c c8424f f2907f a08f8c dccfb6 f6eedb fffaf0 9896ad dcdbe8').split()
 PAL = VIO + BLU + EXTRA
 IDX = {c: i for i, c in enumerate(PAL)}
@@ -367,7 +367,7 @@ def gate(cv, f):
     # keystone skull
     sk = ('..#######..', '.#########.', '###########', '##oo###oo##', '##oo###oo##', '#####o#####', '.#########.',
           '..#.#.#.#..')
-    cv.art(GX - 5, ATOP - 11, ['.' + 'k' * 9 + '.'] + ['k' * 11] * 8 + ['.' + 'k' * 9 + '.'], {'k': '10192d'})
+    cv.art(GX - 5, ATOP - 11, ['.' + 'k' * 9 + '.'] + ['k' * 11] * 8 + ['.' + 'k' * 9 + '.'], {'k': '151a30'})
     cv.art(GX - 5, ATOP - 10, sk, {'#': 'b9a9cc', 'o': INK})
     cv.hl(GX - 3, GX + 2, ATOP - 10, 'dcdbe8'); cv.hl(GX - 4, GX, ATOP - 9, 'dcdbe8')
 
@@ -427,7 +427,7 @@ def room():
     for x in (GX - 15, GX + 14):
         y = 185
         cv.art(x - 2, y - 7, ('..1..', '..2..', '.121.', '.232.', '12421', '13431', '.242.', '#####', '.###.', '..#..'),
-               {'1': '3c7cbe', '2': '5a9edc', '3': '94c8f2', '4': 'eaf7ff', '#': INK})
+               {'1': '4a6ea0', '2': '6a91c0', '3': '97b8dc', '4': 'e4f1fd', '#': INK})
     return cv
 
 
@@ -439,13 +439,13 @@ def bars():
             for i in (-1, 0, 1):
                 if y > FOOT - 3 and i: continue
                 lit = i == (1 if x < GX else -1)
-                cv.px(x + i, y, ('3c7cbe' if y > FOOT - 26 else '2f5c92' if y > FOOT - 44 else '23405f') if lit else INK)
+                cv.px(x + i, y, ('4a6ea0' if y > FOOT - 26 else '38527f' if y > FOOT - 44 else '2a3c62') if lit else INK)
     for y0 in (BY + 5, BY + 20, BY + 35, BY + 50):
         for x in range(BX, BX + BW):
             cv.px(x, y0, INK); cv.px(x, y0 + 1, INK)
             r = (x - GX + 24) % 8
-            if r in (2, 3, 4, 5, 6): cv.px(x, y0 - 1, '2f5c92' if y0 > BY + 12 else '23405f')
-            if r == 0: cv.px(x, y0, '2f5c92')       # rivets
+            if r in (2, 3, 4, 5, 6): cv.px(x, y0 - 1, '38527f' if y0 > BY + 12 else '2a3c62')
+            if r == 0: cv.px(x, y0, '38527f')       # rivets
     return cv
 
 
@@ -491,15 +491,15 @@ def flame(cv, cx, base, f, h=30, w=8.2, ph=0):
             if r < l: r = l
             cv.hl(l, r, base - lift - k, c)
     side = 1 if f % 2 else -1
-    tongue(cx - side * 4, int(H * .62), w * .62, '2f5c92', 1.6)
-    tongue(cx, H, w, '2f5c92', 2.4)
-    tongue(cx, int(H * .84), w * .82, '3c7cbe', 2.2)
-    tongue(cx + side * 3, int(H * .5), w * .5, '3c7cbe', 1.6)
-    tongue(cx, int(H * .66), w * .64, '5a9edc', 1.8)
-    tongue(cx, int(H * .5), w * .5, '94c8f2', 1.4)
-    tongue(cx, int(H * .32), w * .34, 'eaf7ff', .8)
-    for dx, dy, c in (((-6, 34, '5a9edc'), (5, 26, '3c7cbe')), ((6, 31, '94c8f2'), (-6, 24, '3c7cbe')),
-                      ((5, 37, '3c7cbe'), (-7, 28, '5a9edc')), ((-4, 38, '3c7cbe'), (7, 29, '94c8f2')))[(f + int(ph)) % 4]:
+    tongue(cx - side * 4, int(H * .62), w * .62, '38527f', 1.6)
+    tongue(cx, H, w, '38527f', 2.4)
+    tongue(cx, int(H * .84), w * .82, '4a6ea0', 2.2)
+    tongue(cx + side * 3, int(H * .5), w * .5, '4a6ea0', 1.6)
+    tongue(cx, int(H * .66), w * .64, '6a91c0', 1.8)
+    tongue(cx, int(H * .5), w * .5, '97b8dc', 1.4)
+    tongue(cx, int(H * .32), w * .34, 'e4f1fd', .8)
+    for dx, dy, c in (((-6, 34, '6a91c0'), (5, 26, '4a6ea0')), ((6, 31, '97b8dc'), (-6, 24, '4a6ea0')),
+                      ((5, 37, '4a6ea0'), (-7, 28, '6a91c0')), ((-4, 38, '4a6ea0'), (7, 29, '97b8dc')))[(f + int(ph)) % 4]:
         cv.rect(cx + dx, base - dy, cx + dx, base - dy + 1, c)
 
 
@@ -523,10 +523,10 @@ def brazier(cv, cx, f, ph, inner):
             '....##############....', '.......########.......', '........######........', '.......########.......')
     flame(cv, cx, 193, f, ph=ph)
     cv.art(cx - 11, 192, bowl, {'#': INK})
-    cv.hl(cx - 9, cx + 8, 194, '5a9edc')
-    cv.hl(cx - 9, cx - 5, 195, '2f5c92'); cv.hl(cx + 4, cx + 8, 195, '2f5c92')
-    cv.hl(cx - 6, cx + 5, 197, '23405f')
-    cv.hl(cx - 7, cx + 6, 201, '3c7cbe')
+    cv.hl(cx - 9, cx + 8, 194, '6a91c0')
+    cv.hl(cx - 9, cx - 5, 195, '38527f'); cv.hl(cx + 4, cx + 8, 195, '38527f')
+    cv.hl(cx - 6, cx + 5, 197, '2a3c62')
+    cv.hl(cx - 7, cx + 6, 201, '4a6ea0')
 
 
 def steps(cv, f):
@@ -590,7 +590,7 @@ def land(cv, f, form):
             g = turf(x, y, f)
             base = '120a18' if y >= fold2 else '1b0f22'
             if fold <= y < fold + 2 or fold2 <= y < fold2 + 2: base = '241530'
-            c = [base, '10192d', '172942', '23405f', '23405f'][g]
+            c = [base, '151a30', '1e2a48', '2a3c62', '2a3c62'][g]
             if y - gy < 2: c = BLU[g + 1] if g > 1 else '3a2347'
             cv.px(x, y, c)
     # grass in loose drifts
@@ -682,8 +682,8 @@ def stone_in(kind, u, v, w, h):
 
 def grave(cv, kind, x, y, w, h, side, lean=0., f=0, bright=2):
     """a headstone, middle of its foot at (x, y); side = where the gate's light comes from"""
-    rim = ('59406a', '2f5c92', '3c7cbe')[bright]
-    top = ('59406a', '3c7cbe', '5a9edc')[bright]
+    rim = ('59406a', '38527f', '4a6ea0')[bright]
+    top = ('59406a', '4a6ea0', '6a91c0')[bright]
     I = lambda i, j: 0 <= j < h and stone_in(kind, i - (w - 1) / 2, j, w, h)
     for j in range(h):
         dx = round(lean * (h - j) / h) - w // 2
@@ -694,7 +694,7 @@ def grave(cv, kind, x, y, w, h, side, lean=0., f=0, bright=2):
             e = next(k for k in range(1, w + 2) if not I(i + k * side, j))
             c = '3a2347' if e <= w * .62 else '241530'
             if e == 1: c = rim
-            elif e == 2 and bright and h > 11: c = '23405f'
+            elif e == 2 and bright and h > 11: c = '2a3c62'
             if not I(i, j - 1) and e < w * .8: c = top
             cv.px(x + i + dx, y - h + j + 1, c)
     lx = x + round(lean * .5)
@@ -716,12 +716,12 @@ def lamppost(cv, x, y, d, f, i):
     stroke(cv, P, 2, 2, '241530'); stroke(cv, Q, 1, 1, '3a2347')
     for k in range(3, H - 4):                                       # the side toward its own light
         c = [xx for xx in range(x - 8, x + 9) if cv.get(xx, y - k) == '241530']
-        if c and k > 5: cv.px(max(c) if d > 0 else min(c), y - k, '3a2347' if k < 12 else '23405f')
+        if c and k > 5: cv.px(max(c) if d > 0 else min(c), y - k, '3a2347' if k < 12 else '2a3c62')
     lx, ly = x + d * 9 - 4, y - H + 1
     cv.art(lx, ly, ('...kkk...', '..kpppk..', '.kpppssk.', 'kkkkkkkkk', '.keeeeek.', '.keeeeek.', '.keeeeek.', '.keeeeek.', '.keeeeek.', 'kkkkkkkkk', '.kpppsk..', '..kkkk...'),
-           dict(k=INK, p='5b4a72', s='3a2347', e='2f5c92'))
+           dict(k=INK, p='5b4a72', s='3a2347', e='38527f'))
     fl = (('.b.', 'bcb', 'cwc', 'cwc'), ('b..', 'bcb', 'cwc', 'bwc'), ('.b.', '.cb', 'bwc', 'cwc'), ('..b', 'bcb', 'cwb', 'cwc'))[(f + 2 * i) % 4]
-    cv.art(lx + 3, ly + 5, fl, dict(b='5a9edc', c='94c8f2', w='eaf7ff'))
+    cv.art(lx + 3, ly + 5, fl, dict(b='6a91c0', c='97b8dc', w='e4f1fd'))
     cv.hl(x - 3, x + 3, y + 1, '120a18')
     g = turf(x, y, f)
     tuft(cv, x - 4, y + 1, BLU[g + 1] if g else '3a2347', 2)
@@ -1017,7 +1017,7 @@ def word(glint=None):
             elif v == dip:
                 c = '74283b' if not lft else c
             if glint is not None and v < dip and 0 <= (xx + y - glint) < 7:
-                c = '94c8f2' if xx + y - glint in (0, 6) else 'eaf7ff'
+                c = '97b8dc' if xx + y - glint in (0, 6) else 'e4f1fd'
             if glint is not None and v >= dip and 0 <= (xx + y - glint) < 4:
                 c = 'f2907f'
             a[y, xx] = IDX[c]

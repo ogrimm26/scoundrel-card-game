@@ -86,7 +86,8 @@ export const RULES = [
   { say: "Swipe a monster left to fight it barehanded and spare your blade. Or tap the weapon to put it away.", pics: ["♣-2", "swipe", "-2"] },
   { say: "Only the first potion in a room heals, and never past 20.", pics: ["♥-7", "yes", "♥-3", "no"] },
   { say: "A red skull means death, so it takes two taps.", pics: ["♠-14", "to", "x14"] },
-  { say: "Flee a room you haven't touched, but never two in a row. Its cards come back at the end.", pics: ["♠-12", "♣-13", "♠-14", "to", "flee"] }
+  { say: "Flee a room you haven't touched, but never two in a row. Its cards come back at the end.", pics: ["♠-12", "♣-13", "♠-14", "to", "flee"] },
+  { say: "Undo takes back a room's first card, until you play the next. It never takes back a flee.", pics: ["♥-7", "undo", "♥-7"] }
 ];
 
 export const LESSONS = {
