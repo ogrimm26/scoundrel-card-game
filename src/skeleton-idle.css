@@ -1,4 +1,4 @@
-/* Written by tools/skeletons: do not edit. Which cell of its sheet a skeleton (and the flame on its card) shows when.
+/* Written by tools/skeletons/idle.py: do not edit. Which cell of its sheet a skeleton (and the flame on its card) shows when.
    A round is eight breaths with a few blinks and a habit or two in them. --i is the card's seat: each is further into its round.
    --clock (grunt-view.js) starts them all on one clock. What a skeleton does when it sees you or wakes is in grunt.css. */
 .grunt-sprite.dagger{--idle:idle-dagger 12.93s step-end calc(var(--clock,0s) - var(--i,0)*2.772s) infinite}

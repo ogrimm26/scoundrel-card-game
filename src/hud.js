@@ -4,6 +4,7 @@
 // ui.css (imported last in main.js, so it overrides style.css). Numbers use the gothic pixel numerals.
 import { cardName, rankLabel, remainingCards, isMonster, isPotion } from "./game.js";
 import { SUITS, bitmapSvg, gothicIndex, gothicText } from "./gothic.js";
+import { gruntArt } from "./grunt-view.js";
 import { lastKill, strikeLimit, tapMode, damageFrom, healingFrom } from "./arms.js";
 import { skeletonArt } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
@@ -51,7 +52,7 @@ export const suitClass = (card) => SUIT_CLASS[card.suit];
 // A monster's face (the top of its own sprite) with its rank and suit.
 export const faceMarkup = (card, index = true) => {
   const art = skeletonArt(card);
-  return `<span class="portrait ${suitClass(card)}">${tierArt(art.rank)}</span>${index
+  return `<span class="portrait ${suitClass(card)}">${art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank)}</span>${index
     ? `<span class="index">${gothicIndex(rankLabel(card.rank), card.suit)}</span>` : ""}`;
 };
 
@@ -213,7 +214,7 @@ export function endModalMarkup(game, run) {
   const tile = ({ label, value, best }) => `<div class="end-stat${best ? " best" : ""}"${Number.isFinite(Number(value)) ? ` data-n="${value}"` : ""}><b aria-hidden="true">${gothicText(value)}</b><span><span class="sr">${value} </span>${label}</span></div>`;
   const title = won ? "You made it out" : "The dungeon wins";
   const art = skeletonArt(killer);
-  return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-view"></i>${art ? tierArt(art.rank) : ""}</div>
+  return modal("end-overlay", title, `<div class="end-scene" aria-hidden="true"><i class="end-view"></i>${art ? art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank) : ""}</div>
     <div><h2 data-name="${title}">${title}</h2>
     <div id="about"><p class="modal-copy">${rich(line)}</p>
     <div class="end-stats">${figures.map(tile).join("")}</div></div>

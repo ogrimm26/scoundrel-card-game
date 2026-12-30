@@ -51,7 +51,6 @@ Each monster suit/family contains 13 ranks, with the same tier mapping:
 - Rank 2 is the weakest; rank A is the unique boss.
 - Progression within a family should preserve its recognisable base identity while making the creature increasingly formidable.
 - Grunts should have relatively small visual differences; warriors gain more substantial equipment or armour; elites become more distinctive and powerful; the ace is a unique boss design.
-- Every rank from 2 to A has a figure of its own, told at a glance by its outline: rags and finds at 2 to 5 (torn hood, kerchief, copper pan, barrel lid), a soldier's kit piece by piece at 6 to 9 (kettle hat, breastplate and mail, shield, full plate with a plume), officers at 10 to K (crest, wings and fur, collar and gown, horns), and the crowned tyrant. All of them keep the same big skull and eyes.
 - Avoid making every rank an unrelated creature. The progression should be legible at a glance.
 - The tier mapping is fixed unless explicitly revised. Do not use the earlier incorrect grouping of 2–3 as grunts, 4–6 as warriors, or 7–9 as elites.
 
@@ -189,13 +188,7 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 ## Music
 
 - Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
-- One motif holds all of it together, and it is the scoundrel: a crouch (a third down), a pounce (a sixth up, leaned on), a drop of a tritone and a step up to land. F D, B flat E, F. It limps, long and short, long and short, against whatever bar it is in. A step lower it lands on E and asks. Winning, losing and a cleared room quote it.
-- The first motif, F D | B flat A F | E, was Dark Eyes, note for note where it matters. A test keeps this one away from it.
-- Every piece has a theme of eight bars that starts with that pair and comes back within sixteen, in a fixed order. Nothing is drawn by lot, and nothing goes on for more than eight bars without the motif. The tests hold it to that, because music that only wanders is noise after a minute.
-- The four differ in pace and in what they do with it: the castle's waltz climbs, the lantern creeps down the stairs with it, the ribs dance a gigue on it, the candle lets it sink.
-- One voice has the tune, louder than the rest where a phone can play it, and never more than five sound at once.
-- It stays in D minor, the game's own key, so a blade or a bell never clashes with the music.
-- No organ. It was tried as the lead and taken out again.
+- They share the game's own motif, the one in the songs of winning and losing, and its key, so a blade or a bell never clashes with the music.
 - Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
 - It stays under the blows and steps back for the big ones. Behind a dialog it sounds as if a door had been shut.
 - It has a switch of its own, because many players have music of their own on. No music plays without Sound.

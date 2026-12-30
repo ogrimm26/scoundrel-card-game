@@ -9,13 +9,23 @@ import { Track, midi } from "../sounds/track.js";
 const TAU = Math.PI * 2;
 const SINE = Float32Array.from({ length: 2049 }, (_, i) => Math.sin(TAU * i / 2048));   // looked up, as the held tones need millions of them
 
-// A string that is plucked or struck, partial by partial. pick: where, as a share of its length; a partial with a knot at that place stays silent. dark: how
-// much softer each next partial is. long: how long the first one rings, and the others less and less. stiff: how far they stray from the plain row, as
-// they do on thick wire. strings: [cents, loudness] of each that sounds together.
-function wire(t, note, { pick, dark, long, stiff = 0, strings = [[0, 1]], at = 0, gain = 1, count = 12 }) {
-  for (const [cents, loud] of strings) for (let k = 1; k <= count; k++) {
-    const f = midi(note) * k * Math.sqrt(1 + stiff * k * k) * 2 ** (cents / 1200), g = Math.abs(Math.sin(Math.PI * k * pick)) / k ** dark;
-    if (f < t.sr / 2.6 && g > 0.01) t.tone(at, { f0: f, decay: long / (1 + 0.3 * (k - 1)), gain: gain * loud * g, attack: 0.0025 });
+// A plucked string (Karplus and Strong): a burst of noise goes round a loop as long as one wave, and gets duller each time.
+function string(t, note, { ring, soft, at = 0, gain = 1, pick = 0.18 }) {
+  const { sr, out } = t, hz = midi(note), wave = sr / hz - 0.5, n = Math.floor(wave), part = wave - n, line = new Float32Array(n + 1);
+  let dull = 0;
+  for (let i = 0; i <= n; i++) line[i] = (dull += soft * (t.noise() - dull));
+  const nip = Math.max(1, Math.floor(n * pick)), first = line.slice();
+  for (let i = 0; i <= n; i++) line[i] = first[i] - 0.9 * first[(i + nip) % (n + 1)];   // plucked near its end, not in the middle
+  let mean = 0;
+  for (const v of line) mean += v / (n + 1);
+  const keep = Math.exp(-6.9 / (ring * hz)), start = Math.floor(at * sr);
+  let was = 0;
+  for (let i = start, p = 0; i < out.length; i++) {
+    const q = p + 1 > n ? 0 : p + 1, v = line[p] * (1 - part) + line[q] * part;
+    out[i] += gain * (line[p] - mean) * Math.min(1, (i - start) / 24);
+    line[p] = keep * 0.5 * (v + was) + mean * (1 - keep);
+    was = v;
+    p = q;
   }
   return t;
 }
@@ -43,33 +53,34 @@ const formant = (f, [centre, width]) => Math.exp(-(((f - centre) / width) ** 2))
 
 export const INSTRUMENTS = {
   // A music box: a steel tooth, which rings pure, with one high clink as it is let go.
-  box: { s: 2, notes: [69, 78, 87], let: 0, gain: 0.52, make: (t, n) => {
+  box: { s: 2, notes: [69, 78, 87], let: 0, gain: 0.62, make: (t, n) => {
     const f = midi(n);
     return t.tone(0, { f0: f, decay: 0.62, attack: 0.0015 }).tone(0, { f0: f * 2.003, decay: 0.3, gain: 0.2 }).tone(0, { f0: f * 3.98, decay: 0.09, gain: 0.12 })
       .tone(0, { f0: Math.min(f * 6.27, 7600), decay: 0.02, gain: 0.22 }).crack(0, { freq: 2600, decay: 0.003, gain: 0.25 }).done(0.8);
   } },
-  // Gut strings, plucked with the finger, near the middle.
-  harp: { s: 1.8, notes: [47, 55, 63, 71], let: 0, gain: 0.8, make: (t, n) => wire(t, n, { pick: 0.22, dark: 1.05, long: 0.62 - (n - 47) * 0.008, count: 8 }).crack(0, { freq: 1200, decay: 0.005, gain: 0.12 }).done(0.8) },
-  // A small harpsichord with the lid down, for a tune that creeps. Two strings to each key, the second an octave up and a hair late.
-  harpsichord: { s: 1.5, notes: [58, 66, 74], let: 0.07, gain: 1, make: (t, n) => wire(wire(t, n, { pick: 0.14, dark: 0.75, long: 0.42 }), n + 12, { pick: 0.12, dark: 1, long: 0.24, at: 0.005, gain: 0.3 }).crack(0, { freq: 2100, decay: 0.004, gain: 0.35 }).done(0.75) },
-  // A dulcimer: two strings to a note that never quite agree, struck with a small wooden hammer. It has the tune where there is dancing.
-  dulcimer: { s: 1.5, notes: [66, 74, 82], let: 0.3, gain: 1, make: (t, n) => wire(t, n, { pick: 0.15, dark: 1.15, long: 0.44, stiff: 0.0004, strings: [[-3, 1], [4, 0.8]] }).tone(0, { f0: 780, f1: 610, glide: 0.02, decay: 0.012, gain: 0.35, wave: "triangle" }).crack(0, { freq: 1900, decay: 0.004, gain: 0.3 }).done(0.75) },
-  // A big plucked bass. Its second, third and fourth partials are as strong as the first: they are what a phone can play of it.
-  bass: { s: 1.3, notes: [38, 45, 52], let: 0.12, gain: 1, make: (t, n) => wire(t, n, { pick: 0.24, dark: 0.2, long: 0.5, count: 6 }).crack(0, { freq: 700, decay: 0.008, gain: 0.35 }).done(0.85, 1.2) },
+  harp: { s: 2, notes: [47, 55, 63, 71], let: 0, gain: 0.95, make: (t, n) => string(t, n, { ring: 2.2 - (n - 45) * 0.022, soft: 0.34, pick: 0.32 }).tone(0, { f0: midi(n), decay: 0.3, gain: 0.35, wave: "triangle" }).done(0.8) },
+  // Two strings to each key, the second an octave up and a hair late.
+  harpsichord: { s: 1.5, notes: [50, 58, 66, 74], let: 0.07, gain: 0.7, make: (t, n) => string(string(t, n, { ring: 1.7, soft: 0.8, pick: 0.09 }), n + 12, { ring: 1.1, soft: 0.6, at: 0.004, gain: 0.4, pick: 0.12 }).crack(0, { freq: 2200, decay: 0.004, gain: 0.3 }).done(0.75) },
+  bass: { s: 1.5, notes: [35, 43], let: 0.12, gain: 1, make: (t, n) => string(t, n, { ring: 1.5, soft: 0.22, pick: 0.25, gain: 0.8 }).tone(0, { f0: midi(n), decay: 0.4, gain: 0.7, wave: "triangle", attack: 0.004 }).tone(0, { f0: midi(n) * 2, decay: 0.25, gain: 0.35, wave: "triangle", attack: 0.004 }).done(0.85, 1.3) },
+  // Small wooden pipes, stopped: hardly more than their first and third partial, and a puff of air before they speak.
+  organ: { s: 1.1, notes: [53, 62, 71], hold: [0.25, 1.05], let: 0.14, gain: 0.5, make: (t, n, hold) => {
+    held(t, n, { hold, partials: [[1, 1], [2, 0.16], [3, 0.24], [4, 0.05], [5, 0.06]], rise: 0.045, voices: [[-2, 0.6], [3, 0.6]] });
+    return breath(t, midi(n) * 3, 0.5, 0.09);
+  } },
   // Nobody is singing down there. Two women and a man, on "oo".
-  choir: { s: 2, notes: [53, 61, 69, 76], hold: [0.6, 1.95], let: 0.5, gain: 0.72, make: (t, n, hold) => {
+  choir: { s: 2, notes: [53, 61, 69], hold: [0.6, 1.95], let: 0.5, gain: 0.6, make: (t, n, hold) => {
     const f = midi(n), partials = Array.from({ length: 12 }, (_, i) => [i + 1, (1 / (i + 1)) * (0.12 + formant(f * (i + 1), [420, 210]) + 0.5 * formant(f * (i + 1), [860, 260]) + 0.1 * formant(f * (i + 1), [2500, 500]))]);
     held(t, n, { hold, partials, rise: 0.22, shake: 0.0045, speed: 4.6, voices: [[-7, 0.3], [0, 0.8], [6, 0.35]] });
     return breath(t, 900, 0.12, 0.55);
   } },
   // Old viols, bowed softly.
-  viols: { s: 2, notes: [46, 55, 64, 73], hold: [0.5, 1.95], let: 0.28, gain: 0.66, make: (t, n, hold) => {
+  viols: { s: 2, notes: [46, 55, 64], hold: [0.5, 1.95], let: 0.28, gain: 0.55, make: (t, n, hold) => {
     const f = midi(n), partials = Array.from({ length: 14 }, (_, i) => [i + 1, (1 / (i + 1)) * (0.35 + formant(f * (i + 1), [300, 160]) + 0.6 * formant(f * (i + 1), [700, 260]) + 0.25 * formant(f * (i + 1), [1500, 500]))]);
     return held(t, n, { hold, partials, rise: 0.13, shake: 0.0035, speed: 5.4, voices: [[-6, 0.8], [5, 0.4]] });
   } },
-  // An ocarina of bone: nearly one pure tone, with breath in it, and just enough above it for its low notes to be heard on a phone.
-  ocarina: { s: 1.6, notes: [65, 74, 83], hold: [0.55, 1.55], let: 0.1, gain: 0.44, make: (t, n, hold) => {
-    held(t, n, { hold, partials: [[1, 1], [2, 0.18], [3, 0.11], [4, 0.03]], rise: 0.035, shake: 0.006, speed: 5.1, late: 0.5 });
+  // An ocarina of bone: nearly one pure tone, with breath in it.
+  ocarina: { s: 1.6, notes: [65, 74, 83], hold: [0.55, 1.55], let: 0.1, gain: 0.6, make: (t, n, hold) => {
+    held(t, n, { hold, partials: [[1, 1], [2, 0.07], [3, 0.09]], rise: 0.035, shake: 0.006, speed: 5.1, late: 0.5 });
     return breath(t, midi(n) * 2, 0.35, 0.1);
   } },
   // A xylophone made of ribs.
@@ -83,8 +94,8 @@ export const INSTRUMENTS = {
   } },
   // Drums and small things to shake, each on a note of its own: c2 a cellar door, d2 a skin drum, e2 a skull, f2 two bones, g2 a chain, a2 a breath of sand.
   drums: { s: 0.6, notes: [36, 38, 40, 41, 43, 45], let: 0, gain: 0.9, make: (t, n) => ({
-    36: () => t.tone(0, { f0: 120, f1: 62, glide: 0.06, decay: 0.12, gain: 0.8, attack: 0.002 }).tone(0, { f0: 480, f1: 250, glide: 0.04, decay: 0.035, wave: "triangle" }).crack(0, { freq: 700, decay: 0.01, gain: 0.8 }).done(0.9),
-    38: () => t.tone(0, { f0: 270, f1: 190, glide: 0.04, decay: 0.06, wave: "triangle", attack: 0.002 }).tone(0, { f0: 640, f1: 470, glide: 0.03, decay: 0.022, gain: 0.55 }).crack(0, { freq: 900, decay: 0.012, gain: 0.7 }).done(0.75),
+    36: () => t.tone(0, { f0: 120, f1: 62, glide: 0.06, decay: 0.12, gain: 0.8, attack: 0.002 }).tone(0, { f0: 330, f1: 210, glide: 0.05, decay: 0.04, wave: "triangle" }).crack(0, { freq: 700, decay: 0.01, gain: 0.8 }).done(0.9),
+    38: () => t.tone(0, { f0: 260, f1: 180, glide: 0.05, decay: 0.09, wave: "triangle", attack: 0.002 }).tone(0, { f0: 410, f1: 330, glide: 0.05, decay: 0.04, gain: 0.5 }).crack(0, { freq: 900, decay: 0.012, gain: 0.7 }).done(0.75),
     40: () => t.bone(0, 520, 1).tone(0, { f0: 390, decay: 0.03, gain: 0.7, wave: "triangle" }).done(0.6),
     41: () => t.bone(0, 1040, 1).bone(0.012, 880, 0.4).done(0.45),
     43: () => { for (let i = 0; i < 6; i++) t.metal(i * 0.017 + t.random() * 0.008, [[2300 + 900 * t.random(), 0.5, 0.03], [3900 + 700 * t.random(), 0.3, 0.02]], { gain: 0.8 - i * 0.1 }); return t.done(0.3); },

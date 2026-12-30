@@ -397,19 +397,18 @@ def blow_spear():
 # His sheet is wider (160 px, the figure at (56, 24)) and runs along with every frame of his attack, because his blade
 # reaches past the figure's 48 px on all of them. The attack sheet has a plain white arc of its own inside those 48 px,
 # so the arc here covers it.
-BLADE = {"steel": "ktwasak", "white": "kwwwwwk"}
+BLADE = {"steel": "ktsak", "white": "kwwwk"}
 
 
 def blade(p, x0, x1, point, look="steel"):
-    """The part of the blade outside the figure's own sheet, y 52 to 58, as tools/skeletons/kits.py draws the rest of it.
-    point: which end it is."""
+    """The part of the blade outside the figure's own sheet, y 53 to 57. point: which end it is."""
     for j, c in enumerate(BLADE[look]):
-        inset = abs(j - 3)
+        inset = abs(j - 2)
         a, b = (x0, x1 - inset) if point == "right" else (x0 + inset, x1)
         for x in range(a, b + 1):
-            p.put(x, 52 + j, c)
-        if 0 < j < 6:
-            p.put(b if point == "right" else a, 52 + j, "k")
+            p.put(x, 53 + j, c)
+        if j in (1, 2, 3):
+            p.put(b if point == "right" else a, 53 + j, "k")
 
 
 def blow_greatsword():
