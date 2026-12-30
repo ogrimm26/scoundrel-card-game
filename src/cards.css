@@ -75,17 +75,19 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 html body .playing-card.playing-card .grunt-gem{display:block;left:-14px;right:-14px;top:-16px;bottom:auto;width:auto;height:32px;
   background:var(--glow) var(--mid) 0/106px 64px no-repeat;animation:crest-glow 2.07s step-end calc(var(--clock,0s) - var(--i,0)*.6s) infinite}
 @keyframes crest-glow{0%,33.33%,66.67%{background-position-y:0}16.91%,50.24%,83.57%{background-position-y:-32px}}
-/* The shadow on the wall behind it, away from the light and longest below. As the card comes off the wall the shadow stays where
-   it was, and what opens between them is dark. It keeps the card's own time, so what stops the card has to stop it too. */
+/* The shadow on the wall behind it, away from the light and longest below. Beside the card it is solid for half the gap, so two
+   that fall towards each other meet without a seam, and its edge ends short of the ring round the next card. As the card comes
+   off the wall the shadow stays where it was, and what opens between them is dark. It keeps the card's own time, so what stops the card has to stop it too. */
 .card-shade{z-index:-1;transform:scaleX(var(--lx))}
 .card-shade:before,.card-shade:after{content:"";position:absolute}
-.card-shade:before{left:10px;right:-20px;top:100%;height:40px;padding:0 24px 0 16px;
-  background:url("./assets/cards/cast_foot_l.png") 0 0/16px 32px no-repeat border-box,url("./assets/cards/cast_foot_r.png") 100% 0/24px 32px no-repeat border-box,
+.card-shade{--half:calc(var(--gap,16px)/2)}
+.card-shade:before{left:10px;right:calc(var(--half)*-1);top:100%;height:40px;padding:0 0 0 16px;
+  background:url("./assets/cards/cast_foot_l.png") 0 0/16px 32px no-repeat border-box,
     url("./assets/cards/cast_foot.png") 0 0/16px 32px repeat-x content-box,linear-gradient(#0a0610 0 0) 0 0/100% 0 no-repeat content-box}
-.card-shade:after{left:100%;top:12px;bottom:0;width:16px;padding-top:24px;
-  background:url("./assets/cards/cast_side_t.png") 0 0/16px 24px no-repeat border-box,url("./assets/cards/cast_side.png") 0 0/16px 16px repeat-y content-box}
-@keyframes shade-float{0%,96%,to{background-position-y:0,0,0,0;background-size:16px 32px,24px 32px,16px 32px,100% 0}36%,84%{background-position-y:2px,2px,2px,0;background-size:16px 32px,24px 32px,16px 32px,100% 2px}48%{background-position-y:4px,4px,4px,0;background-size:16px 32px,24px 32px,16px 32px,100% 4px}}
-@keyframes shade-rise{0%{background-position-y:4px,4px,4px,0;background-size:16px 32px,24px 32px,16px 32px,100% 4px}35%{background-position-y:8px,8px,8px,0;background-size:16px 32px,24px 32px,16px 32px,100% 8px}70%,to{background-position-y:6px,6px,6px,0;background-size:16px 32px,24px 32px,16px 32px,100% 6px}}
+.card-shade:after{left:100%;top:20px;bottom:0;width:calc(var(--gap,16px) - 4px);
+  background:linear-gradient(#0a0610 0 0) 0 4px/var(--half) 100% no-repeat,url("./assets/cards/cast_gap.png") 0 0/4px 4px}
+@keyframes shade-float{0%,96%,to{background-position-y:0,0,0;background-size:16px 32px,16px 32px,100% 0}36%,84%{background-position-y:2px,2px,0;background-size:16px 32px,16px 32px,100% 2px}48%{background-position-y:4px,4px,0;background-size:16px 32px,16px 32px,100% 4px}}
+@keyframes shade-rise{0%{background-position-y:4px,4px,0;background-size:16px 32px,16px 32px,100% 4px}35%{background-position-y:8px,8px,0;background-size:16px 32px,16px 32px,100% 8px}70%,to{background-position-y:6px,6px,0;background-size:16px 32px,16px 32px,100% 6px}}
 /* What stands in the niche throws its own shape on the wall behind it, down and to the right. */
 .playing-card :is(.grunt-art,.potion-art){background:var(--under) 0 0/100% 100%}
 .playing-card :is(.grunt-sprite,.potion-sprite){filter:drop-shadow(12px 4px 0 var(--shade))}

@@ -41,10 +41,16 @@ is light inside a dark cut in the steel, with `4b2c86` where it stains the metal
 10. A skeleton is told from the others by its outline first, then by colour and material. Metal has a hard glint, a dark band
     and a light from below on its shadow side; every part throws a shadow on what lies beneath it, down and to the right.
 11. Fire (`74283b c8424f f2907f fffaf0`) is for one thing on a card: the fight that would kill you.
+12. A card hangs in the room's light. Its frame catches the flames' own colour (the RAMPS of `src/light.js`) along the edges that
+    face them, and blood red while the tyrant is there. Its shadow falls away from them in two steps, solid and then a checkerboard,
+    never single pixels; two shadows that meet between cards are solid, so nothing blinks while the cards float (`src/cards.css`).
+13. The niche is a real recess: a lit edge and a shaded reveal on the arch, dark in the top and the corners, a stone step with a front
+    edge. Figures, bottles and weapons stand in it: dark under their feet, their own shape on the wall behind, down and to the right.
 
 ## Making the art
 
     python3 -I tools/cards/make_cards.py src/assets/cards
+    python3 -I tools/cards/make_light.py src/assets/cards
     python3 -I tools/cards/make_table.py src/assets/cards PREVIEW_DIR
     python3 -I tools/weapons/export.py .
     python3 -I tools/weapons/flight.py .

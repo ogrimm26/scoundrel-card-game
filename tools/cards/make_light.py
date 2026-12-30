@@ -14,7 +14,7 @@ frame is lit in the very colours of the wall beside it, and from nothing else. A
   rim_RAMP_dock   3x60, on both sides of the dock
   glow_SUIT       53x16, 2 frames stacked, the light of a monster's own flame on its crest and the rail
   cast_foot  8x16, the shadow below a card, repeated across      cast_side  8x8, beside it, repeated down
-  cast_foot_l, cast_foot_r, cast_side_t   its ends      cast_side_l  8x8, on the dock's left         under_SUIT  48x48, on the floor under a figure
+  cast_foot_l  its far end      cast_gap  2x2, its edge between two cards      cast_side_l  8x8, on the dock's left         under_SUIT  48x48, on the floor under a figure
 """
 import math
 import os
@@ -141,8 +141,9 @@ def glow(suit, bright):
 
 
 def cast(part):
-    """The shadow of a card: dense where it touches, then a checkerboard, then every fourth pixel, longer below than beside."""
-    w, h = {"foot": (8, 16), "foot_l": (8, 16), "foot_r": (12, 16), "side": (8, 8), "side_t": (8, 12)}[part]
+    """The shadow of a card: dense where it touches, then a checkerboard, longer below than beside. Nothing sparser: on a bright
+    floor single pixels read as dirt. Between two cards their shadows meet solid (cards.css), so nothing blinks as the cards float."""
+    w, h = {"foot": (8, 16), "foot_l": (8, 16), "side": (8, 8), "gap": (2, 2)}[part]
     a = Art(w, h)
     for y in range(h):
         for x in range(w):
@@ -150,14 +151,9 @@ def cast(part):
                 d = y / 11
                 if part == "foot_l":
                     d += max(0, 5 - x) * 0.16
-                if part == "foot_r":
-                    d = math.hypot(max(0, x - 1) / 7, y / 11) if x > 1 else d
             else:
-                d = x / 7
-                if part == "side_t":
-                    d = max(d, 0) + max(0, 8 - y) * 0.15
-            solid = d < 0.36 or d < 0.68 and (x + y) % 2 == 0 or d < 1 and x % 2 == 0 and (y + x // 2 * 2) % 4 == 0
-            if solid:
+                d = x / 7 if part == "side" else 0.5
+            if d < 0.36 or d < 0.68 and (x + y) % 2 == 0:
                 a.put(x, y, VOID)
     return a
 
@@ -191,7 +187,7 @@ def main(out, prev=None):
             for (x, y), c in glow(suit, f).px.items():
                 a.put(x, y + 16 * f, c)
         parts[f"glow_{suit}"] = a
-    for part in ("foot", "foot_l", "foot_r", "side", "side_t"):
+    for part in ("foot", "foot_l", "side", "gap"):
         parts[f"cast_{part}"] = cast(part)
     for suit in SUITS:
         parts[f"under_{suit}"] = under(suit)
