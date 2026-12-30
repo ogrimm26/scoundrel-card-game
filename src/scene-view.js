@@ -152,7 +152,7 @@ export function updateScene(game, at = null) {
   const deeper = at === null && current !== null && index > current;
   // The flames take their sound with them as they go out, and the next room's comes up as they catch. A run that ends leaves its songs alone.
   airOfScene(SCENES[index].slug, game.status !== "playing", deeper ? { out: 0.15, wait: 0.75, fade: 2.4 } : { out: 0.8, fade: 2.2 });
-  musicOfRun(index, game.status !== "playing");
+  musicOfRun(game.status !== "playing");
   if (index === current) return;
   current = index;
   if (deeper) descend(index);

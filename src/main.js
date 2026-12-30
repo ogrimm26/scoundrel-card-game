@@ -16,7 +16,7 @@ import { updateScene } from "./scene-view.js";
 import "./ui.css";
 import { captureFx, playFx, endScreenShownAt, steady, warmFx, tapWasBlind, resetFx } from "./fx.js";
 import { playSound, shutDoor, soundSupported, soundEnabled, setSoundEnabled } from "./sound.js";
-import { musicEnabled, setMusicEnabled } from "./music.js";
+import { musicEnabled, setMusicEnabled, newTrack } from "./music.js";
 import { handCues } from "./sounds/strikes.js";
 import { pressSound } from "./sounds/table.js";
 import { weaponArt } from "./weapon.js";
@@ -368,13 +368,15 @@ function enter(kind = null) {
   if (!goingIn() && lesson === null && follow() && kind) return;   // a lesson would end a run that this page knew nothing of
   const resumes = underWay() && !kind;
   if (resumes) runs.claim(standing());
-  const arrive = resumes ? render : () => newRun(kind);
+  else if (!goingIn()) newTrack();   // its song sets out with the player
+  const arrive = resumes ? render : () => newRun(kind, true);
   goIn(() => { arrive(); dialogClosedAt = performance.now(); });   // the rest of a double tap is not a move
 }
 
-// kind: the tutorial to play, or null for a real run.
-function newRun(kind = null) {
+// kind: the tutorial to play, or null for a real run. drawn: whether its song has been drawn already.
+function newRun(kind = null, drawn = false) {
   if (follow()) return;   // a run waits that this page knew nothing of
+  if (!drawn) newTrack();
   clearCopies();
   lowerTitle();
   seasoned = runsOf(loadStats()) > 0;

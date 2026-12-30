@@ -2,7 +2,7 @@
 // the instruments). It keeps the browser's own clock, so a busy moment on the page is never heard in it.
 import { studio, askFor, soundEnabled } from "./sound.js";
 import { INSTRUMENTS, recordingOf } from "./music/instruments.js";
-import { readPart, nextPart } from "./music/notes.js";
+import { readPart, nextPart, voicesOf } from "./music/notes.js";
 import { SONGS } from "./music/songs.js";
 import { read, write } from "./store.js";
 
@@ -21,31 +21,39 @@ export function setMusicEnabled(on) {
 }
 
 // ---- which one ----
-let title = false, run = null, wanted = null, last = null;   // run: { area, over, track, until }: until it goes down into that area
+// A run has one song, from its first room to its last. Its name is kept beside the run (run.js), so a run that is picked up again, on the next
+// visit or in another tab, goes on with its own.
+const TRACK_KEY = "scoundrel.track";
+let title = false, over = null, wanted = null;   // over: whether the run has ended. Null: none has been shown yet
 // Another than the last one.
 export function drawTrack(was, random = Math.random) {
   const others = TRACKS.filter((name) => name !== was);
   return others[Math.floor(random() * others.length)];
 }
-const draw = () => (last = drawTrack(last));
+// A new run begins, or a lesson: it draws its song.
+export function newTrack(random) {
+  over = false;
+  const track = drawTrack(read(TRACK_KEY), random);
+  write(TRACK_KEY, track);
+  return track;
+}
+export function trackOfRun() {
+  const kept = read(TRACK_KEY);
+  return TRACKS.includes(kept) ? kept : newTrack();
+}
 
 export function musicOfTitle(up) {
   title = up;
   choose(up ? { out: 0.6, wait: 0.4 } : { out: 0.5, wait: 2.6 });
 }
-// After each move; area: how deep it is, from 0. A new run draws a track. It plays for one area or two, drawn as well, and another comes with
-// the stairs. Over the end screen the theme of the castle comes in once the song of the ending has been sung.
-export const areasOf = (random = Math.random) => 1 + Math.floor(random() * 2);
-export function musicOfRun(area, over) {
-  const fresh = !run || area < run.area || (run.over && !over), change = !fresh && !over && area >= run.until;
-  if (fresh || change) run = { track: draw(), until: area + areasOf() };
-  const ended = over && !run.over;
-  Object.assign(run, { area, over });
-  if (title) return;
-  choose(ended ? { out: 0.35, wait: 7.5 } : change ? { out: 0.9, wait: 2.2 } : { out: 0.5, wait: 1.2 });
+// After each move. Over the end screen the theme of the castle comes in once the song of the ending has been sung.
+export function musicOfRun(isOver) {
+  const ended = isOver && over === false;
+  over = isOver;
+  if (!title) choose(ended ? { out: 0.35, wait: 7.5 } : { out: 0.5, wait: 1.2 });
 }
 function choose(how) {
-  const name = title || run?.over ? "menu" : run?.track ?? null;
+  const name = title || over ? "menu" : over === null ? null : trackOfRun();
   if (name === wanted) return;
   wanted = name;
   start(name && SONGS[name], how);
@@ -66,7 +74,7 @@ function start(next, { out = 0.5, wait = 0 } = {}) {
   silence = wait;
   tick();
 }
-const recordings = (one) => [...new Set(Object.values(one.parts).flatMap(({ bars, ...voices }) => Object.keys(voices)).map((v) => one.voices[v].play))]
+const recordings = (one) => [...new Set(Object.values(one.parts).flatMap((part) => Object.keys(voicesOf(part))).map((v) => one.voices[v].play))]
   .flatMap((name) => INSTRUMENTS[name].notes.map((note) => [name, note]));
 // Has its instruments made, beside the page.
 function gather(one) {
@@ -134,16 +142,18 @@ function turn(at) {
   const [form, name] = nextPart(song, on.form), { seconds, notes } = readPart(song, name);
   Object.assign(on, { form, notes, i: 0, start: at, end: at + seconds });
 }
-function play({ midi, len, vel, voice }, at) {
+function play({ midi, len, vel, to, voice }, at) {
   const { ctx } = on, name = song.voices[voice].play, { hold, let: end } = INSTRUMENTS[name], { from, rate } = recordingOf(name, midi);
   const source = ctx.createBufferSource(), level = ctx.createGain(), late = Math.max(at + Math.random() * 0.008, ctx.currentTime);   // nobody plays like a clock
   source.buffer = bufferOf(ctx, name, from);
   source.playbackRate.value = rate;
   if (hold) Object.assign(source, { loop: true, loopStart: hold[0], loopEnd: hold[1] });
-  level.gain.value = vel * (0.94 + Math.random() * 0.12);
+  const touch = 0.94 + Math.random() * 0.12;
+  level.gain.value = vel * touch;
   source.connect(level).connect(on.strips[voice].strip);
   source.start(late);
   if (end) {
+    if (hold && to !== vel) level.gain.setValueAtTime(vel * touch, late).linearRampToValueAtTime(to * touch, late + len);   // it swells, or fades
     level.gain.setTargetAtTime(0, late + len, end / 3);
     source.stop(late + len + end * 2);
   }
