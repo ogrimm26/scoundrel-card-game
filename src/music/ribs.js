@@ -15,7 +15,7 @@ const SONG = "a4:4 f4:2? | d5:4! g4:2? | a4:6 | g4:4 e4:2? | c5:4! f4:2? | g4:6 
 // The left hand: boom on the one and the four, chuck before each next.
 const inTwos = (list, one) => list.split(" ").map((x, i) => one(x, i % 2)).join(" ").replace(/((\S+ ){3}\S+) /g, "$1 | ");
 const boom = (list) => inTwos(list, (n, second) => `${n}:2${second ? "?" : "!"} -:1`), chuck = (list) => inTwos(list, (c, second) => `-:2 ${c}:1${second ? "??" : "?"}`);
-const BOOM = "d3 g2 d3 a2 a2 e3 c#3 a2 bb2 f2 e3 c3", CHUCK = "d4+f4 d4+g4 d4+f4 d4+f4 c#4+g4 c#4+e4 c#4+e4 c#4+g4 d4+f4 d4+f4 c4+e4 c4+e4";
+const BOOM = "d3 g2 d3 a2 a2 e3 c#3 a2 bb2 f2 e3 c3", CHUCK = "d4+f4 d4+g4 d4+f4 d4+f4 c#4+g4 e4+g4 c#4+e4 c#4+g4 d4+f4 d4+f4 c4+e4 c4+e4";
 const SAT = "f2 c3 bb2 g2 f2 a2 c3 g2 a2 f2 e2 c3 e2 g2 a2 a2", CLAP = "a3+c4 a3+c4 bb3+d4 bb3+d4 a3+c4 a3+c4 g3+c4 g3+c4 a3+c4 a3+c4 g3+c4 g3+c4 g3+bb3 bb3+d4 a3+c#4 g3+c#4";
 const STAMP = "d2:2! d2:1?? d2:2? a2:1??", SKULL = "d2:2! d2:1?? d2:1? f2:1?? d2:1??", feet = (bars) => Array.from({ length: bars }, (_, i) => (i % 2 && i < bars - 1 ? SKULL : STAMP)).join(" | ");
 

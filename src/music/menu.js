@@ -16,7 +16,7 @@ const FIRE = "a4:1 f4:1/2? d5:1! g4:1/2? | a4:3 | g4:1 e4:1/2? c5:1! f4:1/2? | g
 // The waltz: the harp has the second and third beat, and the first as well until the bass is there.
 const pah = (list) => list.split(" ").map((c) => `${c}:1? ${c}:1??`);
 const waltz = (low, high) => pah(high).map((two, i) => `${low ? `${low.split(" ")[i]}:1` : "-:1"} ${two}`).join(" | ");
-const PAH = "d4+f4 d4+f4 c#4+g4 c#4+e4 d4+f4";
+const PAH = "d4+f4 d4+f4 e4+g4 c#4+e4 d4+f4";
 // The bass: a long note and a step on to the next, "d3/a2".
 const walk = (list) => list.split(" ").map((bar) => { const [one, three] = bar.split("/"); return three ? `${one}:2! ${three}:1?` : `${one}:2! -:1`; }).join(" | ");
 const UNDER = "d3 a2 a2 g2 bb2/d3", LAST = "c#3/a2 d3";
