@@ -84,7 +84,7 @@ test("a song is short: one tune of about half a minute, once more in other cloth
     const tune = TUNES[name], once = seconds(song, tune), round = seconds(song, song.form);
     assert.deepEqual(song.form.slice(0, tune.length), tune);
     assert.ok(once >= 25 && once <= 45, `${name}: its tune takes ${once.toFixed(0)} s`);
-    assert.ok(round <= 75, `${name}: it takes ${round.toFixed(0)} s to come round`);
+    assert.ok(round <= 85, `${name}: it takes ${round.toFixed(0)} s to come round`);
     assert.deepEqual([nextPart(song, -1), nextPart(song, song.form.length - 1)], [[0, "a"], [0, "a"]]);
   }
 });

@@ -202,6 +202,7 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - A song is short. One tune of about half a minute: the subject, an answer, something else, the subject again, and a real ending on D with two knocks at the door. Then the same tune once more in other clothes, and from the front again. Nothing is drawn by chance.
 - One instrument has the tune, from one end of a section to the other, and it starts on the beat. Under it something keeps moving, always. A strut full of stops, dotted notes and block chords was tried and sounded clunky; a tune made of rests, going down step by step, sounded like wandering.
 - Songs breathe: every part has its crescendos and diminuendos in the score, and long notes swell and fade as they sound. The peak of a tune is its loudest place.
+- Nothing new comes out of the blue. Before the castle's theme goes to the major it lingers in the minor, comes to rest, and asks twice, each time higher.
 - The second time round, something real has changed: another instrument, an octave lower, a second voice in thirds.
 - Songs of two minutes and more, in eight or ten sections, were tried. Nobody could tell where the tune was, or when it was over.
 - Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
