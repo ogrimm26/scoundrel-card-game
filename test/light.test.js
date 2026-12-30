@@ -175,6 +175,7 @@ test("stones catch the light on the edge that faces the flame, and what stands i
       const i = y * w + x, v = (map[i] & 31) / LEVELS, far = Math.hypot(x - fx, y - fy);
       if (far > 18 && far < 30 && !isJoint(rgba, i)) { if (v >= 2) bright++; else if (v < 1) dark++; }
       if (Math.abs(x - fx) < 6 || !isJoint(rgba, i) || isJoint(rgba, i - 1) || isJoint(rgba, i + 1)) continue;
+      if (slug === "throne" && (map[i - 1] >> 5 === 5 || map[i + 1] >> 5 === 5)) continue;   // the blood-red window behind the throne has a light of its own, and dark lines between its panes
       const side = x > fx ? 1 : -1;   // the stone beyond the joint shows the flame its near edge, the one before it its far edge
       to += map[i + side] & 31; off += map[i - side] & 31; n++;
     }

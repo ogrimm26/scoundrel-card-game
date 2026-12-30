@@ -60,7 +60,7 @@ def crypt_gate():
     torches = [(s * (x1 - 6.5), fmt(-6, 1), 71) for s in (-1, 1)]
     for t in torches:
         st.add("sconce", box(t[0] - 2, t[0] + 2, t[1] + 3.5, t[1] + 6, 69, 73), seen=False)
-    wax = [(s * fmt(72, 33), y1, fmt(80, 86)) for s in (-1, 1)]
+    wax = [(s * fmt(72, 33), y1, fmt(80, 72)) for s in (-1, 1)]   # upright they stand behind the lower cards: only their light is seen between the rows
 
     pt = Paint(st)
     X, Y, Z = st.P
