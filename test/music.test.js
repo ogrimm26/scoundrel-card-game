@@ -6,7 +6,15 @@ import { SONGS } from "../src/music/songs.js";
 import { TRACKS, drawTrack, areasOf, musicEnabled, setMusicEnabled } from "../src/music.js";
 
 const seconds = (song, parts) => parts.reduce((s, p) => s + readPart(song, p).seconds, 0);
-const names = (song) => song.form.flat();
+const names = (song) => song.form;
+// The first tune of a song: from the front to its first close, before the same tune comes again in other clothes.
+const TUNES = { menu: ["a", "b"], lantern: ["a", "b"], ribs: ["a", "a2", "b", "a4"], candle: ["a", "b"] };
+const drum = (song, { voice }) => exact(song.voices[voice].play);
+// What is on top, one note at a time.
+function top(song, part) {
+  const notes = readPart(song, part).notes.filter((n) => !drum(song, n)), at = [...new Set(notes.map((n) => n.at))];
+  return at.map((t) => notes.filter((n) => n.at === t).reduce((a, b) => (b.midi > a.midi ? b : a)));
+}
 
 test("notes, lengths, marks and bar lines are read as they are written", () => {
   assert.deepEqual(["c4", "a4", "bb3", "f#5", "d-1"].map(midiOf), [60, 69, 58, 78, 2]);
@@ -19,8 +27,8 @@ test("notes, lengths, marks and bar lines are read as they are written", () => {
 });
 
 test("every song is written without a slip, in the dungeon's own key", () => {
-  // D minor with its leading note, and the major third and sixth that a cadence may borrow. The sounds of the game are all in it.
-  const key = new Set([2, 4, 5, 7, 9, 10, 0, 1, 6, 11]), odd = new Set([1, 6, 11]);
+  // D minor with its leading note, the major third and sixth that a cadence may borrow, and the subject's own G sharp. The sounds of the game are all in it.
+  const key = new Set([2, 4, 5, 7, 9, 10, 0, 1, 6, 8, 11]), odd = new Set([1, 6, 8, 11]);
   for (const [name, song] of Object.entries(SONGS)) {
     assert.equal(song.name, name);
     assert.ok(Object.keys(song.parts).every((p) => names(song).includes(p)), `${name} has a part that is never played`);
@@ -35,16 +43,36 @@ test("every song is written without a slip, in the dungeon's own key", () => {
       all += 1;
       if (odd.has(midi % 12)) strange += 1;
     }
-    assert.ok(strange / all < 0.14, `${name} wanders out of D minor: ${strange} of ${all}`);
+    assert.ok(strange / all < 0.16, `${name} wanders out of D minor: ${strange} of ${all}`);
   }
 });
 
-test("a song goes round for ever without playing the same minute twice", () => {
-  for (const song of Object.values(SONGS)) {
-    const start = song.from ?? 0, once = song.form.slice(start).map((p) => [p].flat()[0]);
-    assert.ok(seconds(song, once) >= 55, `${song.name}: ${seconds(song, once).toFixed(0)} s`);
-    let i = -1, part;
-    for (let k = 0; k < 60; k++) { [i, part] = nextPart(song, i); assert.ok(song.parts[part], `${song.name}: ${part}`); }
+test("a song is short: one tune of about half a minute, once more in other clothes, and from the front again", () => {
+  for (const [name, song] of Object.entries(SONGS)) {
+    const tune = TUNES[name], once = seconds(song, tune), round = seconds(song, song.form);
+    assert.deepEqual(song.form.slice(0, tune.length), tune);
+    assert.ok(once >= 25 && once <= 40, `${name}: its tune takes ${once.toFixed(0)} s`);
+    assert.ok(round <= 75, `${name}: it takes ${round.toFixed(0)} s to come round`);
+    assert.deepEqual([nextPart(song, -1), nextPart(song, song.form.length - 1)], [[0, "a"], [0, "a"]]);
+  }
+});
+
+test("every song opens with the subject, D F E G# A, says it again before the end, and closes on D with two knocks", () => {
+  const SUBJECT = [3, -1, 4, 1];   // up a third and back a step, twice, sliding into the last from just below
+  const says = (song, part) => Object.keys(song.voices).some((voice) => {
+    const line = readPart(song, part).notes.filter((n) => n.voice === voice), steps = line.slice(1).map((n, i) => n.midi - line[i].midi);
+    return steps.some((_, i) => SUBJECT.every((step, k) => steps[i + k] === step));
+  });
+  for (const [name, song] of Object.entries(SONGS)) {
+    assert.deepEqual(top(song, "a").filter((n) => n.midi >= 72).slice(0, 5).map((n) => n.midi), [74, 77, 76, 80, 81], `${name} opens with something else`);
+    for (const last of [TUNES[name].at(-1), song.form.at(-1)]) {
+      const { notes, seconds: end } = readPart(song, last), bar = song.beats * 60 / song.bpm;
+      assert.ok(says(song, last), `${name}, ${last}: the subject does not come back`);
+      const low = notes.filter((n) => n.at >= end - bar - 1e-6 && !drum(song, n)).sort((a, b) => a.at - b.at || a.midi - b.midi)[0];
+      assert.equal(low.midi % 12, 2, `${name}, ${last} does not come home`);
+      const knocks = notes.filter((n) => drum(song, n) && n.at >= end - bar - 1e-6 && n.midi !== 45);
+      assert.equal(new Set(knocks.map((n) => n.at)).size, 2, `${name}, ${last}: two knocks`);
+    }
   }
 });
 
@@ -62,6 +90,16 @@ test("the instruments sound, are even, small, and go round without a seam", () =
     assert.ok(step < beside * 1.6 + 0.02, `${name} ${note}: ${step.toFixed(3)} beside ${beside.toFixed(3)}`);
   }
   assert.ok(all < 5.5e6, `${(all / 1e6).toFixed(1)} MB`);
+});
+
+test("every instrument is in tune", () => {
+  for (const [name, { notes }] of Object.entries(INSTRUMENTS)) if (!exact(name)) for (const note of notes) {
+    const a = renderNote(name, note).subarray(1200, 8400), hz = 440 * 2 ** ((note - 69) / 12);
+    const loud = (f) => { let x = 0, y = 0; for (let i = 0; i < a.length; i++) { const w = a[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / a.length)), p = 2 * Math.PI * f * i / 24000; x += w * Math.cos(p); y += w * Math.sin(p); } return Math.hypot(x, y); };
+    let best = -60;
+    for (let cents = -60; cents <= 60; cents += 3) if (loud(hz * 2 ** (cents / 1200)) > loud(hz * 2 ** (best / 1200))) best = cents;
+    assert.ok(Math.abs(best) <= 6, `${name} ${note} is ${best} cents off`);
+  }
 });
 
 test("a track is never followed by itself, and lasts one area or two", () => {

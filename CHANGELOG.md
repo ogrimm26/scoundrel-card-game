@@ -2,6 +2,11 @@
 
 The number is the one in the game's menu. It comes from `package.json`.
 
+## 1.1.0 (30 December 2026)
+
+- **A new soundtrack.** Four short tunes in place of four long ones. Each opens with the same five notes, takes about half a minute, ends with two knocks at the door and goes round.
+- **Fixed:** the harpsichord and the harp were out of tune, by up to a third of a semitone.
+
 ## 1.0.0 (30 December 2026)
 
 The first numbered release.

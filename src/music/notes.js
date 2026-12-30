@@ -4,7 +4,7 @@
 // { name, bpm, beats,                      beats: in a bar
 //   voices: { lead: { play, gain, x, wet, swing } },     play: the instrument. x: -1 left to 1 right. wet: how much of the hall comes back
 //   parts: { a: { bars, lead: "d5:1 f5:1 e5+g5:1 | -:3" } },
-//   form: ["in", "a", ["b", "c"]], from }   the parts in order; one out of a list is drawn each time. After the last it goes on at "from"
+//   form: ["a", "b", "a2", "b2"] }           the parts in order. After the last it starts again from the front
 //
 // A voice is notes and rests (-) with their length in beats, any fraction of one; notes of a chord are joined by +. After the length: ! loud,
 // ? soft, one or two of them. A bar line must fall on a bar, or the song is refused: that finds a slip of the pen. A voice may leave a part out.
@@ -16,6 +16,9 @@ export function midiOf(name) {
 }
 const lengthOf = (text) => { const [a, b = 1] = text.split("/").map(Number); return a / b; };
 const near = (a, b) => Math.abs(a - b) < 1e-6;
+
+// The same line so many octaves higher, or lower.
+export const octaves = (text, by) => text.replace(/([a-g][#b]?)(\d)/g, (_, name, octave) => name + (Number(octave) + by));
 
 // One voice of one part: [{ at, len, midi, vel }], in beats, in order.
 export function readVoice(text, beats, bars, where = "") {
@@ -54,7 +57,7 @@ export function readPart(song, name) {
   return known.get(name);
 }
 // The part that comes after i in the form, as [i, its name].
-export function nextPart(song, i, random = Math.random) {
-  const next = i + 1 < song.form.length ? i + 1 : song.from ?? 0, one = song.form[next];
-  return [next, Array.isArray(one) ? one[Math.floor(random() * one.length)] : one];
+export function nextPart(song, i) {
+  const next = (i + 1) % song.form.length;
+  return [next, song.form[next]];
 }
