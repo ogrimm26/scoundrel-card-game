@@ -110,8 +110,8 @@ function fire(t, len, { hz, flutter, crackles }) {
 // The tunes of the two songs at the end, as [when, note, how long]: won in beats, lost in seconds, as it keeps slowing down.
 const WIN_BEAT = 0.143;
 export const TUNES = {
-  win: [[0, 78], [1, 74], [2, 83, 3], [5, 81], [6, 78], [7, 76], [8, 76], [9, 73], [10, 81], [11, 83], [12, 85, 2], [14, 86, 9]],
-  lose: [[0, 77], [0.17, 74], [0.34, 82, 2], [0.74, 81], [0.97, 77], [1.22, 76, 2], [1.62, 73, 2], [2.1, 74, 2]]
+  win: [[0, 78, 2], [2, 74], [3, 83, 2], [5, 76], [6, 78, 2], [8, 76], [9, 73], [10, 81], [11, 83], [12, 85, 2], [14, 86, 9]],
+  lose: [[0, 77, 2], [0.23, 74], [0.34, 82, 2], [0.61, 76], [0.74, 77, 2], [1.22, 76, 2], [1.66, 73], [2.1, 74, 2]]
 };
 
 export const SOUNDS = {
@@ -245,13 +245,13 @@ Object.assign(SOUNDS, {
   room: { s: 1.3, wet: 0.24, make: (t) => ring(chime(t, 0, D4 + 19, 0.7, 0.2, 19), 0, midi(D4 + 7), 0.16, 0.12, 0.004).crack(0, { freq: 1800, decay: 0.003, gain: 0.25 }).done(0.2) },
 
   // ---- how a run ends ----
-  // Both songs are the motif of the music (src/music/songs.js). Won, it is in D major: it crouches, pounces, and slinks off as ever, but the second time
-  // it lands it runs on up instead, A B C sharp D, over G, E minor, A, D, A and D, on the frames of the dawn. Lost, it is in minor, each note later
-  // than the last like a music box running down, over D, B flat, F and A, and it sinks onto the low D, where one bell answers it.
+  // Both songs are the motif of the music (src/music/songs.js). Won, it is in D major: it crouches, pounces and lands as ever, crouches once more, and then
+  // runs on up instead, A B C sharp D, over D, B minor, E minor, D, A and D, on the frames of the dawn. Lost, it is in minor and each beat comes later than
+  // the last, like a music box running down, over D, G minor, F and A, and it sinks onto the low D, where one bell answers it.
   win: { s: 5, late: true, wet: 0.22, make: (t) => {
     const third = (n) => ([2, 7, 9].includes(n % 12) ? 16 : 15);   // each bell's overtone belongs to the key it rings in
     const u = WIN_BEAT;
-    const chords = [[2, 2, 43, [59, 62, 67]], [4, 2, 40, [59, 64, 67]], [6, 4, 45, [61, 64, 69]], [10, 2, 42, [62, 66, 69]], [12, 2, 45, [61, 64, 69]]];
+    const chords = [[2, 2, 47, [59, 62, 66]], [4, 2, 40, [59, 64, 67]], [6, 2, 38, [62, 66, 69]], [10, 2, 42, [62, 66, 69]], [12, 2, 45, [61, 64, 69]]];
     [[0, 62], [0.67, 66], [1.33, 69], [8, 57], [8.67, 61], [9.33, 64]].forEach(([k, n]) => pluck(t, k * u, n, 0.32, 0.09));   // under the crouch, both times
     for (const [k, note, long = 1] of TUNES.win) {
       chime(t, k * u, note, long > 1 ? 0.62 : 0.54, long > 3 ? 0.7 : 0.07 + long * 0.07, third(note));
@@ -269,7 +269,7 @@ Object.assign(SOUNDS, {
     return t.done(0.6, 1.25);
   } },
   lose: { s: 5.2, late: true, wet: 0.3, make: (t) => {
-    const under = [[0, 0.32, 50, [65, 69]], [0.34, 0.38, 46, [62, 65]], [0.74, 0.46, 41, [60, 65]], [1.22, 0.84, 45, [61, 64, 69]]];
+    const under = [[0, 0.32, 50, [65, 69]], [0.34, 0.38, 43, [62, 67]], [0.74, 0.46, 41, [60, 65]], [1.22, 0.84, 45, [61, 64, 69]]];
     for (const [at, n, long = 1] of TUNES.lose) pluck(pluck(t, at, n, 0.64, long > 1 ? 0.3 : 0.15), at, n - 12, 0.2, 0.1);
     for (const [at, len, low, notes] of under) {
       pluck(pluck(t, at, low, 0.3, 0.11 + len * 0.16), at, low + 12, 0.42, 0.07 + len * 0.16).crack(at, { freq: 480, decay: 0.03, gain: 0.5 });
@@ -284,13 +284,13 @@ Object.assign(SOUNDS, {
 // When the chords of the songs start, in ms, for the vibration that goes with them (feel.js).
 export const SONG_BEATS = { win: [0, 286, 572, 858, 1430, 1716, 2002], lose: [0, 340, 740, 1220, 2100] };
 
-// The motif of a cleared room: the pounce, a sixth up and a step down, on D minor's own scale, and before it, every other room, the crouch as well. It
-// starts a step or so higher every two rooms, so a run is a slow climb and no two rooms in a row sound alike. Each note as [semitones from the bell's
-// own A, ms]: the top one is held twice as long, as it is in the music.
-const SCALE = [0, 2, 3, 5, 7, 8, 10], CLIMB = [0, 0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], PACE = 85;
+// The motif of a cleared room, on D minor's own scale and in its own limp: the crouch and the pounce, and every other room the landing as well. It starts a
+// step or so higher every two rooms, so a run is a slow climb and no two rooms in a row sound alike. Each note as [semitones from the bell's own A, ms].
+const SCALE = [0, 2, 3, 5, 7, 8, 10], CLIMB = [0, 0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], PACE = 57;
+const LIMP = [[2, 0], [0, 2], [5, 3], [1, 5], [2, 6]];   // [steps above the lowest, when]
 export function motif(rooms) {
   const n = Math.max(1, Math.min(CLIMB.length, rooms)), note = (d) => SCALE[(CLIMB[n - 1] + d) % 7] + 12 * Math.floor((CLIMB[n - 1] + d) / 7) - 7;
-  return (n % 2 ? [[0, 0], [5, 1], [4, 3]] : [[2, 0], [0, 1], [5, 2], [4, 4]]).map(([d, at]) => [note(d), at * PACE]);
+  return LIMP.slice(0, n % 2 ? 3 : 5).map(([d, at]) => [note(d), at * PACE]);
 }
 
 // The sounds of a move that are bigger than the table. See cuesOf in sound-synth.js.
