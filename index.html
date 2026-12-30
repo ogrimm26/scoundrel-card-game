@@ -3,6 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- A screen narrower than 320, a folded phone or one with everything set large, shows the game smaller instead of cut off. -->
+    <script>
+      (function () {
+        var view = document.querySelector('meta[name="viewport"]'), usual = view.content;
+        function fit() {
+          var small = screen.width / 320;
+          view.content = small < 1 ? "width=320, initial-scale=" + small + ", minimum-scale=" + small + ", viewport-fit=cover" : usual;
+        }
+        if (screen.width < 320) fit();
+        addEventListener("orientationchange", fit);
+      })();
+    </script>
     <meta name="theme-color" content="#0a0610" />
     <meta name="description" content="A solo dungeon crawl played with 44 cards. How deep will you go?" />
     <meta name="color-scheme" content="dark" />
@@ -15,16 +27,19 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://ogrimm26.github.io/scoundrel-card-game/" />
     <meta property="og:image" content="https://ogrimm26.github.io/scoundrel-card-game/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A castle under a full moon, two blue torches at its gate, and the name Scoundrel" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- Dark from the first paint, and the opening screen's own files on their way before the code asks for them. -->
-    <style>html{background:#0a0610;color-scheme:dark}</style>
+    <style>html{background:#0a0610;color-scheme:dark}#late{position:fixed;inset:0;display:grid;place-items:center;padding:32px;text-align:center;font:16px/1.5 system-ui,sans-serif;color:#b9a9cc;visibility:hidden;animation:late 1ms 8s forwards}@keyframes late{to{visibility:visible}}</style>
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/src/assets/fonts/jersey-10-latin-400-normal.woff2" />
     <link rel="preload" as="image" media="(orientation: portrait)" href="/src/assets/title/castle_tall.png" />
     <link rel="preload" as="image" media="(orientation: landscape)" href="/src/assets/title/castle_wide.png" />
     <title>Scoundrel — A dungeon in 44 cards</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><p id="late">Scoundrel is still on its way. If nothing more comes, turn JavaScript on, or use a browser from 2022 or later.</p></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

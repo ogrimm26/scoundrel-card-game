@@ -2,6 +2,16 @@
 
 The number is the one in the game's menu. It comes from `package.json`.
 
+## 1.3.1 (30 December 2026)
+
+A last look at everything before the release.
+
+- **Fixed:** the page could be pinched a little smaller than the screen, which put the pixels off their grid.
+- **Fixed:** on screens narrower than 320 pixels, a folded phone or one with everything set large, the right side was cut off. The game is shown smaller there.
+- **Fixed:** on iPhones the scroll bar could lie on the last figures of the Stats page.
+- A line of text when the game can't start, in place of a dark page.
+- The name of the game is a heading for screen readers in the dungeon too.
+
 ## 1.3.0 (30 December 2026)
 
 - **Small lights float about.** Gold fireflies over the graveyard and in the Crypt Gate, pale wisps in the Ossuary, green ones over the Drowned room's water, the colours of the window in the Chapel, and embers in the Throne. An ace on the table turns them all to embers. They shy away from your finger and from a blow.

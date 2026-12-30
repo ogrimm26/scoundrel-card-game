@@ -1,7 +1,7 @@
 /* The Stats page, and the menu. In the dock's metal and the cards' colours. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-#app .stats-content{position:relative;max-height:min(72vh,600px);max-height:min(72vh,100dvh - 104px,600px);overflow:auto;overscroll-behavior:contain;padding:0 4px 0 0;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
+#app .stats-content{position:relative;max-height:min(72vh,600px);max-height:min(72vh,100dvh - 104px,600px);overflow:auto;overscroll-behavior:contain;padding:0 10px 0 0;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
 #app .stats-content:focus-visible{outline:2px solid var(--bone-light)}
 #app .stats-content .end-stats{margin:4px 0 14px}
 #app .end-stat>span,#app .stat-row{position:relative}
@@ -9,7 +9,7 @@
 /* Where the runs ended: one bar for every four cards, from the first room to the last, then the way out.
    Heights are whole art pixels (2px); a bar's number stands on it. */
 #app .falls{margin:0 0 6px;font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
-#app .falls figcaption{color:var(--bone-light)}
+#app .falls-name{margin:0;color:var(--bone-light)}
 #app .falls-plot{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:72px;border-bottom:2px solid var(--violet)}
 #app .fall{display:grid;justify-items:center;gap:2px}
 #app .fall em{font-style:normal;color:var(--bone);white-space:nowrap}

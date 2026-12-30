@@ -14,11 +14,11 @@ function chartMarkup(s) {
   const steps = [...fallSteps(s), { n: s.won, out: true }];
   const top = Math.max(1, ...steps.map((b) => b.n));
   const spoken = steps.filter((b) => b.n).map((b) => b.out ? `${b.n} escaped` : `${b.n} fell with ${b.from} to ${b.to} cards left`).join(", ");
-  return `<figure class="falls" role="img" aria-label="Where you fell, or got out: ${spoken}.">
-    <figcaption>Where you fell, or got out</figcaption>
+  return `<div class="falls" role="img" aria-label="Where you fell, or got out: ${spoken}.">
+    <p class="falls-name">Where you fell, or got out</p>
     <div class="falls-plot">${steps.map((b) => `<span class="fall${b.out ? " out" : ""}${b.n ? "" : " none"}" style="--h:${b.n ? Math.max(1, Math.round(b.n / top * 24)) : 0}">${b.n ? `<em>${short(b.n)}</em>` : ""}<b></b></span>`).join("")}</div>
     <div class="falls-axis"><span>44 cards left</span><span>1</span><span>Out</span></div>
-  </figure>`;
+  </div>`;
 }
 
 function face(rank) {

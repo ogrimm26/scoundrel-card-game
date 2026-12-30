@@ -2,6 +2,10 @@
 
 A small, atmospheric browser version of **Scoundrel**, the solo dungeon-crawling card game by Zach Gage and Kurt Bieg.
 
+**[Play it here](https://ogrimm26.github.io/scoundrel-card-game/)**, on a phone or a computer. It needs a browser from 2022 or later (on an iPhone, iOS 15.5), can be put on the home screen, and works with no connection once it has been opened.
+
+[![A castle under a full moon, and the name Scoundrel](public/share.png)](https://ogrimm26.github.io/scoundrel-card-game/)
+
 ## Run locally
 
 ```bash
@@ -63,7 +67,7 @@ The number in `package.json` is the one the game shows, in its menu and on its o
 - `src/music.js`, `src/music/`: the soundtrack, played live from its scores. `music.js` says which song goes where, and keeps its switch (`scoundrel.music`) and the song of the run (`scoundrel.track`). `menu.js` is the castle's theme; `lantern.js`, `ribs.js` and `scoundrel.js` are the dungeon's, and all four open with the same five notes. `notes.js` explains how a score is written and `instruments.js` makes the instruments. A new track is one more file, listed in `songs.js`.
 - `src/feel.js`, `src/haptics.js`: the vibration, on phones whose browser has it (Chrome and Samsung Internet on Android). `feel.js` says what each moment feels like, on the same frame times as the pictures and sounds; `haptics.js` runs the motor and keeps the switch (`scoundrel.haptics`).
 - `src/gothic.js`: gothic pixel numerals and suits for card indexes and the health counter.
-- `test/`: deterministic tests for the rules engine, the skeleton art choices and the gothic numerals.
+- `test/`: the tests. They hold the rules, the kept run and the stats to the letter, and check what can be checked of the art, the light, the effects, the sounds, the scores and the two tutorials.
 
 ## Credits
 

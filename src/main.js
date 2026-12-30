@@ -89,6 +89,7 @@ function cardMarkup(card, index) {
 // little and the cards that stay on the table keep moving without a restart.
 app.innerHTML = `<div class="part" data-part="top"></div>
   <main class="game-shell">
+    <h1 class="sr">Scoundrel</h1>
     <section class="room-table"><div class="room-cards">${'<div class="part" data-part="seat"></div>'.repeat(SEATS)}</div></section>
     <div class="part" data-part="hud"></div>
   </main>
