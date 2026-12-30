@@ -15,7 +15,7 @@ import { hash, bonesOf, throwOf, tossPath, BONE, BONE_PX, BONE_TURNS, BONE_KINDS
 import { moveBeats } from "./feel.js";
 import { feel, hurryVibration, stopVibration } from "./haptics.js";
 import { LOW_HEALTH } from "./light.js";
-import { holdMood, landMood } from "./atmosphere.js";
+import { holdMood, landMood, startle } from "./atmosphere.js";
 import { holdDock } from "./hud-view.js";
 import { GLOWS, strike, hurt, embers, burst, wisp, splash, shine, clang, ward, grit, rubble, gust, gather, rocket, auraOf } from "./particles.js";
 import { createSpray } from "./particles-view.js";
@@ -848,6 +848,7 @@ function defeat(e, saved, weapon, blow, quick) {
     pop(`cut_${weapon ?? "fist"}`, mid);
     chips(mid, e.rank, unit);
     spray.add(strike(weapon ?? "fist", at(mid.x, mid.y, unit)));
+    startle(mid.x, mid.y, boss ? 900 : elite ? 320 : 220, boss ? 190 : elite ? 130 : 100);       // the lights about the room shy away
     if (elite) spray.add(burst({ ...at(mid.x, mid.y, unit), n: boss ? 70 : 20, ramp: boss ? [GLOWS.rune, GLOWS.gold, GLOWS.spark] : GLOWS.spark, speed: boss ? [90, 330] : [80, 190], life: [0.4, boss ? 1.3 : 0.8], fall: 150 }));
     if (boss) spray.add(rubble({ w: window.innerWidth / P, n: 30 }));
     if (elite) later(1, () => shake(boss ? 3 : 2, boss));       // once everything dealt in this move has been measured

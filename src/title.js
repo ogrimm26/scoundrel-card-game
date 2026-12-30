@@ -12,6 +12,7 @@ import { musicOfTitle } from "./music.js";
 import { feelNow } from "./haptics.js";
 import { stream } from "./particles.js";
 import { createSpray, P } from "./particles-view.js";
+import { createLights, stepLights, stir, lightPixels, crowd } from "./lights.js";
 import "./title.css";
 
 const TICK_MS = 80;
@@ -21,7 +22,7 @@ const button = (id, name, picture, cls = "") => `<button class="px-btn ${cls}" i
 let root = null, stage = null, ctx = null;
 let form = "tall", base = 2;
 let won = 0;
-let air = null, timer = null, last = 0;
+let air = null, flies = null, timer = null, last = 0;
 const spray = createSpray(() => root);
 let going = null;                  // on the way in: { timers, done }
 
@@ -40,7 +41,7 @@ function layout() {
     stage.style.setProperty("--h", form === "tall" ? SCENE_TALL_H : SCENE_H);
     const at = (el, [x, y, w, h]) => { for (const [k, v] of Object.entries({ x, y, bw: w, bh: h })) if (v !== undefined) el.style.setProperty(`--${k}`, v); };
     at(stage.querySelector(".t-gate"), TITLE[form].box);
-    air = null;
+    air = flies = null;
     const canvas = stage.querySelector("canvas");
     canvas.width = form === "tall" ? SCENE_TALL_W : SCENE_W;
     canvas.height = form === "tall" ? SCENE_TALL_H : SCENE_H;
@@ -63,8 +64,11 @@ function sparks(dt) {
   const { width: w, height: h } = ctx.canvas;
   air ??= createAir({ ember: { max: 16, rate: 7 }, mote: { max: 12, rate: 3 } }, w, h, TITLE[form].flames.map(([x, y]) => ({ x: x - 4, y: y - 6, w: 8 })), Date.now());
   stepAir(air, dt);
+  if (!flies) { const graves = { left: 6, top: h * 0.4, right: w - 6, bottom: h * (form === "tall" ? 0.9 : 0.97) }; flies = createLights("firefly", graves, crowd(graves, 3000, 14, 22), Date.now()); }
+  stepLights(flies, dt);
   ctx.clearRect(0, 0, w, h);
   for (const [x, y, n, colour] of airPixels(air, "torch")) { ctx.fillStyle = rgb(colour); ctx.fillRect(x, y, n, 1); }
+  for (const [x, y, n, m, colour] of lightPixels(flies)) { ctx.fillStyle = colour; ctx.fillRect(x, y, n, m); }
 }
 
 function tick() {

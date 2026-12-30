@@ -1,6 +1,8 @@
 import { SCENES, SCENE_W, SCENE_H, SCENE_TALL_W, SCENE_TALL_H, FLAME_SPRITES } from "./scene-data.js";
 import { rgb, RAMPS, STAGES, sceneLights, createField, readMap, mapRows, lightRows, shadeRows, spreadRows, flameOrder, arrivalRows, heatFlames, cleanPixels, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
 import { LIFE_SPRITES, createLife, stepLife, lifeDraws } from "./scene-life.js";
+import { createLights, turnInto, stepLights, stir, lightPixels, lightsOf, crowd } from "./lights.js";
+import { createPane, P } from "./particles-view.js";
 
 // Light, sparks, dust and whoever lives there (scene-life.js), over the dungeon scene: one small canvas in the scene's own pixels, behind the cards.
 // Its styles are in atmosphere.css, which main.js loads last. Until the light is ready, or where a canvas can't be read, the plain scene
@@ -24,6 +26,8 @@ let measuring = null;      // the light being worked out now
 let shown = null;          // the lit frames on screen
 let air = null;
 let life = null;
+let far = null, near = null;   // the small lights that float about: in the room behind the cards, and before them (lights.js)
+const pane = createPane(() => document.body, "lights");
 let spread = null;         // a change of light on its way over the room: { mix, to, turns, upto, last, at }
 let caught = [];           // when each flame last caught fire, by the clock
 let snuffed = null;        // the flames have been blown out: { at }, and the room is dark
@@ -135,7 +139,7 @@ function putUp(set) {
   if (moved) {
     canvas.width = set.w;
     canvas.height = set.h;
-    veils = air = life = null;
+    veils = air = life = far = near = null;
     caught = set.spots.map(() => -Infinity);
   }
   if (!reducedMotion()) {
@@ -176,6 +180,8 @@ export function snuff() {
   if (!shown || !ctx || reducedMotion()) return;
   spread = null;
   snuffed = { at: performance.now() };
+  far = near = null;                                       // the small lights go out with the flames
+  pane.paint(() => {});
   draw();
 }
 
@@ -263,8 +269,38 @@ function draw() {
     const step = Math.floor(clock / (90 + (i * 13) % 35) + i * 1.7) % s.frames;   // no two flames in step
     if (flames) ctx.drawImage(flames, step * s.w, s.y, s.w, s.h, f.x, f.y, s.w, s.h);
   });
+  if (far && !reducedMotion()) for (const [x, y, w, h, colour] of lightPixels(far)) { ctx.fillStyle = colour; ctx.fillRect(x, y, w, h); }
   if (air && !spread && !reducedMotion()) for (const [x, y, n, colour] of airPixels(air, shown.ramp)) { ctx.fillStyle = rgb(colour); ctx.fillRect(x, y, n, 1); }
   moving.front.forEach(([name, ...at]) => put(cold, name, ...at));
+}
+
+// The small lights: they come when the room is lit, and turn to embers while a tyrant is in it. Those before the cards keep off the dock.
+let looked = 0;               // ticks since the prices on the cards were last looked for
+function floatAbout(dt) {
+  if (spread || snuffed) return;
+  const kind = lightsOf(shown.slug, mood.tyrant);
+  if (!far) {
+    const room = { left: 4, top: 6, right: shown.w - 4, bottom: shown.h - 4 };
+    far = createLights(kind, room, crowd(room, 6500, 12, 26), Date.now());
+  }
+  if (!near && pane.ready()) {
+    const dock = document.querySelector("#app .hud")?.getBoundingClientRect().top ?? innerHeight * 0.8;
+    const air = { left: 3, top: 26, right: innerWidth / P - 3, bottom: dock / P - 8 };
+    near = createLights(kind, air, crowd(air, 6400, 7, 18), Date.now() + 1);
+  }
+  if (near && looked-- <= 0) {
+    looked = 6;
+    near.avoid = [...document.querySelectorAll("#app .cost")].map((el) => el.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left / P, top: r.top / P, right: r.right / P, bottom: r.bottom / P }));
+  }
+  for (const lights of [far, near]) if (lights) { turnInto(lights, kind); stepLights(lights, dt); }
+  if (near) pane.paint((draw) => lightPixels(near).forEach(draw));
+}
+// Something happens at a point of the window (CSS px): the lights near it shy away. reach: how far it is felt, force: how hard.
+export function startle(x, y, reach = 110, force = 60) {
+  if (!shown || reducedMotion()) return;
+  if (near) stir(near, x / P, y / P, reach / P, force);
+  const r = far && canvas.getBoundingClientRect(), k = r && r.width / shown.w;
+  if (k) stir(far, (x - r.left) / k, (y - r.top) / k, reach / k, (force * P) / k);
 }
 
 function tick() {
@@ -277,6 +313,7 @@ function tick() {
   if (!spread && !snuffed) stepLife(life, dt, mood.tyrant);
   air ??= createAir(shown.look.air, shown.w, shown.h, shown.spots.map((f) => ({ ...f, w: FLAME_SPRITES[f.kind].w })), Date.now(), shown.water);
   stepAir(air, dt / 1000, mood.tyrant ? 2.5 : 1);
+  floatAbout(dt / 1000);
   requestAnimationFrame(draw);
   timer = setTimeout(tick, spread ? SPREAD_MS : TICK_MS);
 }
@@ -297,7 +334,8 @@ export function lightScene(stage, scene) {
     if (!ctx) return;
     stage.append(canvas);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && shown) run(); });
-    window.addEventListener("resize", () => { veils = null; });
+    window.addEventListener("resize", () => { veils = near = null; });
+    window.addEventListener("pointerdown", (e) => startle(e.clientX, e.clientY), { passive: true, capture: true });
     window.matchMedia?.("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => { if (shown) { draw(); run(); } });
   }
   if (!ctx) return;

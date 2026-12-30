@@ -2,6 +2,10 @@
 
 The number is the one in the game's menu. It comes from `package.json`.
 
+## 1.3.0 (30 December 2026)
+
+- **Small lights float about.** Gold fireflies over the graveyard and in the Crypt Gate, pale wisps in the Ossuary, green ones over the Drowned room's water, the colours of the window in the Chapel, and embers in the Throne. An ace on the table turns them all to embers. They shy away from your finger and from a blow.
+
 ## 1.2.0 (30 December 2026)
 
 - **Particles.** Sparks fly along the cut of your weapon and hop on the dock, embers rise off a burning card and hang in the air after it is gone, potions splash, shields break into gold, and a tyrant goes out in a storm of violet and gold. Dust and grit come down with the heavy blows, and streak past you on the way to a deeper room.

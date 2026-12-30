@@ -23,3 +23,6 @@ html body #app .playing-card:disabled{animation:none}
 #app .px-topbar .place{text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 2px 0 var(--ink)}
 
 @media(prefers-reduced-motion:reduce){html body #app .playing-card{animation:none}}
+/* The small lights that float before the cards (lights.js), under every effect and dialog. */
+.lights{position:fixed;left:0;top:0;z-index:5;pointer-events:none;image-rendering:pixelated}
+@media(prefers-reduced-motion:reduce){.lights{display:none}}
