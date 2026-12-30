@@ -1,6 +1,7 @@
 import { canFlash } from "./fx-flash.js";
 import { fightShots, blowKind, attackFrames, SHEET_FRAMES, BLOW_SHEETS } from "./fight.js";
-import { RANKS, tierSheets } from "./skeleton-view.js";
+import { gruntSheets } from "./grunt-view.js";
+import { tierSheets } from "./skeleton-view.js";
 import "./fight.css";
 
 // Plays a skeleton's fight on a copy of its card, laid over the spot it was in. The game has already moved on: the
@@ -19,14 +20,14 @@ const warm = [];                          // kept, so the browser keeps the unpa
 // Fetches and unpacks what is only seen in a fight before the first one, or a skeleton could be blank for its whole attack.
 export function warmFights() {
   if (warm.length || typeof Image === "undefined") return;
-  const sheets = RANKS.flatMap((rank) => Object.values(tierSheets(rank)));
+  const sheets = [2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14].flatMap((rank) => Object.values(rank <= 5 ? gruntSheets(rank) : tierSheets(rank)));
   [...Object.values(BLOWS), FLARE, ...sheets].forEach((src) => { const im = new Image(); im.src = src; im.decode?.()?.catch?.(() => {}); warm.push(im); });
 }
 
 export function playFight(cardEl, rank, clips, quick = false) {
   const sprite0 = cardEl?.querySelector(".grunt-sprite");
   if (!sprite0 || !clips.length || reducedMotion()) return;
-  const kind = blowKind(rank), sheets = tierSheets(rank);
+  const kind = blowKind(rank), sheets = rank <= 5 ? gruntSheets(rank) : tierSheets(rank);
   const r = cardEl.getBoundingClientRect();
   const ghost = cardEl.cloneNode(true);
   ghost.removeAttribute("data-card");

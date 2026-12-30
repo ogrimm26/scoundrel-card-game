@@ -4,6 +4,7 @@ import { rankLabel } from "./game.js";
 import { gothicText } from "./gothic.js";
 import { loadStats, runsOf, winRate, percent, duration, short, nemesis, closestFall, typicalFall, fallSteps } from "./stats.js";
 import { skeletonArt } from "./skeleton.js";
+import { gruntArt } from "./grunt-view.js";
 import { tierArt } from "./skeleton-view.js";
 import "./stats.css";
 
@@ -23,7 +24,7 @@ function chartMarkup(s) {
 
 function face(rank) {
   const art = skeletonArt({ suit: "♠", rank });
-  return `<span class="portrait suit-spade">${tierArt(art.rank)}</span>`;
+  return `<span class="portrait suit-spade">${art.kind === "grunt" ? gruntArt(art.weapon) : tierArt(art.rank)}</span>`;
 }
 
 export function statsMarkup(s = loadStats()) {

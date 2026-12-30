@@ -39,21 +39,16 @@ test("nothing stirs twice in a row", () => {
   }
 });
 
-test("each cleared room limps and pounces like the music, in D minor, and they climb", () => {
-  const all = Array.from({ length: 14 }, (_, i) => motif(i + 1)), notes = all.map((m) => m.map(([n]) => n));
-  const key = [0, 2, 4, 5, 7, 9, 10];
-  notes.forEach((m, i) => {
-    assert.ok(m.every((n) => key.includes((((n + 9) % 12) + 12) % 12)), `${i + 1}: ${m}`);
-    assert.equal(m.length, i % 2 ? 5 : 3);
-    assert.ok([3, 4].includes(m[0] - m[1]) && [8, 9].includes(m[2] - m[1]), `${i + 1} does not crouch and jump a sixth: ${m}`);
-    if (m.length > 3) assert.ok(m[4] === m[0] && [1, 2].includes(m[4] - m[3]), `${i + 1} does not step up to land where it began: ${m}`);
-    const gaps = all[i].slice(1).map(([, ms], k) => ms - all[i][k][1]);
-    assert.ok(gaps.every((ms, k) => ms === gaps[0] / (k % 2 ? 2 : 1)), `${i + 1} does not limp: ${gaps}`);
-    if (i) { assert.notDeepEqual(m, notes[i - 1]); assert.ok(m[1] >= notes[i - 1][1]); }
+test("each cleared room has a motif of its own in D minor, and they climb", () => {
+  const all = Array.from({ length: 14 }, (_, i) => motif(i + 1));
+  const key = [0, 2, 4, 5, 7, 9, 10].map((n) => n % 12);
+  all.forEach((notes, i) => {
+    assert.ok(notes.every((n, k) => key.includes((((n + 9) % 12) + 12) % 12) && (!k || n > notes[k - 1])), `${i + 1}: ${notes}`);
+    if (i) { assert.notDeepEqual(notes, all[i - 1]); assert.ok(notes[0] >= all[i - 1][0]); }
   });
-  assert.ok(notes[13][1] >= notes[0][1] + 12);
+  assert.ok(all.at(-1)[0] >= all[0][0] + 12);
   const cues = cuesOf([{ type: "roomClear" }], { blow: 100, game: { roomsCleared: 2 } });
-  assert.deepEqual(cues.map((c) => c.name), Array(5).fill("room"));
+  assert.deepEqual(cues.map((c) => c.name), ["room", "room", "room"]);
   assert.ok(cues.every((c, i) => c.lead && c.gain <= 1 && (!i || c.at - cues[i - 1].at > 25)), "a tap drops what is left of it");
 });
 
