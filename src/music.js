@@ -21,31 +21,39 @@ export function setMusicEnabled(on) {
 }
 
 // ---- which one ----
-let title = false, run = null, wanted = null, last = null;   // run: { area, over, track, until }: until it goes down into that area
+// A run has one song, from its first room to its last. Its name is kept beside the run (run.js), so a run that is picked up again, on the next
+// visit or in another tab, goes on with its own.
+const TRACK_KEY = "scoundrel.track";
+let title = false, over = null, wanted = null;   // over: whether the run has ended. Null: none has been shown yet
 // Another than the last one.
 export function drawTrack(was, random = Math.random) {
   const others = TRACKS.filter((name) => name !== was);
   return others[Math.floor(random() * others.length)];
 }
-const draw = () => (last = drawTrack(last));
+// A new run begins, or a lesson: it draws its song.
+export function newTrack(random) {
+  over = false;
+  const track = drawTrack(read(TRACK_KEY), random);
+  write(TRACK_KEY, track);
+  return track;
+}
+export function trackOfRun() {
+  const kept = read(TRACK_KEY);
+  return TRACKS.includes(kept) ? kept : newTrack();
+}
 
 export function musicOfTitle(up) {
   title = up;
   choose(up ? { out: 0.6, wait: 0.4 } : { out: 0.5, wait: 2.6 });
 }
-// After each move; area: how deep it is, from 0. A new run draws a track. It plays for one area or two, drawn as well, and another comes with
-// the stairs. Over the end screen the theme of the castle comes in once the song of the ending has been sung.
-export const areasOf = (random = Math.random) => 1 + Math.floor(random() * 2);
-export function musicOfRun(area, over) {
-  const fresh = !run || area < run.area || (run.over && !over), change = !fresh && !over && area >= run.until;
-  if (fresh || change) run = { track: draw(), until: area + areasOf() };
-  const ended = over && !run.over;
-  Object.assign(run, { area, over });
-  if (title) return;
-  choose(ended ? { out: 0.35, wait: 7.5 } : change ? { out: 0.9, wait: 2.2 } : { out: 0.5, wait: 1.2 });
+// After each move. Over the end screen the theme of the castle comes in once the song of the ending has been sung.
+export function musicOfRun(isOver) {
+  const ended = isOver && over === false;
+  over = isOver;
+  if (!title) choose(ended ? { out: 0.35, wait: 7.5 } : { out: 0.5, wait: 1.2 });
 }
 function choose(how) {
-  const name = title || run?.over ? "menu" : run?.track ?? null;
+  const name = title || over ? "menu" : over === null ? null : trackOfRun();
   if (name === wanted) return;
   wanted = name;
   start(name && SONGS[name], how);

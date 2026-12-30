@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { midiOf, octaves, readLoud, readVoice, readPart, nextPart } from "../src/music/notes.js";
 import { INSTRUMENTS, renderNote, recordingOf, exact } from "../src/music/instruments.js";
 import { SONGS } from "../src/music/songs.js";
-import { TRACKS, drawTrack, areasOf, musicEnabled, setMusicEnabled } from "../src/music.js";
+import { TRACKS, drawTrack, newTrack, trackOfRun, musicEnabled, setMusicEnabled } from "../src/music.js";
 
 const seconds = (song, parts) => parts.reduce((s, p) => s + readPart(song, p).seconds, 0);
 const names = (song) => song.form;
@@ -134,9 +134,17 @@ test("every instrument is in tune", () => {
   }
 });
 
-test("a track is never followed by itself, and lasts one area or two", () => {
+test("a song is never followed by itself, and a run keeps the one it drew", () => {
   for (const was of [null, ...TRACKS]) for (let i = 0; i < 20; i++) { const next = drawTrack(was, () => i / 20); assert.ok(TRACKS.includes(next)); if (TRACKS.length > 1) assert.notEqual(next, was); }
-  assert.deepEqual([0, 0.49, 0.5, 0.99].map((r) => areasOf(() => r)), [1, 1, 2, 2]);
+  const heard = new Set();
+  let was = null;
+  for (let run = 0; run < 60; run++) {
+    const track = newTrack();
+    assert.notEqual(track, was);
+    for (let move = 0; move < 5; move++) assert.equal(trackOfRun(), track);
+    heard.add(was = track);
+  }
+  assert.deepEqual([...heard].sort(), [...TRACKS].sort(), "every song has its turn");
 });
 
 test("the music has its own switch, on until it is turned off", () => {
