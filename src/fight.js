@@ -39,7 +39,7 @@ const QUICK = {
   fall: [[5, 40], [15, 50]], alone: [[1, 40], [5, 50], [8, 40], [15, 60]]
 };
 
-// clips: ["attack"], [a death] or ["attack", a death] (see grunt.js and skeleton.js). Returns the shots in order, each
+// clips: ["attack"], [a death] or ["attack", a death] (see skeleton.js). Returns the shots in order, each
 // { clip, i, ms, fx, at, moment }, where at is its start and moment names the ones the effects wait for:
 // "hit" when the skeleton's blow lands and "struck" when yours does.
 export function fightShots(rank, clips, quick = false) {

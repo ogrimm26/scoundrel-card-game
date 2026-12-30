@@ -1,7 +1,6 @@
 import { createGame, resolveCard, fleeRoom, canFlee, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
-import { fightClips } from "./grunt.js";
-import { gruntFrame, gruntArt, wakeSkeletons } from "./grunt-view.js";
+import { gruntFrame, wakeSkeletons } from "./grunt-view.js";
 import { playFight, dropFights, warmFights, tapWasCovered } from "./fight-view.js";
 import { potionCardArt } from "./potion-view.js";
 import { skeletonArt, tierClips } from "./skeleton.js";
@@ -68,7 +67,7 @@ function cardMarkup(card, index) {
   const open = `<button class="playing-card seat-${index} ${suitClass(card)} ${tone} ${monster ? "monster" : isPotion(card) ? "potion" : "weapon"}${skeleton || weapon ? " skeleton-card" : ""}${weapon ? " weapon-card" : ""}" data-card="${card.id}" style="--i:${index}" ${disabled ? "disabled" : ""} aria-label="${tapLabel(game, card, sheathed)}">${costMarkup(game, card, sheathed)}<i class="card-shade" aria-hidden="true"></i><i class="card-light" aria-hidden="true"></i><i class="card-shine" aria-hidden="true"><b></b></i>`;
   if (skeleton) {
     // Skeleton monsters: the pixel card frame, the animated skeleton centred, gothic indexes.
-    const art = skeleton.kind === "grunt" ? gruntArt(skeleton.weapon) : tierArt(skeleton.rank);
+    const art = tierArt(skeleton.rank);
     return `${open}${gruntFrame()}
     ${cornerTop}
     <span class="card-center">${art}</span>
@@ -287,7 +286,7 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
   moved(before);
   const refilled = game.roomsCleared > before.roomsCleared && game.room.length > 0;   // a new card lies in its place
   if (refilled) clearCopies();
-  playFight(cardEl, card.rank, skeletonArt(card)?.kind === "grunt" ? fightClips(before, game, card) : tierClips(before, game, card), refilled);
+  playFight(cardEl, card.rank, tierClips(before, game, card), refilled);
   render();
 }
 
