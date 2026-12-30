@@ -145,3 +145,16 @@ test("fleeing after playing earlier cards is still a flee", () => {
   const fx = planEffects(game, fleeRoom(game));
   assert.deepEqual(types(fx), ["flee", "deal"]);
 });
+
+test("a play that is taken back is dealt again, and nothing else is played", () => {
+  const room = [card("♠", 9), card("♥", 5), card("♦", 6), card("♣", 3)];
+  for (const log of [["start"], ["start", "x"]]) {       // in a run's first room too, which looks like a new game
+    const before = stateWith(room, { log, weaponKills: [] });
+    for (const c of room) {
+      const after = resolveCard(before, c.id);
+      assert.deepEqual(planEffects(after, before), [{ type: "undo", cardId: c.id }, { type: "deal", ids: [c.id] }]);
+    }
+  }
+  const before = createGame(), after = resolveCard(before, before.room[0].id);
+  assert.equal(planEffects(after, createGame())[0].fresh, true, "a new run is still a new run");
+});

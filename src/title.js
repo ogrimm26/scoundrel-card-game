@@ -5,6 +5,7 @@ import { sceneFormat, coverScale } from "./scene.js";
 import { createAir, stepAir, airPixels, rgb } from "./light.js";
 import { TITLE, GO_IN, GO_IN_MS, litWindows, placeTitle, logoScale } from "./title-data.js";
 import { icon } from "./hud.js";
+import { VERSION } from "./version.js";
 import { playSound, wakeEarly } from "./sound.js";
 import { airOfTitle } from "./sounds/air.js";
 import { musicOfTitle } from "./music.js";
@@ -94,7 +95,7 @@ export function raiseTitle(app, { running = false, wins = 0, sound = null, first
         ${button("title-enter", running ? "Continue" : "Enter the dungeon", null, "primary")}
         <div class="t-row">${running ? button("title-new", "New run", "restart") : button("title-tutorial", "Tutorial", "sword")}${button("title-stats", "Stats", "stats")}
           ${sound === null ? "" : `<button class="px-btn icon-only" id="title-sound" role="switch" aria-label="Sound" aria-checked="${sound}">${icon("sound", sound ? "" : "ghost")}</button>`}</div>
-        <p class="t-credit">A card game by Zach Gage and Kurt Bieg</p>
+        <p class="t-credit">A card game by Zach Gage and Kurt Bieg<span><i> · </i>v${VERSION}</span></p>
       </div></div>`;
   stage = root.querySelector(".t-stage");
   ctx = stage.querySelector("canvas").getContext?.("2d") ?? null;

@@ -27,6 +27,12 @@
 #app .figure .gothic{height:24px}
 #app .figure i{font-style:normal;white-space:pre;color:var(--lavender);line-height:18px}
 
+#app #reset-stats{margin-top:14px}
+#app .menu .version{margin:0;padding:10px 0 12px;border-top:2px solid #5a3c2c;text-align:center;font:400 var(--text)/1 "Jersey 10",sans-serif;color:var(--lavender)}
+
+/* What scrolls under the title stays clear of the close button beside it. */
+#app :is(.stats-modal,.rules-modal) h2{min-height:42px;display:flex;align-items:center}
+
 /* The address bar can take a third of a phone held sideways; the dialogs then end above it. */
 #app .rules-content{max-height:min(74vh,100dvh - 104px,640px)}
 #app .px-overlay{overflow:auto;place-items:safe center}
@@ -70,4 +76,4 @@
 
 /* The narrowest phones: the count goes under the title. */
 @media(max-width:347px){#app .px-topbar{height:44px}#app .wordmark{display:grid;gap:2px;margin-top:0}#app .place{top:0}
-  #app .arms{grid-template-columns:auto auto minmax(0,1fr) 48px}#app #flee-btn{width:48px}#app .arms .hud-label:nth-child(3),#app .reach{margin-left:8px}}
+  #app .arms{grid-template-columns:auto auto minmax(0,1fr) 48px}#app :is(#flee-btn,#undo-btn){width:48px}#app .arms .hud-label:nth-child(3),#app .reach{margin-left:8px}}

@@ -70,7 +70,7 @@ export function createRecord({ store = browserStore, now = () => performance.now
     const { ms, ...counts } = run.unsaved;
     const wholeMs = Math.floor(ms);
     stats.ms += wholeMs;
-    for (const [k, n] of Object.entries(counts)) stats[k] += n;
+    for (const [k, n] of Object.entries(counts)) stats[k] = Math.max(0, stats[k] + n);   // below nothing only where the stats were reset in between
     run.unsaved = { ...nothing(), ms: ms - wholeMs };
     change(stats);
     store.write(STATS_KEY, JSON.stringify(stats));
@@ -135,6 +135,23 @@ export function createRecord({ store = browserStore, now = () => performance.now
         });
         run = null;
       } else save();   // with every move, as the run itself is kept
+    },
+    // The move from before to after is taken back, and all that it came to. The time stays played.
+    undo(before, after) {
+      if (!run?.moves) return;
+      clock();
+      const { card, ...did } = tallyMove(before, after);
+      run.slain -= did.slain;
+      run.blocked -= did.blocked;
+      for (const [k, n] of Object.entries(did)) run.unsaved[k] -= n;
+      save();
+      run.moves -= 1;
+    },
+    // Every number back to nothing. A run under way goes on, and counts from here.
+    reset() {
+      clock();
+      if (run) run.unsaved = nothing();
+      store.remove(STATS_KEY);
     }
   };
 }

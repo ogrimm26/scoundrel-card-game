@@ -1,4 +1,4 @@
-import { createGame, resolveCard, fleeRoom, canFlee, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
+import { createGame, resolveCard, fleeRoom, canFlee, canUndo, rankLabel, isMonster, isPotion, isWeapon } from "./game.js";
 import "./style.css";
 import { gruntFrame, wakeSkeletons } from "./grunt-view.js";
 import { playFight, dropFights, warmFights, tapWasCovered } from "./fight-view.js";
@@ -7,7 +7,7 @@ import { skeletonArt, tierClips } from "./skeleton.js";
 import { tierArt } from "./skeleton-view.js";
 import { gothicIndex } from "./gothic.js";
 import "./skeleton.css";
-import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, endModalMarkup,
+import { suitClass, topbarMarkup, hudMarkup, costMarkup, tapLabel, rulesModalMarkup, confirmRestartMarkup, confirmResetMarkup, endModalMarkup,
   statsModalMarkup, menuMarkup, aloud, lessonDoneMarkup, lessonsMarkup, setSwitch, buzzText, soundText, musicText } from "./hud.js";
 import { canStrike, tapMode, tapAnswer } from "./arms.js";
 import { feelNow, feelPress, hapticsUsable, hapticsEnabled, setHapticsEnabled } from "./haptics.js";
@@ -45,6 +45,9 @@ let showLessons = false;   // the choice between the tutorials
 let showRules = false;
 let showStats = false;
 let confirmRestart = false;
+let confirmReset = false;  // over the Stats page, which it goes back to
+let back = null;           // what Undo goes back to: { game, sheathed }, or null where there is nothing to take back
+let undoneAt = -Infinity;
 let seasoned = runsOf(loadStats()) > 0;   // a run has ended before, so the dock stops giving hints
 let seats = [];
 let sheathed = false;   // the weapon is put away: taps fight barehanded
@@ -111,8 +114,9 @@ function render() {
   const step = stepNow();
   show(part("top"), step ? lessonMarkup(step) : topbarMarkup(game));
   seats.forEach((card, i) => show(places[i], card ? cardMarkup(card, i) : emptySeat));
-  show(part("hud"), hudMarkup(game, canFlee(game) && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step), seasoned));
+  show(part("hud"), hudMarkup(game, canFlee(game) && (!step || step.tap === FLEE), sheathed, toggled, step && lessonLine(step), seasoned, Boolean(back)));
   show(part("dialog"), showMenu ? menuMarkup({ sound: soundNow(), music: soundSupported() ? musicNow() : null, buzz: hapticsUsable() ? hapticsEnabled() : null })
+    : confirmReset ? confirmResetMarkup()
     : showStats ? statsModalMarkup(statsMarkup())
     : showLessons ? lessonsMarkup(LESSONS, underWay())
     : showRules ? rulesModalMarkup(game)
@@ -153,9 +157,9 @@ function restoreFocus() {
 // While a dialog is open, the game behind it can't be reached and its safe choice has the focus. A second tap of
 // a double tap must not land on a dialog that the first one opened, nor on the card behind one that it closed.
 const SETTLE_MS = 300;
-const CLOSERS = "#close-menu, #close-rules, #close-stats, #close-lessons, #keep-playing";
+const CLOSERS = "#close-menu, #close-rules, #close-stats, #close-lessons, #keep-playing, #keep-stats";
 const away = () => Boolean(dialogId) || titleUp();   // the game is out of reach and its clock stands still
-const OPENED_BY = { "stats-overlay": "title-stats", "lessons-overlay": "title-tutorial", "confirm-overlay": "title-new" };   // on the opening screen
+const OPENED_BY = { "stats-overlay": "title-stats", "reset-overlay": "title-stats", "lessons-overlay": "title-tutorial", "confirm-overlay": "title-new" };   // on the opening screen
 let dialogId = null;
 let dialogOpenedAt = 0;
 let dialogClosedAt = 0;
@@ -179,7 +183,7 @@ function openDialog() {
   onBack(id ?? (titleUp() ? "title" : "game"), close ? () => close.click() : titleUp() ? null : stepOut);
   if (same) return restoreFocus();
   if (!id && titleUp()) return back.focus({ preventScroll: true });
-  if (id) (overlay.querySelector("#keep-playing, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
+  if (id) (overlay.querySelector("#keep-playing, #keep-stats, #play-again, .modal-close") ?? overlay.querySelector("button"))?.focus({ preventScroll: true });
   else restoreFocus();
 }
 app.addEventListener("click", e => {
@@ -194,6 +198,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" || e.key === "Tab") disarm();
   if (e.key === "Escape" && !backSupported()) document.querySelector(CLOSERS)?.click();
   if (titleUp() && !dialogId && !e.repeat && (e.key === "Enter" || e.key === " ") && !e.target.closest?.("button")) { e.preventDefault(); enter(); }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.repeat && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
   if (e.key === "Enter" && e.repeat) e.preventDefault();   // a held key must not play on, or answer a dialog
 });
 
@@ -225,6 +230,7 @@ function disarm() {
 const clearCopies = dropFights;
 
 // ---- the lesson (tutorial.js, tutorial-view.js): one move at a time, and only the one it shows ----
+const UNDO_GUARD_MS = 600;   // Flee comes back where Undo was, and a double tap must not run away
 const SKIP_GUARD_MS = 400;   // the end of a double tap must not skip the lesson
 let stepAt = 0;
 let taught = null;           // the step on show, so that coming back to it doesn't start it over
@@ -264,10 +270,10 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
   if (!card || game.status !== "playing" || !allowed(cardId, mode) || overtaken()) return;
   if (!isMonster(card)) {
     toggled = false;
+    const before = game, away = sheathed;
     if (isWeapon(card)) sheathed = false;
-    const before = game;
     game = resolveCard(game, cardId);
-    moved(before);
+    moved(before, away);
     if (game.roomsCleared > before.roomsCleared) clearCopies();
     render();
     return;
@@ -293,12 +299,27 @@ function play(cardId, { mode = null, at = performance.now() } = {}) {
 // ---- the run, kept in this browser (run.js) ----
 const standing = () => ({ ms: record.time(), sheathed });
 const keep = () => { record.save(); runs.save(standing()); };
-// A move was played. A lesson's is neither counted nor kept.
-function moved(before) {
+// A move was played. A lesson's is neither counted nor kept, nor can it be taken back. wasSheathed: whether the weapon was away before it.
+function moved(before, wasSheathed = sheathed) {
+  back = lesson === null && canUndo(before, game) ? { game: before, sheathed: wasSheathed } : null;
   record.move(before, game);
   runs.move(before, game, standing());
   if (lesson === null && game.status !== "playing") mover.look();
   nextStep();
+}
+// Takes back the first card played in this room, as if it had never been touched.
+function undo() {
+  if (!back || lesson !== null || away() || overtaken()) return;
+  const after = game;
+  clearCopies();
+  ({ game, sheathed } = back);
+  back = null;
+  toggled = false;
+  undoneAt = performance.now();
+  record.undo(game, after);
+  runs.undo(standing());
+  render();
+  part("heard").textContent = "Taken back.";
 }
 // Goes on with a run that was kept, just as it was left. With null there is none, and nothing has been played yet.
 function pickUp(run) {
@@ -307,6 +328,7 @@ function pickUp(run) {
   seats = run?.seats ?? [];
   landed = run?.scene ?? null;
   sheathed = run?.sheathed ?? false;
+  back = run?.back ? { game: run.back, sheathed } : null;
   toggled = false;
   record.pickUp(run);
 }
@@ -318,7 +340,7 @@ function follow() {
   if (!run && (lesson !== null || !underWay())) return false;
   resetFx();
   pickUp(run);
-  showMenu = showRules = showStats = showLessons = confirmRestart = false;
+  showMenu = showRules = showStats = showLessons = confirmRestart = confirmReset = false;
   stepOut();
   return true;
 }
@@ -367,7 +389,8 @@ function newRun(kind = null) {
   record.start(!kind);
   runs.deal(kind ? null : game);
   sheathed = toggled = false;
-  confirmRestart = showStats = showMenu = showLessons = false;
+  back = null;
+  confirmRestart = confirmReset = showStats = showMenu = showLessons = false;
   seats = [];
   render();
 }
@@ -404,7 +427,7 @@ window.addEventListener("pointerup", e => {
 });
 
 const closeDialog = () => {
-  showMenu = showRules = showStats = showLessons = confirmRestart = false;
+  showMenu = showRules = showStats = showLessons = confirmRestart = confirmReset = false;
   render();
 };
 const untouched = () => game.status === "playing" && game.roomsCleared === 0 && game.actionsThisRoom === 0 && !game.fledLastRoom;
@@ -430,10 +453,11 @@ async function moveOn() {
 }
 // It was looked for a while ago, when the last run ended. The connection may be gone since, and then the worker must be there to answer.
 const moveOnToDeal = () => Boolean(navigator.serviceWorker?.controller) && mover.move(true);
+const keepStats = () => { confirmReset = false; render(); };
 const ACTIONS = {
   "weapon-btn": () => { if (allowed(WEAPON)) { sheathed = !sheathed; toggled = true; feelNow(sheathed ? "sheathe" : "draw"); handCues(game, sheathed).forEach(({ name, ...how }) => playSound(name, how)); nextStep(); keep(); render(); } },
   "flee-btn": () => {
-    if (!allowed(FLEE) || overtaken()) return;
+    if (performance.now() - undoneAt < UNDO_GUARD_MS || !allowed(FLEE) || overtaken()) return;
     clearCopies();
     toggled = false;
     const before = game;
@@ -441,11 +465,21 @@ const ACTIONS = {
     moved(before);
     render();
   },
+  "undo-btn": undo,
   "skip-lesson": () => { if (performance.now() - stepAt > SKIP_GUARD_MS) newRun(); },
   "menu-btn": () => { if (performance.now() - dialogClosedAt < SETTLE_MS) return; showMenu = true; render(); },
   "close-menu": closeDialog, "menu-overlay": closeDialog,
   "stats-btn": () => { record.save(); showMenu = false; showStats = true; render(); },
   "end-stats": () => { showStats = true; render(); },
+  "reset-stats": () => { confirmReset = true; render(); },
+  "keep-stats": keepStats, "reset-overlay": keepStats,
+  "confirm-reset": () => {
+    record.reset();
+    seasoned = false;
+    confirmReset = false;
+    if (titleUp()) openTitle();   // its windows go dark
+    render();
+  },
   "rules-btn": () => { showMenu = false; showRules = true; render(); },
   "sound-switch": () => {
     turnSound(!soundEnabled());
@@ -485,7 +519,7 @@ app.addEventListener("click", e => {
   if (button?.dataset.card) return e.detail === 0 ? play(button.dataset.card, { mode: stepNow()?.swipe ? "bare" : null }) : undefined;   // keyboard and screen readers
   // Anywhere on the castle is the way in.
   if (!button && e.target.closest("#title")) return e.target.closest(".t-menu") ? undefined : enter();
-  if (e.detail && ["flee-btn", "weapon-btn"].includes(button?.id) && performance.now() - dialogClosedAt < UNSEEN_MS) return;
+  if (e.detail && ["flee-btn", "undo-btn", "weapon-btn"].includes(button?.id) && performance.now() - dialogClosedAt < UNSEEN_MS) return;
   ACTIONS[button ? button.id : e.target.id]?.();
 });
 

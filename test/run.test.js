@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame, resolveCard, fleeRoom, isMonster } from "../src/game.js";
+import { canUndo, createGame, resolveCard, fleeRoom, isMonster } from "../src/game.js";
 import { canStrike } from "../src/arms.js";
 import { createKeeper, readRun, RUN_KEY } from "../src/run.js";
 import { createRecord, loadStats, runsOf } from "../src/stats.js";
@@ -184,4 +184,32 @@ test("the store itself says whether a value will last, and can let one go", () =
   assert.equal(realStore.read("y"), "1");
   realStore.remove("y");
   assert.equal(realStore.read("y"), null);
+});
+
+test("a move taken back leaves the run, the stats and the next visit as if it had never been played", () => {
+  const random = dice(5), store = makeStore();
+  let undone = 0;
+  for (let i = 0; i < 120; i++) {
+    let t = tab(store, random);
+    t.open(); t.deal();
+    while (t.game.status === "playing") {
+      const was = t.game, text = store.read(RUN_KEY), { ms: _, ...numbers } = loadStats(store);
+      t.move(t.any());
+      if (t.game === was || !canUndo(was, t.game)) continue;
+      assert.deepEqual(readRun(store.read(RUN_KEY)).back, was, "it can still be taken back after a reload");
+      if (random() < 0.5) continue;
+      if (random() < 0.3) { t = tab(store, random); t.open(); }
+      const after = t.game;
+      t.game = was;
+      t.record.undo(was, after);
+      t.runs.undo({ ms: t.record.time(), sheathed: t.sheathed });
+      t.seats = seatCards(t.seats, was.room);
+      const { ms: __, ...now } = loadStats(store);
+      assert.deepEqual(now, numbers);
+      const moves = (kept) => kept && JSON.parse(kept).moves;
+      assert.deepEqual(moves(store.read(RUN_KEY)), moves(text));
+      undone++;
+    }
+  }
+  assert.ok(undone > 100);
 });

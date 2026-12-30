@@ -188,6 +188,13 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - It has to work on a phone's small speaker, so nothing that matters is only in the deep.
 - Loudness, on the loudest 50 ms: taps and cards about -30 dB, swings -20, blows and strikes -15 to -9, the tyrant -4, the background under -38.
 
+## Taking a move back
+
+- Undo takes back the first card played in a room, until the second is played. It turns up no new card, so it can't be used to look ahead.
+- A flee is for good. So is the end of a run.
+- Flee and Undo share one place in the dock, as only one of them can ever be used. For a moment after an undo the place ignores a tap, so that a double tap never flees.
+- What is taken back never was: the run, the stats and the marks on the weapon go back with it. Only the time stays played.
+
 ## Music
 
 - Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.

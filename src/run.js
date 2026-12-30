@@ -7,7 +7,7 @@
 // One run is kept, and it is played in one place: whichever tab went on with it last has it. A tab that finds something else
 // here than it left (stale) lets go of its own and follows (main.js), so no move is taken back and no run ends twice.
 // Nothing here touches the page, so it can be tested with a made-up store.
-import { createDeck, createGame, resolveCard, fleeRoom } from "./game.js";
+import { canUndo, createDeck, createGame, resolveCard, fleeRoom } from "./game.js";
 import { sceneIndex } from "./scene.js";
 import { seatCards } from "./seats.js";
 import { DECK_SIZE, tallyMove } from "./stats.js";
@@ -20,7 +20,8 @@ const FLED = "flee", BARE = "bare ";   // moves: "flee", "♦-6" or, for a monst
 const moveOf = (after) => after.fledLastRoom && after.actionsThisRoom === 0 ? FLED
   : `${after.lastAction.mode === "bare" ? BARE : ""}${after.lastAction.cardId}`;
 
-// The run in a kept text, or null: { game, seats, scene, sheathed, deck, moves, ms, slain, blocked }.
+// The run in a kept text, or null: { game, back, seats, scene, sheathed, deck, moves, ms, slain, blocked }. back: the game before the
+// last move, where that can still be taken back, or null.
 export function readRun(text) {
   let kept;
   try { kept = JSON.parse(text); } catch { return null; }
@@ -30,12 +31,13 @@ export function readRun(text) {
   if (deck.length !== DECK_SIZE || new Set(deck).size !== DECK_SIZE || !deck.every((id) => cards.has(id))) return null;
   const all = deck.map((id) => cards.get(id));
   let game = { ...createGame(), room: all.slice(0, 4), deck: all.slice(4) };
-  let seats = seatCards([], game.room), scene = sceneIndex(game), slain = 0, blocked = 0;
+  let seats = seatCards([], game.room), scene = sceneIndex(game), slain = 0, blocked = 0, back = null;
   for (const move of moves) {
     if (typeof move !== "string") return null;
     const before = game, bare = move.startsWith(BARE);
     game = move === FLED ? fleeRoom(game) : resolveCard(game, bare ? move.slice(BARE.length) : move, bare ? "bare" : "weapon");
     if (game === before) return null;
+    back = canUndo(before, game) ? before : null;
     const did = tallyMove(before, game);
     slain += did.slain;
     blocked += did.blocked;
@@ -43,7 +45,7 @@ export function readRun(text) {
     scene = sceneIndex(game, scene);
   }
   if (game.status !== "playing") return null;
-  return { game, seats, scene, sheathed: sheathed === true && Boolean(game.weapon), deck, moves, ms: Number.isFinite(ms) && ms > 0 ? ms : 0, slain, blocked };
+  return { game, back, seats, scene, sheathed: sheathed === true && Boolean(game.weapon), deck, moves, ms: Number.isFinite(ms) && ms > 0 ? ms : 0, slain, blocked };
 }
 
 export function createKeeper({ store = browserStore, me = Date.now().toString(36) + Math.random().toString(36).slice(2, 7) } = {}) {
@@ -79,6 +81,13 @@ export function createKeeper({ store = browserStore, me = Date.now().toString(36
       deck = null;
       moves = [];
       drop();
+    },
+    // The last move is taken back. A run that has none left has not begun, and is not kept.
+    undo(how) {
+      if (!deck || !moves.length) return;
+      held = true;
+      moves.pop();
+      if (moves.length) keeper.save(how); else drop();
     },
     // Whether the run under way would still be there on the next visit.
     kept: () => moves.length > 0 && known !== null && !keeper.stale(),

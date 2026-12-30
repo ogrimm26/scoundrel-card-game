@@ -10,6 +10,7 @@ import { tierArt } from "./skeleton-view.js";
 import { weaponIcon } from "./weapon-view.js";
 import { endSummary } from "./end.js";
 import { RULES } from "./tutorial.js";
+import { VERSION } from "./version.js";
 
 // Text with its suits drawn as the cards' own pixel pips: the text font has none, and a phone would
 // fall back to its emoji.
@@ -24,7 +25,7 @@ const RANK_WORDS = { J: "jack", Q: "queen", K: "king", A: "ace" };
 export const aloud = (text) => text.replace(/(\d+|[JQKA])([♠♣♥♦])/g, (_, rank, suit) => `${RANK_WORDS[rank] ?? rank} of ${SUIT_WORDS[suit]}`);
 
 // Icons in src/assets/ui/icons_16.png, left to right.
-export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound", "music"];
+export const ICONS = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound", "music", "undo"];
 export const icon = (name, extra = "") => {
   const i = ICONS.indexOf(name);
   if (i < 0) throw new Error(`No UI icon "${name}"`);
@@ -86,8 +87,9 @@ function reachMarkup(game, sheathed) {
 }
 
 // The weapon and its last kill share one frame, and beside it stands what that leaves it able to strike.
+// The last place is the way out: Flee, before the first card of a room is played, and then Undo, until the second one is.
 // Tapping the weapon puts it away or draws it again, to fight barehanded and spare it.
-export function armsMarkup(game, sheathed, canFlee) {
+export function armsMarkup(game, sheathed, canFlee, canUndo = false) {
   const w = game.weapon;
   const kill = lastKill(game);
   const spoken = !w ? "No weapon. You fight barehanded."
@@ -97,11 +99,12 @@ export function armsMarkup(game, sheathed, canFlee) {
     ? `<button class="socket weapon-slot${sheathed ? " sheathed" : ""}" id="weapon-btn" data-fx-weapon aria-label="${sheathed ? "Draw" : "Put away"} your ${aloud(cardName(w))}">${weaponIcon(w, sheathed)}<span class="index red">${gothicIndex(rankLabel(w.rank), w.suit)}</span></button>`
     : `<span class="socket weapon-slot empty" data-fx-weapon>${icon("sword", "ghost")}</span>`;
   return `<div class="arms" role="group" aria-label="${spoken}">
-    <span class="hud-label">Weapon</span><span class="hud-label">Last foe</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">Flee</span>
+    <span class="hud-label">Weapon</span><span class="hud-label">Last foe</span><span class="hud-label">${w && !sheathed ? "Can strike" : "You fight"}</span><span class="hud-label flee-label" aria-hidden="true">${canUndo ? "Undo" : "Flee"}</span>
     ${socket}
     <span class="socket slain${kill ? "" : " empty"}">${kill ? faceMarkup(kill) : icon("skull", "ghost")}</span>
     <span class="reach">${reachMarkup(game, sheathed)}</span>
-    <button id="flee-btn" class="px-btn" aria-label="Flee" ${canFlee ? "" : "disabled"}>${icon("flee")}</button>
+    ${canUndo ? `<button id="undo-btn" class="px-btn" aria-label="Undo: take back the last card">${icon("undo")}</button>`
+    : `<button id="flee-btn" class="px-btn" aria-label="Flee" ${canFlee ? "" : "disabled"}>${icon("flee")}</button>`}
   </div>`;
 }
 
@@ -119,10 +122,10 @@ export function narration(game, sheathed, toggled = false, seasoned = false) {
 }
 
 // say replaces the line under the weapon (the lesson's).
-export function hudMarkup(game, canFlee, sheathed, toggled, say = null, seasoned = false) {
+export function hudMarkup(game, canFlee, sheathed, toggled, say = null, seasoned = false, canUndo = false) {
   return `<section class="hud panel" aria-label="Your adventurer">
     ${healthMarkup(game)}
-    ${armsMarkup(game, sheathed, canFlee)}
+    ${armsMarkup(game, sheathed, canFlee, canUndo)}
     <p class="narration">${say ?? rich(narration(game, sheathed, toggled, seasoned))}</p>
   </section>`;
 }
@@ -167,7 +170,7 @@ export function menuMarkup({ sound = null, music = null, buzz = null }) {
       ${sound === null ? "" : switchRow("sound-switch", "sound", "Sound", sound, soundText(sound))}
       ${music === null ? "" : switchRow("music-switch", "music", "Music", music, musicText(music))}
       ${buzz === null ? "" : switchRow("buzz-switch", "buzz", "Vibration", buzz, buzzText(buzz))}
-    </ul></div></div>`;
+    </ul><p class="version">Version ${VERSION}</p></div></div>`;
 }
 
 const SIGNS = ["to", "less", "makes", "yes", "no"];   // src/assets/ui/signs.png, left to right
@@ -202,6 +205,15 @@ export function confirmRestartMarkup() {
     <div class="choice-list two">
       <button class="px-btn" id="keep-playing"><span>Keep playing</span></button>
       <button class="px-btn primary" id="confirm-restart">${icon("restart")}<span>New run</span></button>
+    </div>`);
+}
+
+export function confirmResetMarkup() {
+  return modal("reset-overlay", "Reset your stats", `<h2>Reset your stats?</h2>
+    <p class="modal-copy" id="about">Every run, record and lit castle window goes. There is no way back.</p>
+    <div class="choice-list two">
+      <button class="px-btn" id="keep-stats"><span>Keep them</span></button>
+      <button class="px-btn primary" id="confirm-reset"><span>Reset</span></button>
     </div>`);
 }
 

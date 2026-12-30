@@ -68,7 +68,7 @@
 @media(orientation:landscape) and (max-height:520px){
   #app .lesson .tell,#app .narration .goal{display:none}
   #app .narration .tell{display:grid}
-  #app .topbar.lesson{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto auto;display:block;width:auto;min-height:0;margin:6px 8px 0 0;padding:0;border:0}
+  #app .topbar.lesson{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) auto auto;z-index:2;display:block;width:auto;min-height:0;margin:6px 8px 0 0;padding:0;border:0}
   #app #skip-lesson{padding-left:0;padding-right:0}
 }
 @media(max-width:389px){#app .topbar.lesson{gap:4px}#app #skip-lesson{padding-left:0;padding-right:0}#app .l-sum{gap:4px}}

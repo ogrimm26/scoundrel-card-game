@@ -1033,10 +1033,6 @@ function slideBlade(away) {
   removeAfter(el, list.length * ms);
 }
 
-export function wearMarks(kills) {
-  return tallyMarks(kills).map((_, i) => i);
-}
-
 const GOLD = { hi: "#f6e3a4", lit: "#cba352" };                 // the frames' own (tools/cards/STYLE.md)
 function applyWear(fresh = false) {
   const host = socketEl();
@@ -1364,6 +1360,7 @@ export function playFx(game, saved = { cards: new Map() }, lessonOver = false) {
   try {
     if (game?.weapon?.id !== wear.weaponId) { wear.weaponId = game?.weapon?.id ?? null; wear.kills = game?.weaponKills.length ?? 0; }   // a kept run's blade has been used
     const effects = planEffects(prev, game);
+    if (effects[0]?.type === "undo") wear.kills = game.weaponKills.length;
     if (!effects.some((e) => e.type === "weaponKill")) wear.spent = spent();
     applyWear();
     if (prev === game) return [];
@@ -1378,7 +1375,7 @@ export function playFx(game, saved = { cards: new Map() }, lessonOver = false) {
 function run(effects, prev, game, saved, lessonOver) {
   if (!effects.length) return;
   spots = saved.cards;
-  if (effects[0].fresh) { stopVibration(); clearAll(); }   // a new run: the old one's effects stop
+  if (effects[0].fresh || effects[0].type === "undo") { stopVibration(); clearAll(); }   // a new run, or a move that never was: the old one's effects stop
   else flushBeats();                // a move made with no tap or key (a screen reader's click) ends the last one's wait
   const max = game.maxHealth || 20;
   const motion = !reducedMotion();

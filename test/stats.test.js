@@ -213,3 +213,20 @@ test("the end screen names the killer and shows three figures", () => {
   assert.deepEqual([clockFace(281_999), clockFace(59_000), clockFace(6_600_000)], [
     { label: "Time", value: "4:41" }, { label: "Time", value: "0:59" }, { label: "Minutes", value: "110" }]);
 });
+
+test("reset puts every number back to nothing, and a run under way counts from there", () => {
+  const data = new Map(), store = { read: (k) => data.get(k) ?? null, write: (k, v) => { data.set(k, v); return true; }, remove: (k) => { data.delete(k); } };
+  store.write(STATS_KEY, JSON.stringify({ won: 3, lost: 9, slain: 80, ms: 5000, falls: { 12: 9 }, killers: { 14: 9 }, fastest: 60000 }));
+  const time = { t: 0 }, record = createRecord({ store, now: () => time.t });
+  record.resume();
+  record.start();
+  const first = at([card("♠", 2), card("♣", 3), card("♠", 4), card("♥", 5)]), second = resolveCard(first, "♠-2"), third = resolveCard(second, "♣-3");
+  record.move(first, second);
+  record.reset();
+  assert.deepEqual(loadStats(store), parseStats(""));
+  record.undo(first, second);
+  assert.equal(loadStats(store).slain, 0, "what was wiped can't be taken off again");
+  record.move(first, second);
+  record.move(second, third);
+  assert.equal(loadStats(store).slain, 2);
+});

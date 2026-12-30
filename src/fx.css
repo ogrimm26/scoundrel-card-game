@@ -73,7 +73,7 @@ body:has(.overlay) #scene-title{visibility:hidden}
 .fx-bracket.cool i{border-color:#cba352;width:12px;height:12px}
 
 /* Tally of the equipped weapon's kills, cut into the socket's lower rim (cosmetic only). */
-[data-fx-weapon],.weapon-slot .mini-card{position:relative}
+[data-fx-weapon]{position:relative}
 .fx-wear{position:absolute;left:0;top:0;pointer-events:none}
 .fx-wear svg{display:block}
 

@@ -141,6 +141,11 @@ export function fleeRoom(game) {
   return state;
 }
 
+// Whether a move can be taken back: only the first card played in a room, until the second one is. It turned up nothing new, so taking it
+// back tells you nothing. A flee is for good, and so is the end of a run.
+export const canUndo = (before, after) => before.status === "playing" && after.status === "playing"
+  && before.actionsThisRoom === 0 && after.actionsThisRoom === 1;
+
 // The cards still to clear. A monster that killed you was not cleared.
 export function remainingCards(game) {
   return game.deck.length + game.room.length + (game.status === "lost" ? 1 : 0);

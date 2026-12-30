@@ -169,9 +169,8 @@ FRAMES = {
     # The weapon socket: carved in, its brass lip lit from below right.
     "socket": frame(12, 12, [("a",) * 4, ("1", "1", "2", "2")], "h", chamfer=1),
     # The health bar frame matches the card border: brass top band, violet sides.
-    "hp_frame": frame(12, 12, [("a",) * 4, ("2", "2", "1", "1"), ("a",) * 4], "h", chamfer=2),
 }
-SLICES = {"panel": 10, "panel_modal": 10, "button_idle": 4, "socket": 3, "hp_frame": 4}
+SLICES = {"panel": 10, "panel_modal": 10, "button_idle": 4, "socket": 3}
 
 # ---------------------------------------------------------------- icons (16x16 bodies, outlined in code)
 def blank(w=16, h=16):
@@ -372,6 +371,25 @@ ICON_GRIDS = {
 }
 
 ICON_GRIDS |= {
+    # one step back: a turn to the left, not the full circle of a new run
+    "undo": [
+        "................",
+        "................",
+        "................",
+        ".....O..........",
+        "....OO..........",
+        "...OOOOOOOO.....",
+        "..OOOOOOOOOOO...",
+        "...oOo.....OOO..",
+        "....oo......OO..",
+        ".....o......Oo..",
+        "............Oo..",
+        "...........ooo..",
+        ".....oooooooo...",
+        ".....ooooooo....",
+        "................",
+        "................",
+    ],
     # the Stats page's own chart: runs lost, and the brass one that got out
     "stats": [
         "................",
@@ -769,7 +787,7 @@ def main(out, prev):
     icons = dict(ICON_GRIDS)
     icons["sword"] = sword()
     icons["restart"] = restart()
-    order = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound", "music"]
+    order = ["book", "restart", "flee", "sword", "shield", "potion", "diamond", "cards", "chain", "skull", "close", "stats", "buzz", "menu", "sound", "music", "undo"]
     # row 0: the icons; row 1: ghosts for disabled buttons and empty slots (violet body, ink outline)
     sheet = Image.new("RGBA", (16 * len(order), 32))
     for i, name in enumerate(order):

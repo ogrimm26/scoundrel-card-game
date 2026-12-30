@@ -13,7 +13,4 @@
 .corner{--gs:2}
 .playing-card.skeleton-card .corner{--gs:var(--b);--gothic-shadow:#1d1024}
 .playing-card.potion .corner,.playing-card.weapon .corner{--gothic-shadow:#0002}
-.health-stat{--gs:2}
-.health-stat .gothic-text{display:inline-block;height:calc(12px*var(--gs));vertical-align:-3px;color:#f0d9b0}
-.mini-card .gothic-index{height:calc(21px*1);--gothic-shadow:#0002}
 @media(max-width:946px){.corner{--gs:1}}
