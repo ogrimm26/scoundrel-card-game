@@ -107,6 +107,13 @@ function fire(t, len, { hz, flutter, crackles }) {
   return t;
 }
 
+// The tunes of the two songs at the end, as [when, note, how long]: won in beats, lost in seconds, as it keeps slowing down.
+const WIN_BEAT = 0.143;
+export const TUNES = {
+  win: [[0, 78, 2], [2, 74], [3, 83, 2], [5, 76], [6, 78, 2], [8, 76], [9, 73], [10, 81], [11, 83], [12, 85, 2], [14, 86, 9]],
+  lose: [[0, 77, 2], [0.23, 74], [0.34, 82, 2], [0.61, 76], [0.74, 77, 2], [1.22, 76, 2], [1.66, 73], [2.1, 74, 2]]
+};
+
 export const SOUNDS = {
   // ---- the air of each place ----
   // layers: the same loop, at these speeds and these places from left to right. sway, drift: [times a second, how much].
@@ -238,16 +245,15 @@ Object.assign(SOUNDS, {
   room: { s: 1.3, wet: 0.24, make: (t) => ring(chime(t, 0, D4 + 19, 0.7, 0.2, 19), 0, midi(D4 + 7), 0.16, 0.12, 0.004).crack(0, { freq: 1800, decay: 0.003, gain: 0.25 }).done(0.2) },
 
   // ---- how a run ends ----
-  // Both songs are one tune: pairs of notes a third apart. Won, they climb (D-F, E-G, F#-A) over B flat, C and D major, on the frames
-  // of the dawn, and run up to the high D. Lost, they fall (A-F, G-E, F-D, E-C#) over the old lament, D C B flat A, slower and slower
-  // like a music box running down, and one low bell answers them.
+  // Both songs are the motif of the music (src/music/songs.js). Won, it is in D major: it crouches, pounces and lands as ever, crouches once more, and then
+  // runs on up instead, A B C sharp D, over D, B minor, E minor, D, A and D, on the frames of the dawn. Lost, it is in minor and each beat comes later than
+  // the last, like a music box running down, over D, G minor, F and A, and it sinks onto the low D, where one bell answers it.
   win: { s: 5, late: true, wet: 0.22, make: (t) => {
-    const third = (n) => ([74, 76, 78, 83, 85, 90].includes(n) ? 15 : 16);   // each bell's overtone belongs to the chord it rings in
-    const u = 0.143, tune = [[2, 74], [3, 77], [4, 76], [5, 79], [6, 78], [7, 81, 3], [10, 83], [11, 81], [12, 83], [13, 85], [14, 86, 9]];
-    const chords = [[2, 2, 46, [58, 62, 65]], [4, 2, 48, [60, 64, 67]], [6, 4, 50, [62, 66, 69]], [10, 2, 43, [59, 62, 67]], [12, 2, 45, [61, 64, 69]]];
-    [0, 0.67, 1.33].forEach((k, i) => pluck(t, k * u, [62, 65, 69][i], 0.42, 0.09));
-    [8, 8.67, 9.33].forEach((k, i) => pluck(t, k * u, [62, 66, 69][i], 0.3, 0.09));   // the first three notes again, and now the sun is on them
-    for (const [k, note, long = 1] of tune) {
+    const third = (n) => ([2, 7, 9].includes(n % 12) ? 16 : 15);   // each bell's overtone belongs to the key it rings in
+    const u = WIN_BEAT;
+    const chords = [[2, 2, 47, [59, 62, 66]], [4, 2, 40, [59, 64, 67]], [6, 2, 38, [62, 66, 69]], [10, 2, 42, [62, 66, 69]], [12, 2, 45, [61, 64, 69]]];
+    [[0, 62], [0.67, 66], [1.33, 69], [8, 57], [8.67, 61], [9.33, 64]].forEach(([k, n]) => pluck(t, k * u, n, 0.32, 0.09));   // under the crouch, both times
+    for (const [k, note, long = 1] of TUNES.win) {
       chime(t, k * u, note, long > 1 ? 0.62 : 0.54, long > 3 ? 0.7 : 0.07 + long * 0.07, third(note));
       pluck(t, k * u, note - 12, 0.22, long > 3 ? 0.5 : 0.06 + long * 0.05);
     }
@@ -263,9 +269,9 @@ Object.assign(SOUNDS, {
     return t.done(0.6, 1.25);
   } },
   lose: { s: 5.2, late: true, wet: 0.3, make: (t) => {
-    const box = [[0, 81], [0.17, 77], [0.34, 79], [0.53, 76], [0.74, 77], [0.97, 74], [1.22, 76], [1.54, 73], [2.1, 74]], lament = [[0, 0.32, 50, [65, 69]], [0.34, 0.38, 48, [64, 67]], [0.74, 0.46, 46, [62, 65]], [1.22, 0.84, 45, [61, 64, 69]]];
-    for (const [at, n] of box) pluck(pluck(t, at, n, at > 1.5 ? 0.6 : 0.66, at > 1.5 ? 0.34 : 0.15), at, n - 12, 0.2, 0.1);
-    for (const [at, len, low, notes] of lament) {
+    const under = [[0, 0.32, 50, [65, 69]], [0.34, 0.38, 43, [62, 67]], [0.74, 0.46, 41, [60, 65]], [1.22, 0.84, 45, [61, 64, 69]]];
+    for (const [at, n, long = 1] of TUNES.lose) pluck(pluck(t, at, n, 0.64, long > 1 ? 0.3 : 0.15), at, n - 12, 0.2, 0.1);
+    for (const [at, len, low, notes] of under) {
       pluck(pluck(t, at, low, 0.3, 0.11 + len * 0.16), at, low + 12, 0.42, 0.07 + len * 0.16).crack(at, { freq: 480, decay: 0.03, gain: 0.5 });
       choir(t, at, len + 0.08, notes, { overtones: PIPE, gain: 0.07, rise: 0.05, fall: 0.1, wide: 0 });
     }
@@ -278,12 +284,13 @@ Object.assign(SOUNDS, {
 // When the chords of the songs start, in ms, for the vibration that goes with them (feel.js).
 export const SONG_BEATS = { win: [0, 286, 572, 858, 1430, 1716, 2002], lose: [0, 340, 740, 1220, 2100] };
 
-// The motif of a cleared room: a chord of D minor's scale broken upwards, a step or so higher every other room, so a run is a slow climb and
-// no two rooms in a row sound alike. Each note as semitones from the bell's own A.
-const SCALE = [0, 2, 3, 5, 7, 8, 10], CLIMB = [0, 0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7];
+// The motif of a cleared room, on D minor's own scale and in its own limp: the crouch and the pounce, and every other room the landing as well. It starts a
+// step or so higher every two rooms, so a run is a slow climb and no two rooms in a row sound alike. Each note as [semitones from the bell's own A, ms].
+const SCALE = [0, 2, 3, 5, 7, 8, 10], CLIMB = [0, 0, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], PACE = 57;
+const LIMP = [[2, 0], [0, 2], [5, 3], [1, 5], [2, 6]];   // [steps above the lowest, when]
 export function motif(rooms) {
-  const n = Math.max(1, Math.min(CLIMB.length, rooms)), root = CLIMB[n - 1];
-  return (n % 2 ? [0, 4] : [0, 2, 4]).map((d) => SCALE[(root + d) % 7] + 12 * Math.floor((root + d) / 7) - 7);
+  const n = Math.max(1, Math.min(CLIMB.length, rooms)), note = (d) => SCALE[(CLIMB[n - 1] + d) % 7] + 12 * Math.floor((CLIMB[n - 1] + d) / 7) - 7;
+  return LIMP.slice(0, n % 2 ? 3 : 5).map(([d, at]) => [note(d), at * PACE]);
 }
 
 // The sounds of a move that are bigger than the table. See cuesOf in sound-synth.js.
@@ -291,7 +298,7 @@ export function cuesOf(effects, { blow, endAt, motion = true, game }) {
   const cues = [], song = motion ? endAt : 400;   // with motion off the screen comes at once, but the last blow is still heard out
   for (const e of effects) {
     // Each note a little softer than the last, as it lies under the last fight and the new cards.
-    if (e.type === "roomClear") motif(game.roomsCleared).forEach((n, i) => cues.push({ name: "room", at: blow + 90 + i * 85, lead: true, vary: 0, rate: 2 ** (n / 12), gain: 1 - i * 0.12 }));
+    if (e.type === "roomClear") motif(game.roomsCleared).forEach(([n, ms], i) => cues.push({ name: "room", at: blow + 90 + ms, lead: true, vary: 0, rate: 2 ** (n / 12), gain: 1 - i * 0.12 }));
     if (e.type === "win") cues.push({ name: "win", at: song, vary: 0 });
     if (e.type === "lose") cues.push({ name: "lose", at: song, vary: 0 });
   }

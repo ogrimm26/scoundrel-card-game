@@ -1,5 +1,5 @@
 import { SCENES, SCENE_W, SCENE_H, SCENE_TALL_W, SCENE_TALL_H, FLAME_SPRITES } from "./scene-data.js";
-import { rgb, RAMPS, STAGES, sceneLights, createField, lightRows, shadeRows, spreadRows, flameOrder, arrivalRows, heatFlames, cleanPixels, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
+import { rgb, RAMPS, STAGES, sceneLights, createField, readMap, mapRows, lightRows, shadeRows, spreadRows, flameOrder, arrivalRows, heatFlames, cleanPixels, createAir, stepAir, airPixels, lookOf, moodOf } from "./light.js";
 import { LIFE_SPRITES, createLife, stepLife, lifeDraws } from "./scene-life.js";
 
 // Light, sparks, dust and whoever lives there (scene-life.js), over the dungeon scene: one small canvas in the scene's own pixels, behind the cards.
@@ -8,7 +8,7 @@ import { LIFE_SPRITES, createLife, stepLife, lifeDraws } from "./scene-life.js";
 
 const SLICE_MS = 5;
 const TICK_MS = 80;
-const SWELLS = [1, 1.07, 0.94];                       // the flicker frames: steady, flare, dip
+const SWELLS = [1, 1.07, 0.94], SWAYS = [0, 1, -1];    // the flicker frames: steady, flare, dip; and where the water has gone in each
 const FLICKER = [[0, 260], [1, 90], [0, 170], [2, 110], [0, 320], [1, 130], [2, 80]];
 const BEAT_MS = 600;                                  // in step with the health bar's low pulse
 const SPREAD_MS = 60;                                 // one stage of a change of light, or one flame lit after another
@@ -16,7 +16,7 @@ const FLARE_MS = 190;                                 // how long a flame flares
 const LIFE = new URL("./assets/scenes/life.png", import.meta.url).href;
 
 let canvas = null, ctx = null;
-let place = null;          // { slug, tall, sheets, flames }: the scene on screen
+let place = null;          // { slug, tall, sheets, maps, flames }: the scene on screen
 let mood = { lantern: 1, danger: false, tyrant: false };
 let coming = mood;         // what it is about to be, and the parts of it that wait for their moment: "health", "tyrant"
 const held = new Set();
@@ -33,6 +33,7 @@ let build = 0;             // the newest lighting job; older ones stop
 const ready = new Map();   // lit frames by scene and mood, newest last
 const sources = new Map();
 const pixelsOf = new Map();   // the same pictures once they are here, for what can't wait
+const mapsOf = new Map();     // the light maps, one byte a pixel
 const heated = new Map();     // flames.png and life.png in each ramp's colours
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -49,17 +50,28 @@ async function pixels(url, w, h) {
   return sources.get(url);
 }
 
-async function load(url, w, h) {
+async function read(url, w, h) {
   const image = new Image();
   image.src = url;
   await image.decode();
   const c = Object.assign(document.createElement("canvas"), { width: w || image.width, height: h || image.height });
   const x = c.getContext("2d", { willReadFrequently: true });
   x.drawImage(image, 0, 0);
-  const data = x.getImageData(0, 0, c.width, c.height);
+  return x.getImageData(0, 0, c.width, c.height);
+}
+
+async function load(url, w, h) {
+  const data = await read(url, w, h);
   cleanPixels(data.data);
   pixelsOf.set(url, data);
   return data;
+}
+
+// A scene's light map, or null where there is none to be had: the light is worked out without it then (light.js).
+async function mapped(url, w, h) {
+  if (!url) return null;
+  if (!mapsOf.has(url)) mapsOf.set(url, read(url, w, h).then((image) => readMap(image.data)).catch(() => { mapsOf.delete(url); return null; }));
+  return mapsOf.get(url);
 }
 
 // A sheet with its flames in the colours of a ramp, or null while it is still on its way.
@@ -73,11 +85,11 @@ function hot(url, ramp) {
 }
 
 // Light one scene for one mood. Gives up as soon as a newer job starts.
-async function light(slug, tall, m, url, flameUrl, job) {
+async function light(slug, tall, m, url, mapUrl, flameUrl, job) {
   const key = keyOf(slug, tall, m);
   if (ready.has(key)) return ready.get(key);
   const [w, h] = size(tall);
-  const [src] = await Promise.all([pixels(url, w, h), pixels(flameUrl), pixels(LIFE).catch(() => null)]);
+  const [src, map] = await Promise.all([pixels(url, w, h), mapped(mapUrl, w, h), pixels(flameUrl), pixels(LIFE).catch(() => null)]);
   const scene = SCENES.find((s) => s.slug === slug);
   const look = lookOf(slug, tall);
   const field = createField(w, h);
@@ -92,12 +104,12 @@ async function light(slug, tall, m, url, flameUrl, job) {
     }
     return true;
   };
-  if (!await inSlices((a, b) => lightRows(field, a, b, lights, look.dim))) return null;
+  if (!await inSlices((a, b) => map ? mapRows(field, map, a, b, lights, look, spots, m) : lightRows(field, a, b, lights, look.dim))) return null;
   const memo = new Map();
   const frames = [];
-  for (const swell of reducedMotion() ? [1] : SWELLS) {
+  for (const [k, swell] of (reducedMotion() ? [1] : SWELLS).entries()) {
     const frame = new ImageData(w, h);
-    if (!await inSlices((a, b) => shadeRows(field, src.data, frame.data, a, b, swell, memo))) return null;
+    if (!await inSlices((a, b) => shadeRows(field, src.data, frame.data, a, b, swell, memo, SWAYS[k]))) return null;
     frames.push(frame);
   }
   // The turns in which this light reaches each pixel: in a room that is lit already, and in one that was dark.
@@ -171,7 +183,7 @@ export function snuff() {
 async function relight(want = mood) {
   if (!place || !ctx) return;
   const job = ++build;
-  const { slug, tall, sheets, flames } = place;
+  const { slug, tall, sheets, maps, flames } = place;
   measuring = keyOf(slug, tall, want);
   // A scene lit for another mood is nearer the truth than an unlit one, so it stands in until the right one is done.
   const near = [...ready.values()].findLast((set) => set.slug === slug && set.tall === tall);
@@ -179,14 +191,14 @@ async function relight(want = mood) {
   await afterPaint();
   if (job !== build) return;
   try {
-    const set = await light(slug, tall, want, sheets(slug, tall), flames, job);
+    const set = await light(slug, tall, want, sheets(slug, tall), maps?.(slug, tall), flames, job);
     if (!set || job !== build) return;
     measuring = null;
     if (snuffed || set.key !== keyOf(slug, tall, mood)) return;   // landMood() asks again when its moment comes
     if (set !== shown) putUp(set);
     // Light the next scene now, so the descent opens on it.
     const next = SCENES[SCENES.findIndex((s) => s.slug === slug) + 1];
-    if (next) await light(next.slug, tall, { ...mood, tyrant: false }, sheets(next.slug, tall), flames, job).catch(() => {});
+    if (next) await light(next.slug, tall, { ...mood, tyrant: false }, sheets(next.slug, tall), maps?.(next.slug, tall), flames, job).catch(() => {});
   } catch {   // no canvas or no picture: keep the plain scene
     if (job !== build) return;
     measuring = null;
@@ -275,7 +287,7 @@ function run() {
   timer = setTimeout(tick, spread ? SPREAD_MS : TICK_MS);
 }
 
-// Called by scene-view.js whenever it paints a scene. sheets(slug, tall) gives a scene's picture. arriving: when the
+// Called by scene-view.js whenever it paints a scene. sheets(slug, tall) gives a scene's picture and maps(slug, tall) its light map. arriving: when the
 // player lands in it (performance.now), if it is new and its flames are still to be lit.
 export function lightScene(stage, scene) {
   if (!canvas) {

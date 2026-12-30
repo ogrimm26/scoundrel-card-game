@@ -568,43 +568,20 @@ def rise(k):
 
 def killer_eyes(assets):
     """The sockets of a skeleton's idle, 4 frames by 3 rows: a spark, burning, flaring. Every rank has them in the same
-    place, which is checked here, so one sheet serves all."""
-    bone = {C[c] for c in ('dccfb6', 'f6eedb', 'a08f8c', 'fffaf0')}
-    found = None
-    names = ['grunt/dagger_idle', 'grunt/sword_idle'] + [f'skeleton/rank_{r:02d}_idle' for r in range(6, 15)]
-    for name in names:
-        im = Image.open(os.path.join(assets, name + '.png')).convert('RGBA')
-        frames = []
+    place in the first four cells of its breath, which is checked here, so one sheet serves all."""
+    corners = ((18, 13), (26, 13))                  # of the two sockets, four columns by five rows each (tools/skeletons/bones.py: EYES)
+    for rank in range(2, 15):
+        im = Image.open(os.path.join(assets, f'skeleton/rank_{rank:02d}_idle.png')).convert('RGBA')
         for k in range(4):
-            head = {(x, y): im.getpixel((48 * k + x, y))[:3] for x in range(12, 36) for y in range(8, 24)}
-            holes, seen = [], set()
-            for p in sorted(head, key=lambda p: (p[1], p[0])):
-                if p in seen or head[p] in bone:
-                    continue
-                seen.add(p)
-                todo, clump = [p], [p]
-                while todo:
-                    x, y = todo.pop()
-                    for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-                        if q in head and q not in seen and head[q] not in bone:
-                            seen.add(q)
-                            todo.append(q)
-                            clump.append(q)
-                if 12 <= len(clump) <= 24:
-                    holes.append(clump)
-            holes = sorted(holes, key=lambda c: min(c))
-            assert len(holes) == 2, (name, k, [len(h) for h in holes])
-            frames.append(holes)
-        boxes = [[(min(p[0] for p in h), min(p[1] for p in h), max(p[0] for p in h), max(p[1] for p in h)) for h in hs] for hs in frames]
-        assert found in (None, boxes), (name, found, boxes)
-        found = boxes
+            dark = [im.getpixel((48 * k + x, 15))[:3] == C['241530'] for x in (17, 18, 21, 29, 30)]
+            assert dark == [False, True, True, True, False], (rank, k, dark)
     sheet = Image.new('RGBA', (192, 144), (0, 0, 0, 0))
-    for k, hs in enumerate(found):
-        for x0, y0, x1, y1 in hs:
+    for k in range(4):
+        for x0, y0 in corners:
             for row, cells in enumerate((('....', '....', '.rr.', '.rr.', '....'), ('.rr.', 'reer', 'rwer', 'reer', '.rr.'), ('reer', 'ewwe', 'ewwe', 'ewwe', 'reer'))):
                 for j, line in enumerate(cells):
                     for i, ch in enumerate(line):
-                        if ch != '.' and x0 + i <= x1 and y0 + j <= y1:
+                        if ch != '.':
                             sheet.putpixel((48 * k + x0 + i, 48 * row + y0 + j), C[{'r': 'c8424f', 'e': 'f2907f', 'w': 'fffaf0'}[ch]] + (255,))
     return sheet
 
@@ -681,7 +658,7 @@ def main():
 
 def preview(sheet, path, crop=170, z=4):
     """first frame of both states as a phone crops them, with a skeleton on the loss"""
-    s = Image.open('/home/user/work/scoundrel-card-game/src/assets/skeleton/rank_12_idle.png').convert('RGBA')
+    s = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'assets', 'skeleton', 'rank_12_idle.png')).convert('RGBA')
     s = s.crop((0, 0, 48, 48))
     o = (W - crop) // 2
     im = Image.new('RGB', (crop, H * 2 + 2), C['241530'])

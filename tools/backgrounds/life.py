@@ -22,6 +22,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 from scenekit import IDX, RGB, TALL, W, H, NAMES, hash2  # noqa: E402
 import scenes  # noqa: E402
+from fire import FLARE_TORCH, FLARE_CANDLE, FLARE_BRAZIER  # noqa: E402
 
 OUT = next((a for a in sys.argv[1:] if not a.startswith("-")), os.path.join(HERE, "..", "..", "src"))
 KEY = {"k": "void", "n": "ink", "s": "shade", "f": "face", "p": "plum", "d": "dusk", "l": "lav", "i": "lilac", "a": "ash", "b": "bone_d",
@@ -53,22 +54,10 @@ SMOKE = [
     ["...a...", "..a.a..", "...ba..", "..ab...", "...a...", "..a....", "......."],
     ["..a....", "....a..", "..a....", ".......", "....a..", ".......", "......."],
 ]
-# ---------------------------------------------------------------- HOT: flames that flare, two frames each
-FLARE_TORCH = [
-    [".....c.......", "..c..r....c..", ".....rr..c...", "..c.rre......", "....reer.c...", "...rreerr....", "..creeverr...", "..rreevver.c.", "..reevvver...", ".rreevvveer..",
-     ".reevvvveer..", ".reevvwvver..", ".reevwwvver..", ".rreevwveer..", "..rreevveer..", "...rreeerr...", "....rrrr....."],
-    [".......c.....", "...c..rr..c..", "......r......", ".c...rer.....", "....rreer..c.", "...rreeerr...", "...reeveer...", "..rreevver...", ".creevvveer..", ".rreevvveer..",
-     ".reevvvveerc.", ".reevwvvver..", ".reevwwvver..", ".rreevwveer..", "..rreevver...", "...rreeerr...", "....rrrr....."],
-]
-FLARE_CANDLE = [["...c...", "...e...", "..ee...", "..eve..", ".eevee.", ".evwve.", ".evwve.", "..vvv.."], ["....c..", "...e...", "...ee..", "..eve..", ".eevee.", ".evwve.", ".evwve.", "..vvv.."]]
-FLARE_BRAZIER = [
-    [".....c....c....", "..c..r.........", ".....rr..c.r...", "...c.rcr..rr...", "..rr.rerr.rc.c.", "..rcrreerrrr...", "...rreeeerer...", "..rreeveereer..", "..reevveevver..",
-     ".rreevvvvvveer.", ".reevvvwwvveer.", ".reevvwwwwveer.", "..reevvwwvver..", "..rreevvvveer..", "...rreeeeerr..."],
-    ["....c.....c....", ".........r..c..", "...cr...rr.....", "...rr..rcr.c...", ".c.rcr.rerr....", "...rrerreerr...", "...reeeeeeer...", "..rreveeeveer..", "..reevvevvver..",
-     ".rreevvvvvveer.", ".reevvvwwvveer.", ".reevvwwwwveer.", "..reevvwwvver..", "..rreevvvveer..", "...rreeeeerr..."],
-]
+# HOT: flames that flare, two frames each (fire.py), its letters turned into this file's
+hot = lambda fs: [[r.translate(str.maketrans("dolw", "crev")) for r in f] for f in fs]
 SPRITES = [("bat", BAT), ("batlet", BATLET), ("spider", SPIDER), ("rat", RAT), ("eyes", EYES), ("eyes_far", EYES_FAR), ("smoke", SMOKE),
-           ("flare_torch", FLARE_TORCH), ("flare_candle", FLARE_CANDLE), ("flare_brazier", FLARE_BRAZIER)]
+           ("flare_torch", hot(FLARE_TORCH)), ("flare_candle", hot(FLARE_CANDLE)), ("flare_brazier", hot(FLARE_BRAZIER))]
 CLEAR = 255
 
 
@@ -103,53 +92,22 @@ def runs(mask):
     return out
 
 
-def clumps(mask):
-    seen, out = np.zeros_like(mask), []
-    for y, x in zip(*np.nonzero(mask)):
-        if seen[y, x]:
+def skulls(all_):
+    """The sockets of every skull in the ossuary's walls that is big enough and not behind the cards or the dock, as runs."""
+    out = []
+    for m in all_:
+        if m.sum() < 5:
             continue
-        seen[y, x], todo, one = True, [(y, x)], []
-        while todo:
-            j, i = todo.pop()
-            one.append((j, i))
-            for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                q = (j + dj, i + di)
-                if 0 <= q[0] < mask.shape[0] and 0 <= q[1] < mask.shape[1] and mask[q] and not seen[q]:
-                    seen[q] = True
-                    todo.append(q)
-        out.append(one)
-    return out
-
-
-def skulls():
-    """The sockets of every skull in the ossuary's walls that is big enough and not behind the cards or the dock: pairs of eyes, as runs."""
-    scenes.ossuary(0.0)
-    parts = []
-    for c in clumps(scenes.MARKS["sockets"]):
-        ys, xs = [p[0] for p in c], [p[1] for p in c]
-        if len(c) >= 2 and max(ys) - min(ys) < 9:
-            parts.append((sum(xs) / len(xs), sum(ys) / len(ys), c))
-    out, used = [], set()
-    for i, (x, y, c) in enumerate(parts):
-        near = sorted((abs(px - x) + abs(py - y) * 2, j) for j, (px, py, _) in enumerate(parts) if j != i and j not in used and px > x and px - x < 10 and abs(py - y) < 5)
-        if i in used or not near or len(c) + len(parts[near[0][1]][2]) < 6:
-            continue
-        j = near[0][1]
-        used |= {i, j}
-        cx, cy = (x + parts[j][0]) / 2, (y + parts[j][1]) / 2
-        open_ = (22 < cy < 78 and 24 < cx < 216) if TALL else (20 < cy < 82 or 166 < cy < 212) and 32 < cx < 448
-        if open_:
-            m = np.zeros((H, W), dtype=bool)
-            for q in c + parts[j][2]:
-                m[q] = True
+        ys, xs = np.nonzero(m)
+        cx, cy = xs.mean(), ys.mean()
+        if (22 < cy < 76 and 24 < cx < 216) if TALL else (20 < cy < 82 or 166 < cy < 212) and 32 < cx < 448:
             out.append(runs(m))
     return out
 
 
-def window():
+def window(marks):
     """Light passing over the chapel's window: whole panes, brighter in a slanted band that crosses it. HOT."""
-    scenes.chapel(0.0)
-    glass, (gu, gv, gw) = scenes.MARKS["glass"], scenes.MARKS["panes"]
+    glass, (gu, gv, gw) = marks["glass"], marks["panes"]
     ys, xs = np.nonzero(glass)
     x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
     order = gw * 2 + gv                       # the panes along the slant
@@ -165,22 +123,24 @@ def window():
     return frames, (int(x0), int(y0))
 
 
-def banner(flip):
-    """The folds of a throne room banner as the draught moves them: a lit ridge that runs down the cloth. HOT."""
-    rows = scenes.banner_grid(seed=3 if flip else 1)
-    rows = [r[::-1] for r in rows] if flip else rows
+def banner(cloth, right):
+    """The folds of a throne room banner as the draught moves them: a lit ridge that runs down the cloth. HOT. Gives (frames, where)."""
+    m = cloth.copy()
+    m[:, :W // 2] &= not right
+    m[:, W // 2:] &= right
+    ys, xs = np.nonzero(m)
+    x0, y0, x1, y1 = (int(v) for v in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+    if TALL:
+        y1 = min(y1, 80)                      # the cards cover the rest
+    gy, gx = np.mgrid[0:H, 0:W]
+    along = gx - x0 if right else x1 - gx
     frames = []
     for k in range(6):
-        f = np.full((len(rows), len(rows[0])), CLEAR, dtype=np.uint8)
-        for y, row in enumerate(rows):
-            for x, ch in enumerate(row):
-                if y < 4 or ch not in "rcw":
-                    continue
-                wave = (y - (x if flip else len(row) - x) * 0.7 - k * 4) % 24
-                if wave < 3:
-                    f[y, x] = IDX["scar" if wave < 1 else "crim"]
-        frames.append(f)
-    return frames
+        wave = (gy - y0 - along * 0.7 - k * 4) % 24
+        f = np.full((H, W), CLEAR, dtype=np.uint8)
+        f[m & (gy > y0 + 5) & (wave < 2)] = IDX["crim"]
+        frames.append(f[y0:y1, x0:x1])
+    return frames, [x0, y0]
 
 
 # ---------------------------------------------------------------- the way down
@@ -277,20 +237,21 @@ def save(buf, path):
 def main():
     os.makedirs(f"{OUT}/assets/scenes", exist_ok=True)
     save(shaft(), f"{OUT}/assets/scenes/shaft{'_tall' if TALL else ''}.png")
-    panes, at = window()
-    here = {"skulls": skulls(), "window": list(at)}
-    scenes.throne(0.0)
-    here["throne"] = [int(v) for v in scenes.MARKS["throne"]]
-    scenes.drowned(0.0)
-    here["cage"] = [int(v) for v in scenes.MARKS["cage"]]
+    marks = {slug: fn()[3] for slug, _, fn in scenes.SCENES}
+    panes, at = window(marks["chapel"])
+    folds = [banner(marks["throne"]["banners"], right) for right in (False, True)]
+    here = {"skulls": skulls(marks["ossuary"]["skulls"]), "window": list(at), "cage": [int(v) for v in marks["drowned"]["cage"]],
+            "tyrant": runs(marks["throne"]["tyrant"]), "gate": marks["crypt_gate"]["gate"], "banners": [at_ for _, at_ in folds]}
+    own = [("panes", panes), ("banner_l", folds[0][0]), ("banner_r", folds[1][0])]
     if TALL:
-        print(json.dumps({"here": here, "panes": [f.tolist() for f in panes]}))
+        print(json.dumps({"here": here, "own": [(f"{n}_tall", [f.tolist() for f in fs]) for n, fs in own]}))
         return
-    raw = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), OUT], check=True, text=True, stdout=subprocess.PIPE,
-                         env={**os.environ, "SCENE_FORMAT": "tall"}).stdout
-    tall, tall_panes = json.loads(raw)["here"], [np.array(f, dtype=np.uint8) for f in json.loads(raw)["panes"]]
+    raw = json.loads(subprocess.run([sys.executable, "-I", os.path.abspath(__file__), OUT], check=True, text=True, stdout=subprocess.PIPE,
+                                    env={**os.environ, "SCENE_FORMAT": "tall"}).stdout)
+    tall = raw["here"]
+    own += [(n, [np.array(f, dtype=np.uint8) for f in fs]) for n, fs in raw["own"]]
     rows = [(n, [grid(f) for f in frames]) for n, frames in SPRITES]
-    rows += [("panes", panes), ("panes_tall", tall_panes), ("banner_l", banner(False)), ("banner_r", banner(True))]
+    rows += own
     wide = max(sum(f.shape[1] for f in fs) for _, fs in rows)
     # small rows share a line where they fit
     placed, x, y, line = {}, 0, 0, 0
@@ -308,18 +269,10 @@ def main():
         for k, f_ in enumerate(fs):
             sheet[p["y"]:p["y"] + p["h"], p["x"] + k * p["w"]:p["x"] + (k + 1) * p["w"]] = f_
     save(sheet, f"{OUT}/assets/scenes/life.png")
-    # The throne's great skull: its sockets, from props.py's drawing.
-    from props import BIG_SKULL, throne_grid
-    sx, sy = len(throne_grid()[0]) // 2 - 7, 16
-    m = np.array([[ch == "k" for ch in r] for r in BIG_SKULL])
-    m[9:] = False
-    sockets = runs(m)
-    for marks in (here, tall):
-        tx, ty = marks.pop("throne")
-        marks["tyrant"] = [[x + tx + sx, y + ty + sy, n] for x, y, n in sockets]
     js = ("// Generated by tools/backgrounds/life.py. Do not edit by hand.\n"
           "// Sprites in life.png (frames side by side), and where the scenes' own eyes, panes and cage are, in scene pixels.\n"
-          "// skulls: the sockets of each skull in the ossuary's walls, as [x, y, width] runs; tyrant: the throne's.\n"
+          "// skulls: the sockets of each skull in the ossuary's walls, as [x, y, width] runs; tyrant: the throne's; gate: where eyes can\n"
+          "// look out between the bars, [x, from y, to y]; banners: the throne room's, left and right.\n"
           f"export const LIFE_SPRITES = {json.dumps(placed)};\n"
           f"export const LANDMARKS = {json.dumps({'wide': here, 'tall': tall})};\n")
     open(f"{OUT}/scene-life-data.js", "w").write(js)

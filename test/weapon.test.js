@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { weaponArt, weaponKind, hasTassel, hasRunes, floatTiming, nextShineIn, WEAPON_KINDS, flightPath, wearLevel, tallyMarks,
+import { inflateSync } from "node:zlib";
+import { weaponArt, weaponKind, hasCloth, hasRunes, floatTiming, nextShineIn, WEAPON_KINDS, WEAPON_NAMES, flightPath, wearLevel, tallyMarks,
   EQUIP_FRAMES, EQUIP_FRAME_MS, ICON_ROWS, TALLY_MAX } from "../src/weapon.js";
-import { SHINE_MS, FLOAT_MS, TRIM_FRAMES, ICON_ORDER } from "../src/weapon-data.js";
+import { SHINE_MS, SHINE_PAD, FLOAT_MS, TRIM_FRAMES, ICON_RANKS } from "../src/weapon-data.js";
 
 const card = (suit, rank) => ({ suit, rank, id: `${suit}-${rank}` });
 const asset = (name) => new URL(`../src/assets/weapon/${name}`, import.meta.url);
@@ -23,27 +24,76 @@ test("every diamond 2 to 10 has weapon art, in order dagger, sword, spear, great
   assert.equal(weaponArt(card("♥", 5)), null);
 });
 
-test("each rank only adds: a tassel on the second card of a weapon, runes on 6 and 10", () => {
-  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9, 10].filter(hasTassel), [3, 5, 6, 8, 10]);
-  assert.deepEqual([2, 3, 4, 5, 6, 7, 8, 9, 10].filter(hasRunes), [6, 10]);
+// The filled pixels of one of our own PNGs (indexed colours), as rows of true and false. Colour 0 is clear.
+function mask(url) {
+  const png = readFileSync(url), width = png.readUInt32BE(16), height = png.readUInt32BE(20), bits = png[24];
+  assert.equal(png[25], 3, "indexed colour");
+  const parts = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  const raw = inflateSync(Buffer.concat(parts)), stride = Math.ceil(width * bits / 8), rows = [];
+  let last = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const type = raw[y * (stride + 1)], line = Buffer.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    for (let i = 0; i < stride; i++) {
+      const a = i ? line[i - 1] : 0, b = last[i], c = i ? last[i - 1] : 0, p = a + b - c;
+      const paeth = Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c;
+      line[i] = (line[i] + [0, a, b, (a + b) >> 1, paeth][type]) & 255;
+    }
+    rows.push(Array.from({ length: width }, (_, x) => ((line[(x * bits) >> 3] >> (8 - bits - (x * bits) % 8)) & ((1 << bits) - 1)) > 0));
+    last = line;
+  }
+  return rows;
+}
+const cut = (rows, x0, y0, size) => rows.slice(y0, y0 + size).map((row) => row.slice(x0, x0 + size));
+const unlike = (a, b) => a.flat().filter((on, i) => on !== b.flat()[i]).length;
+const count = (rows) => rows.flat().filter(Boolean).length;
+
+test("cloth hangs from 3, 5 and 8, runes burn in 6 and 10, and every weapon has a name of its own", () => {
+  assert.deepEqual(ICON_RANKS.filter(hasCloth), [3, 5, 8]);
+  assert.deepEqual(ICON_RANKS.filter(hasRunes), [6, 10]);
+  assert.equal(new Set(ICON_RANKS.map((rank) => WEAPON_NAMES[rank])).size, 9);
+  assert.equal(weaponArt(card("♦", 4)).name, WEAPON_NAMES[4]);
+});
+
+test("nine weapons have nine silhouettes, on their cards and in the dock, and grow with their rank", () => {
+  // As they hang on the card, cloth and all: the trim's first frame lies over the still.
+  const cards = ICON_RANKS.map((rank) => {
+    const pad = String(rank).padStart(2, "0"), still = mask(asset(`weapon_${pad}.png`));
+    if (!hasCloth(rank)) return still;
+    const trim = cut(mask(asset(`weapon_${pad}_trim.png`)), 0, 0, 48);
+    return still.map((row, y) => row.map((on, x) => on || trim[y][x]));
+  });
+  const sheet = mask(asset("weapon_icons_16.png")), icons = ICON_RANKS.map((_, i) => cut(sheet, 16 * i, 0, 16));
+  for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) {
+    assert.ok(unlike(cards[i], cards[j]) >= 150, `cards ${i + 2} and ${j + 2} have too much of one shape`);
+    assert.ok(unlike(icons[i], icons[j]) >= 20, `icons ${i + 2} and ${j + 2} have too much of one shape`);
+  }
+  for (let i = 1; i < 9; i++) if (weaponKind(i + 2) === weaponKind(i + 1)) assert.ok(count(cards[i]) > count(cards[i - 1]), `${i + 2} is slighter than ${i + 1}`);
+  const heaviest = Math.max(...cards.slice(0, 7).map(count));
+  assert.ok(count(cards[8]) > heaviest * 1.25 && count(cards[7]) > heaviest, "the greatswords outweigh everything else");
 });
 
 test("every rank has a still and a shine sheet whose width matches its frame timings", () => {
-  for (let rank = 2; rank <= 10; rank++) {
+  const size = (name) => { const png = readFileSync(asset(name)); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
+  const css = readFileSync(new URL("../src/weapon.css", import.meta.url), "utf8"), shine = 48 + 2 * SHINE_PAD;
+  assert.ok(css.includes(`.weapon-sprite.shining{inset:calc(-${SHINE_PAD}px*var(--a))}`), "a shine's cell is laid over the still");
+  for (const rank of ICON_RANKS) {
     const pad = String(rank).padStart(2, "0");
-    for (const name of [`weapon_${pad}.png`, `weapon_${pad}_shine.png`]) assert.ok(existsSync(asset(name)), name);
-    const png = readFileSync(asset(`weapon_${pad}_shine.png`));
-    const width = png.readUInt32BE(16), height = png.readUInt32BE(20);
-    assert.equal(height, 48);
-    assert.equal(width, 48 * SHINE_MS[rank].length, `rank ${rank} frames`);
+    assert.deepEqual(size(`weapon_${pad}.png`), [48, 48]);
+    assert.deepEqual(size(`weapon_${pad}_shine.png`), [shine * SHINE_MS[rank].length, shine], `rank ${rank} frames`);
     // What sways or glows is a layer of its own; the plain weapons have none.
-    assert.equal(existsSync(asset(`weapon_${pad}_trim.png`)), hasTassel(rank) || hasRunes(rank), `rank ${rank} trim`);
-    if (hasTassel(rank)) assert.equal(readFileSync(asset(`weapon_${pad}_trim.png`)).readUInt32BE(16), 48 * TRIM_FRAMES);
+    assert.equal(existsSync(asset(`weapon_${pad}_trim.png`)), hasCloth(rank) || hasRunes(rank), `rank ${rank} trim`);
+    if (hasCloth(rank) || hasRunes(rank)) assert.deepEqual(size(`weapon_${pad}_trim.png`), [48 * TRIM_FRAMES, 48]);
   }
-  for (const kind of ICON_ORDER) assert.ok(existsSync(asset(`shadow_${kind}.png`)), kind);
-  const icons = readFileSync(asset("weapon_icons_16.png"));
-  assert.equal(icons.readUInt32BE(16), 16 * ICON_ORDER.length);
-  assert.equal(icons.readUInt32BE(20), 16 * ICON_ROWS.count);
+  assert.deepEqual(size("shadows.png"), [48 * 4, 48 * ICON_RANKS.length]);
+  assert.deepEqual(size("weapon_icons_16.png"), [16 * ICON_RANKS.length, 16 * ICON_ROWS.count]);
+  assert.ok(css.includes(`calc(${16 * ICON_RANKS.length}px*var(--wi)) calc(${16 * ICON_ROWS.count}px*var(--wi))`), "the style sheet knows the icon sheet's size");
+});
+
+test("wear stays mild: a worn icon keeps its shape but for a nick or two, and a spent one loses no more", () => {
+  const sheet = mask(asset("weapon_icons_16.png")), at = (rank, row) => cut(sheet, 16 * ICON_RANKS.indexOf(rank), 16 * row, 16);
+  for (const rank of ICON_RANKS) for (const row of [...ICON_ROWS.worn, ICON_ROWS.spent]) assert.ok(unlike(at(rank, 0), at(rank, row)) <= 3, `${rank}, row ${row}`);
+  for (const rank of ICON_RANKS) assert.equal(unlike(at(rank, 0), at(rank, ICON_ROWS.away)), 0, "put away it is the dark shape of itself");
 });
 
 test("the hover's steps in the style sheet are the ones the art was timed for", () => {
@@ -74,7 +124,7 @@ test("a weapon flies from its card to the socket: up first, faster and faster, a
 test("each weapon's flight and the icon's own sheet have the frames fx.js plays", () => {
   const size = (name) => { const png = readFileSync(new URL(`../src/assets/fx/${name}.png`, import.meta.url)); return [png.readUInt32BE(16), png.readUInt32BE(20)]; };
   for (let rank = 2; rank <= 10; rank++) assert.deepEqual(size(`spin_${String(rank).padStart(2, "0")}`), [64 * EQUIP_FRAMES, 64 * 3]);
-  assert.deepEqual(size("blade"), [24 * 22, 24 * ICON_ORDER.length]);
+  assert.deepEqual(size("blade"), [24 * 22, 24 * ICON_RANKS.length]);
   assert.deepEqual(size("clank"), [64 * 6, 64 * 2]);
   assert.deepEqual(size("ward"), [96 * 6, 96]);
 });

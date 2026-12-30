@@ -1,18 +1,15 @@
-/* Skeleton monster cards (the grunt at ranks 2 to 5, the higher tiers at 6 to A). Pixel art at whole-pixel scales:
-   --b scales the 9-slice border and flame, --a scales the 48 px sprite. */
+/* Skeleton monster cards. Pixel art at whole-pixel scales:
+   --b scales the 9-slice border and flame, --a scales the 48 px sprite. .grunt-gem is dressed in cards.css. */
 .playing-card.skeleton-card{--b:2;--a:2;background:#3a2347;background-clip:padding-box;border-radius:0;border:calc(7px*var(--b)) solid transparent;border-image:url("./assets/grunt/card_border.png") 7 / calc(7px*var(--b)) stretch;padding:calc(3px*var(--b));image-rendering:pixelated}
 .playing-card.skeleton-card.black,.playing-card.skeleton-card.red{color:#f6eedb}
 .playing-card.skeleton-card .corner{position:relative;z-index:1}
 .playing-card.skeleton-card .card-center{display:flex;align-items:center;justify-content:center}
 .grunt-flame,.grunt-gem{position:absolute;pointer-events:none;image-rendering:pixelated;left:calc(50% - 7.5px*var(--b));width:calc(15px*var(--b))}
 .grunt-flame{top:calc(-20px*var(--b));height:calc(19px*var(--b));background:url("./assets/grunt/card_flame.png") 0 0/auto 100% no-repeat;animation:var(--flicker)}
-.grunt-gem{bottom:calc(-7px*var(--b));height:calc(6px*var(--b));background:url("./assets/grunt/card_gem.png") 0 0/100% 100%}
-.grunt-art{display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));background:url("./assets/grunt/card_shadow.png") 0 0/100% 100%;image-rendering:pixelated}
+.grunt-art{display:block;width:calc(48px*var(--a));height:calc(48px*var(--a));image-rendering:pixelated}
 /* The sheets, and the timelines that play them (--idle, --flicker, --skeleton-...), are made by tools/skeletons/idle.py. Their first cell
    is the figure at rest: a fight starts from it, and it is what shows where nothing moves. */
 .grunt-sprite{display:block;width:100%;height:100%;background:0 0/auto 100% no-repeat;image-rendering:pixelated;animation:var(--idle)}
-.grunt-sprite.sword{background-image:url("./assets/grunt/sword_idle.png")}
-.grunt-sprite.dagger{background-image:url("./assets/grunt/dagger_idle.png")}
 .grunt-sprite.clip{animation:none}
 /* It sees you: under a finger that presses its card, or the mouse. And a fight that would kill you wakes it (ui.css: .armed): it
    crouches, raises its weapon, and seethes until you choose. Both lie over the idle, which runs on beneath and so never restarts. */

@@ -3,9 +3,9 @@
 being sheathed and falling out, the clank as it lands, and the shield that turns a blow.
 Usage: python3 -I tools/weapons/flight.py .
 
-Nothing is turned or scaled in the browser, so every pose is drawn here. A turned weapon is drawn anew from its
-measures at each angle and size, with whole-pixel edges and the light always from the upper left, rather than by turning
-the picture. The same palette as the cards' weapons (weapons.py)."""
+Nothing is turned or scaled in the browser, so every pose is drawn here. A turned weapon is forged anew from its parts at
+each angle and size (forge.py), with whole-pixel edges and the light always from the upper left, rather than by turning the
+picture: that is what makes the blade flash as it comes round."""
 import math
 import os
 import sys
@@ -13,106 +13,41 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
-from PIL import Image  # noqa: E402
 
 import weapons as W  # noqa: E402
+from forge import LIGHTER, NAME, P, View, outline, save, strike  # noqa: E402
 
-P = W.P
 R2 = math.sqrt(2)
 
-# ------------------------------------------------------------------ a weapon as measures, in card pixels
-# u runs along the weapon from its crossing (0) to the tip, v across it: half widths of the blade at each u.
-STEP = R2                                        # one axis step of weapons.py is this long
-BLADES = {"dagger": [5] * 9 + [3] * 3 + [1], "sword": [5] * 19 + [3, 1], "greatsword": [7] * 19 + [5, 3, 1],
-          "spear": [2, 3, 3, 5, 5, 7, 7, 7, 5, 5, 3, 3, 1]}
-GUARD = {"dagger": 4, "sword": 6, "spear": 2, "greatsword": 7}
-BUTT = {"dagger": 7, "sword": 9, "spear": 25, "greatsword": 11}
+
+def half(rank):
+    """Half the weapon's length, in card pixels."""
+    return (W.WEAPON[rank]["tip"] - W.WEAPON[rank]["butt"]) / 2 / R2
 
 
-def part(kind, u, v, s):
-    """The material at a point of the weapon ("" for none), drawn at size s: thin parts never get thinner than a pixel."""
-    least = 0.72 / s
-    i = u / STEP
-    if abs(i) < (0.75 if s > 0.5 else 0.55) / min(1, s * 1.4) and abs(v) <= GUARD[kind] * STEP + 0.7:
-        return "gem" if abs(v) < 1.1 and kind != "spear" and kind != "dagger" else "guard"
-    if kind == "greatsword" and -2 < i <= 0 and abs(v) <= GUARD[kind] * STEP and s > 0.5:
-        return "guard2"
-    if i > 0:
-        k = int(i)
-        widths = BLADES[kind]
-        if k < len(widths) and abs(v) <= max(widths[k] / 2 / R2, least * (1.5 if s < 0.6 and k < len(widths) - 2 else 1)):
-            return "blade"
-        return ""
-    if i < -BUTT[kind]:
-        return ""
-    if kind == "spear":
-        if abs(v) > max(1.06, least):
-            return ""
-        t = -i
-        return "gold" if 2.5 < t < 4.5 or t > 23.5 else "leather" if 10.5 < t < 15.5 else "oak"
-    if i < -(BUTT[kind] - 3):                    # the pommel is a ball
-        d = math.hypot(u + (BUTT[kind] - 1.2) * STEP, v)
-        if d <= max(2.1, 1.1 / s):
-            return "ruby" if kind == "greatsword" else "gold"
-    return "leather" if abs(v) <= max(1.06, least) else ""
-
-
-def turned(kind, deg, s, size, runes=False, hot=False, tassel=None):
-    """The weapon turned clockwise by deg from its place on the card, at size s, in the middle of a square cell."""
-    a = np.zeros((size, size), np.uint8)
-    th = math.radians(deg - 45)
-    ax, ay = math.cos(th), math.sin(th)          # towards the tip, on the screen
-    nx, ny = -ay, ax                             # to the weapon's right-hand side
-    lit = -(nx + ny) / R2                        # how much that side faces the light; the other side the opposite
-    mid = (len(BLADES[kind]) - BUTT[kind]) * STEP / 2
-    c = (size - 1) / 2
-    glow = set()
-    for y in range(size):
-        for x in range(size):
-            dx, dy = (x - c) / s, (y - c) / s
-            u, v = dx * ax + dy * ay + mid, dx * nx + dy * ny
-            m = part(kind, u, v, s)
-            if not m:
-                continue
-            light = lit if v > 0 else -lit       # this side's light
-            near = abs(v) < 0.5 / s
-            if m == "blade":
-                n = "ice_lt" if hot else ("ice_lt" if light > 0.25 else "ice_dk" if light < -0.25 else "ice_md")
-                if near and not hot:
-                    n = "ice_md" if abs(lit) > 0.25 else "ice_lt"
-                if hot and near:
-                    n = "glint"
-                if runes and near and s > 0.45 and int(u / STEP) % 3 == 1 and 3 <= u / STEP <= 17:
-                    n = "arcane"
-                if runes:
-                    glow.add((x, y))
-            elif m in ("guard", "gold"):
-                n = "gold_hi" if light > 0.8 and abs(v) > 3 else "gold_lt" if light > -0.3 else "gold_md"
-            elif m == "guard2":
-                n = "gold_dk"
-            elif m in ("gem", "ruby"):
-                n = "ember_lt" if light > 0 else "ember_md"
-            elif m == "oak":
-                n = "oak_lt" if light > 0 else "oak_md"
-            else:
-                n = "cloak_lt" if light > 0 else "cloak_md"
-            a[y, x] = P[n]
-    if tassel is not None:                       # its cord flies out behind the guard's end
-        gx = c + ((GUARD[kind] + 0.6) * STEP * nx - mid * ax) * s
-        gy = c + ((GUARD[kind] + 0.6) * STEP * ny - mid * ay) * s
-        t = math.radians(tassel)
-        for k in range(max(3, round(9 * s))):
-            x, y = round(gx + math.cos(t) * k), round(gy + math.sin(t) * k)
-            for ox, oy in ((0, 0), (0, 1)) if k > 1 and s > 0.6 else ((0, 0),):
-                if 0 < x + ox < size - 1 and 0 < y + oy < size - 1 and not a[y + oy, x + ox]:
-                    a[y + oy, x + ox] = P["bone_md" if k < 2 else "cloak_lt" if (k + oy) % 3 else "ember_md"]
-    out = W.outline(a)
-    if runes and s > 0.45:
-        for x, y in glow:
-            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                if out[y + oy, x + ox] == P["ink"]:
-                    out[y + oy, x + ox] = P["arcane"]
-    return out
+def turned(rank, deg, s, size, hot=False, cloth=None):
+    """The weapon turned clockwise by deg from its place on the card, at size s, in the middle of a square cell. cloth: the
+    way its ribbon, knot or pennon streams, in degrees on the screen."""
+    w, made = View(deg, s, hot), W.WEAPON[rank]
+    mid, c, k = (made["tip"] + made["butt"]) / 2, (size - 1) / 2, R2 / s
+    places = [(x, y, ((x - c) * w.ax + (y - c) * w.ay) * k + mid, ((x - c) * w.nx + (y - c) * w.ny) * k) for y in range(size) for x in range(size)]
+    a, _ = strike(made["parts"], places, (size, size), w, casts=w.fine)
+    if cloth is not None and W.has_cloth(rank):
+        lash = made.get("lash")                  # a pennon keeps to its place on the shaft and streams off that whole length
+        t = math.radians(cloth + (45 if lash else 0))
+        across = 1 + round(8 * s) * 2 if lash else max(2, round(4 * s))
+        for i in range(round((30 if lash else 26) * s)):
+            for j in range(across):
+                q, r = i / 2, 0 if lash else j / 2 - s
+                u, v = (lash[0] + (lash[1] - lash[0]) * j / (across - 1) if lash else made["tie"][0]) - mid, made["tie"][1]
+                r += math.sin(q * .7) * .8 * s
+                x = round(c + (u * w.ax + v * w.nx) / k + math.cos(t) * q - math.sin(t) * r)
+                y = round(c + (u * w.ay + v * w.ny) / k + math.sin(t) * q + math.cos(t) * r)
+                if lash and q > (11 + abs(j * 2 / (across - 1) - 1) * 4) * s:
+                    continue                      # its swallow tail
+                if 0 < x < size - 1 and 0 < y < size - 1 and not a[y, x]:
+                    a[y, x] = P["gold_lt" if lash and s > .5 and min(j, across - 1 - j) < 2 else "ember_md" if math.cos(q * .7) > 0 else "cloak_lt"]
+    return outline(a)
 
 
 def flat(a, name):
@@ -123,11 +58,11 @@ ICE = ("glint", "ice_lt", "ice_md", "ice_dk")
 RUNE = ("glint", "arcane_hi", "arcane", "arcane_dk")
 
 
-def smear(kind, deg, s, size, turn, ramp):
+def smear(rank, deg, s, size, turn, ramp):
     """The arc that the tip has just swept, hard at the blade and thinning to nothing behind it; a thin one for the pommel."""
     a = np.zeros((size, size), np.uint8)
     c = (size - 1) / 2
-    half = (len(BLADES[kind]) + BUTT[kind]) * STEP / 2 * s
+    far = half(rank) * s
     now = deg - 45
     for y in range(size):
         for x in range(size):
@@ -137,10 +72,10 @@ def smear(kind, deg, s, size, turn, ramp):
             if behind < turn:
                 k = behind / turn                 # 0 at the blade, 1 at the tail
                 wide = max(0.8, 6.5 * s * (1 - k) ** 0.8)
-                if half + 0.6 - wide <= r <= half + 0.6:
+                if far + 0.6 - wide <= r <= far + 0.6:
                     a[y, x] = P[ramp[min(3, int(k * 4))]]
             behind = (behind - 180) % 360
-            if behind < turn * 0.7 and half - 0.9 <= r <= half + 0.1:
+            if behind < turn * 0.7 and far - 0.9 <= r <= far + 0.1:
                 a[y, x] = P["gold_lt" if behind < turn * 0.35 else "gold_md"]
     return a
 
@@ -153,28 +88,27 @@ POSES = [(0, 1.0, 0), (-24, 1.0, 0), (48, 0.94, 70), (128, 0.82, 80), (205, 0.68
 
 def spin_sheet(rank):
     """Row 1 the weapon, rows 2 and 3 its shape in two flat colours, for the places it has just left."""
-    kind, level = W.RANKS[rank]
-    runes, tassel = W.has_runes(kind, level), W.has_tassel(kind, level)
+    runes = W.has_runes(rank)
     rows = [[], [], []]
     for k, (deg, s, turn) in enumerate(POSES):
         if k == 0:
-            card = W.sprite(rank)
+            card = W.sprite(rank, 0)
             a = np.zeros((SPIN, SPIN), np.uint8)
             a[8:56, 8:56] = np.where(card == P["ink"], P["ink"], np.where(card > 0, P["glint"], 0))
         else:
-            body = turned(kind, deg, s, SPIN, runes, hot=k in (3, 6), tassel=deg - 45 + 90 - 70 if tassel else None)
-            a = smear(kind, deg, s, SPIN, turn, RUNE if runes else ICE) if turn else np.zeros((SPIN, SPIN), np.uint8)
+            body = turned(rank, deg, s, SPIN, hot=k in (3, 6), cloth=deg - 45 + 90 - 70)
+            a = smear(rank, deg, s, SPIN, turn, RUNE if runes else ICE) if turn else np.zeros((SPIN, SPIN), np.uint8)
             a[body > 0] = body[body > 0]
         assert not (a[0].any() or a[-1].any() or a[:, 0].any() or a[:, -1].any()), (rank, k, "leaves its cell")
         rows[0].append(a)
-        shape = turned(kind, deg, s, SPIN)
+        shape = turned(rank, deg, s, SPIN)
         shape[shape == P["ink"]] = 0
         rows[1].append(flat(shape, "arcane" if runes else "ice_dk"))
         rows[2].append(flat(shape, "arcane_dk" if runes else "ice_deep"))
     return np.concatenate([np.concatenate(r, axis=1) for r in rows])
 
 
-# ------------------------------------------------------------------ the icon in the socket: 24x24 cells, one row a weapon
+# ------------------------------------------------------------------ the icon in the socket: 24x24 cells, a row for every rank
 CELL = 24
 FLASH, SHEATHE, TUMBLE = 8, 6, 8                  # frames of each, in this order along the row
 
@@ -192,22 +126,17 @@ def star(a, x, y, arm, core="glint", tip="ice_lt"):
                 a[py, px] = P[core if abs(d) < arm or arm < 2 else tip]
 
 
-LIGHTER = {"ice_deep": "ice_md", "ice_dk": "ice_lt", "ice_md": "glint", "ice_lt": "glint", "gold_md": "gold_hi", "gold_lt": "gold_hi",
-           "gold_dk": "gold_lt", "cloak_md": "ember_md", "cloak_lt": "ember_lt", "oak_lt": "gold_hi", "oak_md": "oak_lt", "ember_lt": "glint"}
-
-
-def icon_row(kind):
-    icon = W.icon(kind)
+def icon_row(rank):
+    icon = W.icon(rank)
     ys, xs = np.nonzero((icon > 0) & (icon != P["ink"]))
     along = {(x, y): int(x) - int(y) for x, y in zip(xs, ys)}
     lo, hi = min(along.values()), max(along.values())
     top = max(along, key=lambda q: along[q])
-    names = [n for n, _ in W.PALETTE]
 
     def light(a, test):
         for (x, y), d in along.items():
-            if test(d) and names[icon[y, x]] in LIGHTER:
-                a[y + 4, x + 4] = P[LIGHTER[names[icon[y, x]]]]
+            if test(d) and NAME[icon[y, x]] in LIGHTER:
+                a[y + 4, x + 4] = P[LIGHTER[NAME[icon[y, x]]]]
         return a
     white = cell(np.where(icon == P["ink"], P["ink"], np.where(icon > 0, P["glint"], 0)))
     out = [white, light(cell(icon), lambda d: True)]
@@ -220,7 +149,7 @@ def icon_row(kind):
 
     # Put away: the light runs down the blade into the hilt, and what it has passed is the dark shape in the sheath.
     # Played backwards the weapon is drawn. The whole of it jolts a pixel along its own line as the hand moves.
-    dark = np.where(icon == P["ink"], P["ink"], np.where(icon > 0, P["violet_dk"], 0))
+    dark = W.put_away(icon)
     jolt = [(1, -1), (1, -1), (0, 0), (0, 0), (-1, 1), (0, 0)]
     for k, (jx, jy) in enumerate(jolt):
         edge = hi - (hi - lo) * (k / 4.4)
@@ -236,8 +165,9 @@ def icon_row(kind):
             hx, hy = min(along, key=lambda q: abs(along[q] - (lo + (hi - lo) * 0.36)))
             star(b, hx + 4, hy + 4, 2, "gold_hi", "gold_md")
         out.append(b)
+    flies = "lash" in W.WEAPON[rank]                # a pennon is too much of its weapon to be left out
     for k in range(TUMBLE):
-        out.append(cell(icon) if k == 0 else turned(kind, 45 * k, 0.38 if kind != "dagger" else 0.55, CELL))
+        out.append(cell(icon) if k == 0 else turned(rank, 45 * k, min(.5, 10.4 / half(rank)), CELL, cloth=45 * k - 25 if flies else None))
     return np.concatenate(out, axis=1)
 
 
@@ -413,18 +343,12 @@ def ward_sheet():
     return np.concatenate(out, axis=1)
 
 
-def save(a, path):
-    im = Image.fromarray(a.astype(np.uint8), "P")
-    im.putpalette(W.FLAT)
-    im.save(path, optimize=True, transparency=0)
-
-
 def main(game):
     out = os.path.join(game, "src", "assets", "fx")
     os.makedirs(out, exist_ok=True)
     for rank in W.RANKS:
         save(spin_sheet(rank), os.path.join(out, f"spin_{rank:02d}.png"))
-    save(np.concatenate([icon_row(k) for k in W.ICONS]), os.path.join(out, "blade.png"))
+    save(np.concatenate([icon_row(r) for r in W.RANKS]), os.path.join(out, "blade.png"))
     save(clank_sheet(), os.path.join(out, "clank.png"))
     save(ward_sheet(), os.path.join(out, "ward.png"))
     print("wrote", out)

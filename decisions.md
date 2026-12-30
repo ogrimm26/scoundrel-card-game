@@ -14,6 +14,8 @@ This document records the agreed visual direction for Scoundrel. Treat these as 
 - The game should have a **strong gothic background**, with the gameplay UI layered over it rather than presented as a flat abstract interface.
 - The background changes as the player progresses through stages. Each stage should have its own atmosphere and visual identity while remaining part of the same world.
 - Environments should feel alive through restrained ambient animation: for example, flickering candles, drifting particles, moving shadows, and subtle distant activity.
+- Light has a source and a direction: stones are bright on the edge that faces the flame, joints and hollows stay dark, and whatever stands in the way throws a shadow. It falls in hard steps, one to a whole stone, never as a soft round glow. Shadows are violet, light has the room's colour.
+- Each room has one thing to look at, in the part of the screen the cards leave free: the open door behind the portcullis, the skull at the end of the passage, the cage before the far light, the window, the throne against its red one. The wall behind the cards and the top bar stays quieter and darker than the cards.
 - Stage changes should use dedicated transition screens or sequences, not just an abrupt background swap. The transition should communicate arrival in a new part of the dungeon.
 
 ## Cards and their presentation
@@ -49,6 +51,7 @@ Each monster suit/family contains 13 ranks, with the same tier mapping:
 - Rank 2 is the weakest; rank A is the unique boss.
 - Progression within a family should preserve its recognisable base identity while making the creature increasingly formidable.
 - Grunts should have relatively small visual differences; warriors gain more substantial equipment or armour; elites become more distinctive and powerful; the ace is a unique boss design.
+- Every rank from 2 to A has a figure of its own, told at a glance by its outline: rags and finds at 2 to 5 (torn hood, kerchief, copper pan, barrel lid), a soldier's kit piece by piece at 6 to 9 (kettle hat, breastplate and mail, shield, full plate with a plume), officers at 10 to K (crest, wings and fur, collar and gown, horns), and the crowned tyrant. All of them keep the same big skull and eyes.
 - Avoid making every rank an unrelated creature. The progression should be legible at a glance.
 - The tier mapping is fixed unless explicitly revised. Do not use the earlier incorrect grouping of 2–3 as grunts, 4–6 as warriors, or 7–9 as elites.
 
@@ -81,6 +84,7 @@ Use generated concept art to explore direction, not as a substitute for producti
 
 - The UI includes a visible representation of the player's **currently equipped weapon**.
 - The displayed weapon changes when the equipped weapon changes, and its visual design should communicate the weapon's strength/tier.
+- Every rank is a weapon of its own, on its card and in the dock: nine silhouettes, from a chipped bone knife to a winged greatsword. (This replaces the rule that a higher rank only added details to one of four drawings.)
 - Weapon presentation is part of the persistent player UI, distinct from weapon cards in the room.
 - The equipped weapon accumulates **mild visual wear** as enemies are defeated. Wear is cosmetic feedback that builds gradually; it should remain subtle and must not imply mechanical degradation unless game rules explicitly add such a mechanic.
 - Wear may be represented through small scratches, edge nicks, dulled highlights, or restrained marks. Keep the weapon recognisable and attractive at every wear level.
@@ -185,7 +189,13 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 ## Music
 
 - Four pieces: the castle's theme, for the opening screen and after a run, and three for the dungeon, drawn at random. One lasts for one area or two and changes on the stairs, never to itself.
-- They share the game's own motif, the one in the songs of winning and losing, and its key, so a blade or a bell never clashes with the music.
+- One motif holds all of it together, and it is the scoundrel: a crouch (a third down), a pounce (a sixth up, leaned on), a drop of a tritone and a step up to land. F D, B flat E, F. It limps, long and short, long and short, against whatever bar it is in. A step lower it lands on E and asks. Winning, losing and a cleared room quote it.
+- The first motif, F D | B flat A F | E, was Dark Eyes, note for note where it matters. A test keeps this one away from it.
+- Every piece has a theme of eight bars that starts with that pair and comes back within sixteen, in a fixed order. Nothing is drawn by lot, and nothing goes on for more than eight bars without the motif. The tests hold it to that, because music that only wanders is noise after a minute.
+- The four differ in pace and in what they do with it: the castle's waltz climbs, the lantern creeps down the stairs with it, the ribs dance a gigue on it, the candle lets it sink.
+- One voice has the tune, louder than the rest where a phone can play it, and never more than five sound at once.
+- It stays in D minor, the game's own key, so a blade or a bell never clashes with the music.
+- No organ. It was tried as the lead and taken out again.
 - Nothing in it is recorded: the scores are text and the instruments are made in code, like the sounds.
 - It stays under the blows and steps back for the big ones. Behind a dialog it sounds as if a door had been shut.
 - It has a switch of its own, because many players have music of their own on. No music plays without Sound.

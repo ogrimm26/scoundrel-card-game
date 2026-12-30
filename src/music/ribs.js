@@ -1,92 +1,49 @@
-// Ribs: the skeletons' own dance, when nobody is watching. A gigue; the beat is a quaver, six to a bar.
+// Ribs: the skeletons' own dance, when nobody is watching. A jig; the beat is a quaver, six to a bar.
 //
-// The tune (a) hops the game's leitmotif, pairs of rising thirds, with a hole after each pair where the partner's bones click, and ends the
-// climb in a bow: a deep drop to a long C sharp. The bones rattle the answer down, somebody knocks twice, and the second time round the
-// pairs trip over themselves (up, up, down) into a cadence with its chin in the air: three dotted steps across the two beats of the bar.
-// b: the choir takes that joke for a chorale, the same thirds in long notes, over Bb, Am, a G major that lets the light in, and C. Then they
-// fall. The second time (b2) the dancers have recovered, and dance on over it.
+// Here the motif does not limp: long and short, long and short is how a jig goes. It fits in one bar, lands on the next, and while it stands there the bones
+// clack its last two notes back. Then it runs: two jumps up, and down the whole scale home. a: the dulcimer. a2: the bones dance along, note for
+// note. b: those who sit it out sing: the pair in F, twice as slow over the dancing. c: a bagpipe's drone, and the ocarina has the motif upside down.
+// b2, a4: all together.
+import { octave } from "./notes.js";
+
+const TURN = "f5:2 d5:1? bb5:2! e5:1? | f5:3 -:3 | e5:2 c#5:1? a5:2! d5:1? | e5:3 -:3 | f5:2 d5:1? bb5:3! | g5:2 e5:1? c6:3!";
+const OPEN = `${TURN} | a5:2 f5:1? d5:3 | e5:3 -:3`;
+const HOME = `${TURN} | a5:1! g5:1? f5:1 e5:1! d5:1? c#5:1 | d5:3! -:3`;
+const CLACK = "-:9 e5:1? f5:1! f5:1?? | -:9 d5:1? e5:1! e5:1?? | -:24";
+const SONG = "a4:4 f4:2? | d5:4! g4:2? | a4:6 | g4:4 e4:2? | c5:4! f4:2? | g4:6 | g4:3 bb4:3 | c#5:5! -:1";
+
+// The left hand: boom on the one and the four, chuck before each next.
+const inTwos = (list, one) => list.split(" ").map((x, i) => one(x, i % 2)).join(" ").replace(/((\S+ ){3}\S+) /g, "$1 | ");
+const boom = (list) => inTwos(list, (n, second) => `${n}:2${second ? "?" : "!"} -:1`), chuck = (list) => inTwos(list, (c, second) => `-:2 ${c}:1${second ? "??" : "?"}`);
+const BOOM = "d3 g2 d3 a2 a2 e3 c#3 a2 bb2 f2 e3 c3", CHUCK = "d4+f4 d4+g4 d4+f4 d4+f4 c#4+g4 e4+g4 c#4+e4 c#4+g4 d4+f4 d4+f4 c4+e4 c4+e4";
+const SAT = "f2 c3 bb2 g2 f2 a2 c3 g2 a2 f2 e2 c3 e2 g2 a2 a2", CLAP = "a3+c4 a3+c4 bb3+d4 bb3+d4 a3+c4 a3+c4 g3+c4 g3+c4 a3+c4 a3+c4 g3+c4 g3+c4 g3+bb3 bb3+d4 a3+c#4 g3+c#4";
+const STAMP = "d2:2! d2:1?? d2:2? a2:1??", SKULL = "d2:2! d2:1?? d2:1? f2:1?? d2:1??", feet = (bars) => Array.from({ length: bars }, (_, i) => (i % 2 && i < bars - 1 ? SKULL : STAMP)).join(" | ");
+
 export default {
-  name: "ribs", bpm: 234, beats: 6, gain: 0.6,
+  name: "ribs", bpm: 264, beats: 6, gain: 0.36,
   voices: {
-    hc: { play: "harpsichord", gain: 1.8, x: -0.25, wet: 0.2 },         // the first dancer
-    bo: { play: "bones", gain: 0.8, x: 0.35, wet: 0.2 },              // the second
-    lh: { play: "harpsichord", gain: 0.6, x: -0.4, wet: 0.2 },       // the first one's left hand
-    org: { play: "organ", gain: 0.25, x: 0.15, wet: 0.3 },
-    pipe: { play: "organ", gain: 0.5, x: 0.15, wet: 0.35 },           // the organ, when it has the tune
-    ch: { play: "choir", gain: 0.39, x: 0.05, wet: 0.5 },
-    low: { play: "choir", gain: 0.26, x: -0.1, wet: 0.5 },
-    gurdy: { play: "viols", gain: 0.3, x: -0.1, wet: 0.25 },         // the drone
-    b: { play: "bass", gain: 0.75, wet: 0.15 },
-    d: { play: "drums", gain: 0.75, x: 0.2, wet: 0.2 }
+    lead: { play: "dulcimer", gain: 0.95, x: 0.05, wet: 0.22 },
+    bones: { play: "bones", gain: 1.1, x: 0.4, wet: 0.2 },
+    choir: { play: "choir", gain: 0.9, x: 0, wet: 0.45 },
+    pipe: { play: "ocarina", gain: 1.05, x: 0.1, wet: 0.35 },
+    hand: { play: "harp", gain: 0.45, x: -0.35, wet: 0.2 },
+    drone: { play: "viols", gain: 0.3, x: -0.15, wet: 0.25 },
+    bass: { play: "bass", gain: 0.5, wet: 0.12 },
+    drum: { play: "drums", gain: 0.6, x: 0.15, wet: 0.2 }
   },
   parts: {
-    // Somebody starts to tread; somebody knocks.
-    in: { bars: 4,
-      gurdy: "d3+a3:24?",
-      b: "-:6 | d2:2! a2:1? d2:2 a2:1?? | d2:2! a2:1? d2:2 a2:1?? | d2:2! a2:1? d2:1 -:2",
-      d: "d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? -:1 e2:1! e2:1?",
-      bo: "-:12 | -:2 a4:1? -:2 a4:1? | -:2 a4:1? -:3" },
-    a: { bars: 8,
-      hc: "d5:1! f5:1 -:1 e5:1! g5:1 -:1 | f5:1! a5:1 -:1 c#5:3! | -:6 | -:6 | f5:1! a5:1 -:1 g5:1! bb5:1 -:1 | a5:1! d5:1 -:1 f5:3! | g5:3/2! f5:1/2? e5:3/2! d5:1/2? c#5:2! | d5:3! -:3",
-      bo: "-:2 a4:1? -:2 a4:1? | -:2 a4:1? -:3 | g5:1! f5:1? e5:1 f5:1! e5:1? d5:1 | c#5:1! a4:1 -:4 | -:2 c5:1? -:2 d5:1? | -:2 a4:1? -:3 | -:6 | -:3 d5:1? f5:1 -:1",
-      org: "f4+a4:3 e4+g4:3 | d4+f4:3 e4+a4:3 | d4+bb4:3 d4+a4:3 | c#4+g4:4 -:2 | c4+a4:3 bb3+g4:3 | a3+f4:3 bb3+f4:3 | d4+g4:4 c#4+g4:2 | d4+f4:3 -:3",
-      b: "d2:2! a2:1? d2:2 a2:1?? | d2:2! a2:1? d2:2 a2:1?? | d2:2! a2:1? d2:2 a2:1?? | a2:2! e2:1? a2:1 -:2 | f2:2! c3:1? bb2:2 d3:1? | a2:2! f2:1? d2:2 f2:1? | bb2:2! g2:2 a2:2 | d2:2! a2:1? d2:1 -:2",
-      d: "d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? -:1 e2:1! e2:1? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:2? d2:1 d2:1?? | c2:2! d2:1?? d2:1? -:2" },
-    // They change places: the bones have the tune, and can only hold a note by shaking it.
-    a2: { bars: 8,
-      bo: "d5:1! f5:1 -:1 e5:1! g5:1 -:1 | f5:1! a5:1 -:1 c#5:1/2! e5:1/2? c#5:1/2 e5:1/2?? c#5:1? | -:6 | -:6 | f5:1! a5:1 -:1 g5:1! bb5:1 -:1 | a5:1! d5:1 -:1 f5:1/2! a5:1/2? f5:1/2 a5:1/2?? f5:1? | g5:1! -:1 e5:1! -:1 c#5:1! e5:1? | d5:1! -:5",
-      hc: "-:12 | g5:3/2! f5:1/2? e5:1 f5:3/2! e5:1/2? d5:1 | c#5:1! a4:1? c#5:1 e5:3! | -:12 | g5:3/2? f5:1/2? e5:3/2? d5:1/2? c#5:2? | d5:3 -:3",
-      lh: "f4:1! d4:1? a4:1? e4:1 c4:1? g4:1? | d4:1! a3:1? f4:1? c#4:1 a3:1? e4:1? | bb3:1! d4:1? g4:1? a3:1 d4:1? f4:1? | g3:1! c#4:1? e4:1? a3:3 | a4:1! f4:1? c5:1? g4:1 d4:1? bb4:1? | f4:1! d4:1? a4:1? d4:1 bb3:1? f4:1? | d4:2 bb3:2 g4:2 | f4:3 -:3",
-      b: "d2:2! a2:1? d2:2 a2:1?? | d2:2! d3:1? a2:2 e2:1? | bb2:2! g2:1? a2:2 f2:1? | e2:2! g2:1? a2:3 | f2:2! c3:1? e2:2 g2:1? | d2:2! f2:1? g2:2 a2:1? | bb2:2! g2:2 a2:2 | d2:3! -:3",
-      d: "d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? d2:1? e2:1? -:1 | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:2? d2:1 d2:1?? | c2:2! -:4" },
-    // The choir. Nobody dares to move a foot, but one.
-    b: { bars: 8,
-      ch: "bb4:3 d5:3 | c5:3 e5:3 | d5:2 e5:1 f5:3! | e5:6 | f5:3! d5:3 | c5:3 a4:3 | bb4:2 a4:1 g4:3 | a4:5 -:1",
-      low: "bb3+f4:6 | c4+g4:6 | d4+g4:6 | c4+g4:6 | d4+bb4:6 | c4+f4:6 | bb3+d4:6 | d4+e4:3 c#4+e4:2 -:1",
-      gurdy: "bb2:6 | a2:3 c3:3 | b2:3 g2:3 | c3+g3:6 | bb2:6 | a2+f3:6 | g2+d3:3 d3:3? | a2+a3:5 -:1",
-      b: "bb2:6! | a2:3 c3:3? | b2:3 g2:3? | c3:3 g2:3? | bb2:6! | a2:6 | g2:3 d3:3? | a2:3! a2:2? -:1",
-      d: "c2:6! | c2:6? | c2:6 | c2:3? -:2 f2:1?? | c2:6! | c2:6? | c2:6 | c2:3? -:1 e2:1! e2:1?" },
-    // When they start again, they dance on, and the choir climbs with them instead of falling.
-    b2: { bars: 8,
-      ch: "bb4:3 d5:3 | c5:3 e5:3 | d5:2 e5:1 f5:3! | e5:6 | f5:3! d5:3 | c5:3 f5:3 | d5:2 e5:1 f5:3! | e5:3 c#5:2 -:1",
-      low: "bb3+f4:6 | c4+g4:6 | d4+g4:6 | c4+g4:6 | d4+bb4:6 | c4+f4:6 | bb3+d4:6 | d4+e4:3 c#4+e4:2 -:1",
-      hc: "d5:1! f5:1? -:1 f5:1 bb5:1? -:1 | c5:1! e5:1? -:1 e5:1 a5:1? -:1 | b4:1! d5:1? -:1 d5:1 g5:1? -:1 | c5:1! e5:1? g5:1? a5:1 g5:1? e5:1? | d5:1! f5:1? -:1 f5:1 bb5:1? -:1 | c5:1! f5:1? -:1 a5:1 g5:1? f5:1? | g5:1! d5:1? -:1 bb5:1 a5:1? g5:1? | a5:3/2! g5:1/2? e5:1 c#5:3",
-      bo: "-:2 bb4:1? -:2 d5:1? | -:2 a4:1? -:2 c5:1? | -:2 g4:1? -:2 b4:1? | -:6 | -:2 bb4:1? -:2 d5:1? | -:2 a4:1? -:3 | -:2 bb4:1? -:3 | -:3 a4:1 a4:1? -:1",
-      b: "bb2:2! f2:1? bb2:2 d3:1? | a2:2! e2:1? c3:2 a2:1? | b2:2! g2:1? g2:2 b2:1? | c3:2! g2:1? c3:3 | bb2:2! f2:1? bb2:2 d3:1? | a2:2! f2:1? a2:2 c3:1? | g2:2! d2:1? g2:2 bb2:1? | a2:2! e2:1? a2:1 -:2",
-      d: "c2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | c2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | c2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | c2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? -:2" },
-    // One of them tries a step of his own (three against two) and loses something.
+    in: { bars: 2, bass: boom("d3 a2 d3 a2"), drum: feet(2) },
+    a: { bars: 8, lead: OPEN, bones: CLACK, hand: chuck(`${CHUCK} d4+f4 d4+f4 c#4+e4 c#4+e4`), bass: boom(`${BOOM} f2 d3 a2 a2`), drum: feet(8) },
+    a2: { bars: 8, lead: HOME, bones: HOME, hand: chuck(`${CHUCK} c#4+e4 c#4+g4 d4+f4 d4+f4`), bass: boom(`${BOOM} c#3 a2 d3 a2`), drum: feet(8) },
+    b: { bars: 8, choir: SONG, hand: chuck(CLAP), bass: boom(SAT), drum: feet(8) },
+    a3: { bars: 8, lead: HOME, bones: CLACK, hand: chuck(`${CHUCK} c#4+e4 c#4+g4 d4+f4 d4+f4`), bass: boom(`${BOOM} c#3 a2 d3 a2`), drum: feet(8) },
     c: { bars: 8,
-      gurdy: "d3+a3:42? | -:6",
-      bo: "d5:2! a4:2? d5:2 | b4:1! d5:1? b4:1 g4:3 | d5:2! a4:2? f5:2 | e5:1! d5:1? b4:1 g4:1 -:2 | d5:2! f5:2? a5:2 | g5:1! f5:1? d5:1 b4:1 g4:1? d4:1? | e5:2! c#5:2? a4:2 | -:6",
-      org: "f4+a4:6? | g4+b4:6? | f4+a4:6? | g4+b4:6? | f4+a4:6? | g4+b4:6? | e4+g4:4? -:2 | -:6",
-      b: "d2:6! | d2:3! g2:3? | d2:6! | d2:3! g2:3? | d2:6! | d2:3! g2:3? | a2:4! -:2 | -:6",
-      d: "d2:2 e2:2? d2:2? | d2:2 -:1 d2:1?? -:2 | d2:2 e2:2? d2:2? | d2:2 -:1 d2:1?? f2:1? e2:1?? | d2:2 e2:2? d2:2? | d2:2 -:1 d2:1?? -:2 | d2:2 -:2 f2:1! e2:1? | f2:1? -:2 g2:3?" },
-    // Or the little organ thinks about the tune, upside down.
-    c2: { bars: 8,
-      gurdy: "d3+a3:42? | -:6",
-      pipe: "a4:1! f4:1 -:1 bb4:1 g4:1 -:1 | c5:1! a4:1 -:1 d5:3 | c5:3/2 bb4:1/2 a4:1 bb4:3/2 a4:1/2 g4:1 | a4:3 f4:2 -:1 | a4:1! f4:1 -:1 bb4:1 g4:1 -:1 | c5:1! a4:1 -:1 f5:3 | e5:3/2 d5:1/2 c#5:1 e5:3/2 c#5:1/2 a4:1 | d5:4 -:2",
-      bo: "-:2 d5:1?? -:2 d5:1?? | -:2 d5:1?? -:3 | -:6 | -:3 d5:1? d5:1?? -:1 | -:2 d5:1?? -:2 d5:1?? | -:2 d5:1?? -:3 | -:6 | -:3 a4:1? a4:1?? -:1",
-      b: "d2:3 g2:3? | f2:3 bb2:3? | g2:3 e2:3? | f2:3 d2:2? -:1 | d2:3 g2:3? | f2:3 d2:3? | a2:3 a2:3? | d2:4 -:2",
-      d: "d2:3 d2:3?? | d2:3 a2:3?? | d2:3 d2:3?? | d2:3 a2:3?? | d2:3 d2:3?? | d2:3 a2:3?? | d2:3 d2:3?? | d2:3 e2:1? e2:1?? -:1" },
-    // Home again, with all the curls on.
-    a3: { bars: 8,
-      hc: "d5:1! f5:1 -:1 e5:1! g5:1 -:1 | f5:1! a5:1 -:1 d5:1/4! c#5:11/4 | -:6 | -:6 | f5:1! a5:1 -:1 g5:1! bb5:1 -:1 | a5:1/2! g5:1/2? f5:1/2 e5:1/2? d5:1 f5:3! | g5:3/2! f5:1/2? e5:3/2! d5:1/2? c#5:2! | d5:3! -:3",
-      bo: "-:2 a4:1? -:2 a4:1? | -:2 a4:1? -:3 | g5:1! f5:1? e5:1 f5:1! e5:1? d5:1 | c#5:1/2! d5:1/2? e5:1/2 f5:1/2? g5:1 a5:1! -:2 | -:2 c5:1? -:2 d5:1? | -:2 a4:1? -:3 | bb4:2? g4:2? e5:2? | f5:1! d5:1? a4:1 d5:3",
-      ch: "a4:6? | d5:3? c#5:3? | d5:6? | e5:6? | c5:3? d5:3? | d5:6? | d5:4? c#5:2? | d5:4? -:2",
-      org: "f4+a4:3 e4+g4:3 | d4+f4:3 e4+a4:3 | d4+g4:3 d4+f4:3 | c#4+g4:6 | c4+a4:3 bb3+g4:3 | a3+f4:3 bb3+f4:3 | d4+g4:4 c#4+g4:2 | d4+f4:4 -:2",
-      b: "d2:2! a2:1? d2:2 a2:1?? | d2:2! d3:1? a2:2 e2:1? | bb2:2! g2:1? a2:2 f2:1? | e2:2! g2:1? a2:2 c#3:1? | f2:2! c3:1? bb2:2 d3:1? | a2:2! f2:1? d2:2 f2:1? | bb2:2! g2:2 a2:2 | d2:2! a2:1? d2:1 -:2",
-      d: "d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? d2:1? d2:1 | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:2? d2:1 d2:1?? | c2:2! d2:1?? d2:1? -:2" },
-    // Out of breath; and again.
-    d: { bars: 4,
-      gurdy: "d3+a3:24?",
-      b: "d2:2! a2:1? d2:2 a2:1?? | d2:2! a2:1? d2:2 a2:1?? | d2:2! a2:1? d2:2 a2:1?? | a2:3! -:3",
-      bo: "-:3 d5:1? f5:1? -:1 | -:6 | -:3 e5:1? g5:1? -:1 | -:6",
-      d: "d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? d2:1? f2:1?? d2:1?? | d2:2! d2:1?? d2:2? a2:1?? | d2:2! d2:1?? -:1 e2:1! e2:1?" },
-    d2: { bars: 4,
-      gurdy: "d3+a3:21? -:3",
-      hc: "d5:1? a4:1?? f4:1?? a4:1? f4:1?? d4:1?? | bb4:1? g4:1?? d4:1?? g4:3? | c#5:1? a4:1?? g4:1?? a4:1? g4:1?? e4:1?? | a4:3? -:3",
-      b: "d2:3! d2:3? | d2:3! d2:3? | d2:3! d2:3? | a2:3! -:3",
-      d: "d2:3 a2:3?? | d2:3 a2:3?? | d2:3 a2:3?? | d2:4 e2:1! e2:1?" }
+      pipe: "d5:2 f5:1? a4:2! e5:1? | d5:3 -:3 | c#5:2 e5:1? g4:2! d5:1? | c#5:3 -:3 | d5:2 f5:1? a4:3! | e5:2 g5:1? c#5:3! | f5:2 a5:1? d5:3! | e5:3 -:3",
+      drone: "a2+a3:46? -:2",
+      bones: "-:9 a5:1! a5:1? a5:1?? | -:9 a5:1! a5:1? a5:1?? | -:24",
+      drum: Array(8).fill("d2:3 d2:2?? a2:1??").join(" | ") },
+    b2: { bars: 8, choir: SONG, bones: "-:12 | -:3 g5:1? a5:1 a5:1?? | -:12 | -:3 f5:1? g5:1 g5:1?? | -:12", hand: chuck(CLAP), bass: boom(SAT), drum: feet(8) },
+    a4: { bars: 8, lead: HOME, pipe: octave(HOME, -1), hand: chuck(`${CHUCK} c#4+e4 c#4+g4 d4+f4 d4+f4`), bass: boom(`${BOOM} c#3 a2 d3 a2`), drum: feet(8) }
   },
-  form: ["in", "a", "a2", "b", ["c", "c2"], "a3", "b2", ["d", "d2"]], from: 1
+  form: ["in", "a", "a2", "b", "a3", "c", "b2", "a4"], from: 1
 };

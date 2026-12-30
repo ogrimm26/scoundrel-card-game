@@ -19,7 +19,7 @@ On the table (sheets are one row of frames):
   ace_flare     6 frames of 45x52, the crest's flame when an ace is turned up
   fire          4 frames of 32x20 stacked, flames along the top rail, repeated across
   embers        9x48, sparks that climb a side rail, repeated downwards
-  skull_armed   3 frames of 24x24, the skull on the foot of a deadly fight      pool_armed  65x80, the light behind it
+  skull_armed   3 frames of 24x24, the skull on the foot of a deadly fight      pool_armed  45x96, the light behind it
 """
 import math
 import os
@@ -449,7 +449,7 @@ def skull_armed():
 
 
 def pool_armed():
-    mc.FACE["armed"] = ["1d1129", "36182f", "4a1a2c", "74283b", "74283b"]
+    mc.FACE["armed"], mc.DEEP["armed"] = ["1d1129", "36182f", "4a1a2c", "74283b", "9c3d4c"], "1d1129"
     return mc.pool("armed")
 
 

@@ -18,14 +18,14 @@
 /* Short phones: a hair lower, so the heads clear the crest. */
 @media(max-height:660px) and (orientation:portrait){.playing-card{--lift:8px}}
 
-.suit-spade{--frame:url("./assets/cards/frame_spade.png");--crest:url("./assets/cards/crest_spade.png");--foot:url("./assets/cards/foot_spade.png");--arch:url("./assets/cards/arch_spade.png");--jamb:url("./assets/cards/jamb_spade.png");--pool:url("./assets/cards/pool_spade.png");--floor:url("./assets/cards/floor_spade.png");--back:#2b1a38;--shade:#1d1129;--face:#3a2347}
-.suit-club{--frame:url("./assets/cards/frame_club.png");--crest:url("./assets/cards/crest_club.png");--foot:url("./assets/cards/foot_club.png");--arch:url("./assets/cards/arch_club.png");--jamb:url("./assets/cards/jamb_club.png");--pool:url("./assets/cards/pool_club.png");--floor:url("./assets/cards/floor_club.png");--back:#1c2436;--shade:#121826;--face:#283249}
-.suit-heart{--frame:url("./assets/cards/frame_heart.png");--crest:url("./assets/cards/crest_heart.png");--foot:url("./assets/cards/foot_heart.png");--arch:url("./assets/cards/arch_heart.png");--jamb:url("./assets/cards/jamb_heart.png");--pool:url("./assets/cards/pool_heart.png");--floor:url("./assets/cards/floor_heart.png");--back:#36182f;--shade:#261020;--face:#482140}
-.suit-diamond{--frame:url("./assets/cards/frame_diamond.png");--crest:url("./assets/cards/crest_diamond.png");--foot:url("./assets/cards/foot_diamond.png");--arch:url("./assets/cards/arch_diamond.png");--jamb:url("./assets/cards/jamb_diamond.png");--pool:url("./assets/cards/pool_diamond.png");--floor:url("./assets/cards/floor_diamond.png");--back:#221d43;--shade:#161330;--face:#302a58}
+.suit-spade{--frame:url("./assets/cards/frame_spade.png");--crest:url("./assets/cards/crest_spade.png");--foot:url("./assets/cards/foot_spade.png");--arch:url("./assets/cards/arch_spade.png");--jamb:url("./assets/cards/jamb_spade.png");--pool:url("./assets/cards/pool_spade.png");--floor:url("./assets/cards/floor_spade.png");--under:url("./assets/cards/under_spade.png");--back:#2b1a38;--shade:#1d1129;--face:#3a2347}
+.suit-club{--frame:url("./assets/cards/frame_club.png");--crest:url("./assets/cards/crest_club.png");--foot:url("./assets/cards/foot_club.png");--arch:url("./assets/cards/arch_club.png");--jamb:url("./assets/cards/jamb_club.png");--pool:url("./assets/cards/pool_club.png");--floor:url("./assets/cards/floor_club.png");--under:url("./assets/cards/under_club.png");--back:#1c2436;--shade:#121826;--face:#283249}
+.suit-heart{--frame:url("./assets/cards/frame_heart.png");--crest:url("./assets/cards/crest_heart.png");--foot:url("./assets/cards/foot_heart.png");--arch:url("./assets/cards/arch_heart.png");--jamb:url("./assets/cards/jamb_heart.png");--pool:url("./assets/cards/pool_heart.png");--floor:url("./assets/cards/floor_heart.png");--under:url("./assets/cards/under_heart.png");--back:#36182f;--shade:#261020;--face:#482140}
+.suit-diamond{--frame:url("./assets/cards/frame_diamond.png");--crest:url("./assets/cards/crest_diamond.png");--foot:url("./assets/cards/foot_diamond.png");--arch:url("./assets/cards/arch_diamond.png");--jamb:url("./assets/cards/jamb_diamond.png");--pool:url("./assets/cards/pool_diamond.png");--floor:url("./assets/cards/floor_diamond.png");--under:url("./assets/cards/under_diamond.png");--back:#221d43;--shade:#161330;--face:#302a58}
 
 html body .playing-card.playing-card:is(.suit-spade,.suit-club,.suit-heart,.suit-diamond){
   background:var(--back);background-clip:padding-box;isolation:isolate;
-  border-image:var(--frame) 12/24px stretch;box-shadow:4px 4px 0 #0a0610}
+  border-image:var(--frame) 12/24px stretch;box-shadow:0 0 0 2px #0a0610}
 
 /* the alcove, back to front: back wall (the card's own background), pool of light, jambs, arch, step */
 html body .playing-card.playing-card:is(.suit-spade,.suit-club,.suit-heart,.suit-diamond):before{
@@ -34,7 +34,7 @@ html body .playing-card.playing-card:is(.suit-spade,.suit-club,.suit-heart,.suit
     var(--floor) var(--mid) var(--step)/194px 128px no-repeat,
     var(--arch) var(--mid) 0/194px 80px no-repeat,
     var(--jamb) var(--mid) 80px/194px 32px repeat-y,
-    var(--pool) var(--mid) var(--mid)/130px 160px no-repeat;
+    var(--pool) var(--mid) var(--mid)/90px 192px no-repeat;
   box-shadow:inset 2px 2px 0 var(--shade),inset -2px 0 0 var(--shade)}
 
 /* crest and foot */
@@ -42,13 +42,56 @@ html body .playing-card.playing-card:is(.suit-spade,.suit-club,.suit-heart,.suit
   content:"";display:block;position:absolute;inset:-16px 0 -14px;width:auto;height:auto;transform:none;z-index:-1;border:0;border-radius:0;opacity:1;pointer-events:none;image-rendering:pixelated;
   background:var(--crest) var(--mid) 0/38px 26px no-repeat,var(--foot) var(--mid) 100%/30px 18px no-repeat}
 
-/* The monster's flame burns on the crest: its old crimson mount is cut off, and the lower gem gives way to the foot. */
+/* The monster's flame burns on the crest: its old crimson mount is cut off. The lower gem has become the flame's light (below). */
 html body .playing-card.playing-card .grunt-flame{left:var(--mid15);clip-path:inset(0 0 12px)}
-html body .playing-card .grunt-gem{display:none}
 
 /* The 48px figure on whole art pixels, on the step. */
 html body .playing-card.playing-card.playing-card .card-center{inset:var(--art-y) auto auto var(--art-x);width:96px;height:96px}
 html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
+
+/* ---- the room's light on a card, and its shadow (art from tools/cards/make_light.py) ----
+   The page's root says whose flames burn (data-flame) and which side each seat is lit from: --lx 1 from the left, -1 from the
+   right, --ly 1 from above, -1 from below, --near 0 for a card with others between it and the flames (src/card-light.js). The
+   pictures are drawn for light from the upper left and turned over for the rest. */
+[data-flame="torch"]{--rim-top:url("./assets/cards/rim_torch_top.png");--rim-side:url("./assets/cards/rim_torch_side.png");--rim-foot:url("./assets/cards/rim_torch_foot.png");--rim-far:url("./assets/cards/rim_torch_far.png");--rim-flare:url("./assets/cards/rim_torch_flare.png");--rim-dock:url("./assets/cards/rim_torch_dock.png")}
+[data-flame="candle"]{--rim-top:url("./assets/cards/rim_candle_top.png");--rim-side:url("./assets/cards/rim_candle_side.png");--rim-foot:url("./assets/cards/rim_candle_foot.png");--rim-far:url("./assets/cards/rim_candle_far.png");--rim-flare:url("./assets/cards/rim_candle_flare.png");--rim-dock:url("./assets/cards/rim_candle_dock.png")}
+[data-flame="drowned"]{--rim-top:url("./assets/cards/rim_drowned_top.png");--rim-side:url("./assets/cards/rim_drowned_side.png");--rim-foot:url("./assets/cards/rim_drowned_foot.png");--rim-far:url("./assets/cards/rim_drowned_far.png");--rim-flare:url("./assets/cards/rim_drowned_flare.png");--rim-dock:url("./assets/cards/rim_drowned_dock.png")}
+[data-flame="blood"]{--rim-top:url("./assets/cards/rim_blood_top.png");--rim-side:url("./assets/cards/rim_blood_side.png");--rim-foot:url("./assets/cards/rim_blood_foot.png");--rim-far:url("./assets/cards/rim_blood_far.png");--rim-flare:url("./assets/cards/rim_blood_flare.png");--rim-dock:url("./assets/cards/rim_blood_dock.png")}
+.playing-card{--lx:1;--ly:1;--near:1}
+.seat-0{--lx:var(--lx0,1);--ly:var(--ly0,1);--near:var(--near0,1)}
+.seat-1{--lx:var(--lx1,-1);--ly:var(--ly1,1);--near:var(--near1,1)}
+.seat-2{--lx:var(--lx2,1);--ly:var(--ly2,1);--near:var(--near2,1)}
+.seat-3{--lx:var(--lx3,-1);--ly:var(--ly3,1);--near:var(--near3,1)}
+.card-light,.card-shade{position:absolute;inset:-14px;pointer-events:none;image-rendering:pixelated}
+.card-light{z-index:-1;transform:scale(var(--lx),var(--ly));padding:24px 0;
+  background:var(--rim-top) 0 0/132px 24px no-repeat border-box,var(--rim-foot) 0 100%/24px 24px no-repeat border-box,
+    var(--rim-side) 0 0/24px 310px no-repeat content-box,var(--rim-far) 100% 0/14px 310px no-repeat content-box}
+/* A flicker reaches a little further in: the same few steps as the flames on the wall, each card at its own moment. */
+.card-light:before{content:"";position:absolute;left:0;top:24px;bottom:24px;width:24px;background:var(--rim-flare) -24px 0/24px 310px no-repeat;animation:rim-flare 2.32s step-end calc(var(--i,0)*-.83s) infinite}
+@keyframes rim-flare{11%,57%{background-position-x:0}19%,66%{background-position-x:-24px}}
+/* A monster's own flame shines on its crest and along the rail, on the flame's clock (skeleton-idle.css). */
+.playing-card.suit-spade{--glow:url("./assets/cards/glow_spade.png")}
+.playing-card.suit-club{--glow:url("./assets/cards/glow_club.png")}
+html body .playing-card.playing-card .grunt-gem{display:block;left:-14px;right:-14px;top:-16px;bottom:auto;width:auto;height:32px;
+  background:var(--glow) var(--mid) 0/106px 64px no-repeat;animation:crest-glow 2.07s step-end calc(var(--clock,0s) - var(--i,0)*.6s) infinite}
+@keyframes crest-glow{0%,33.33%,66.67%{background-position-y:0}16.91%,50.24%,83.57%{background-position-y:-32px}}
+/* The shadow on the wall behind it, away from the light and longest below. Beside the card it is solid for half the gap, so two
+   that fall towards each other meet without a seam, and its edge ends short of the ring round the next card. As the card comes
+   off the wall the shadow stays where it was, and what opens between them is dark. It keeps the card's own time, so what stops the card has to stop it too. */
+.card-shade{z-index:-1;transform:scaleX(var(--lx))}
+.card-shade:before,.card-shade:after{content:"";position:absolute}
+.card-shade{--half:calc(var(--gap,16px)/2)}
+.card-shade:before{left:10px;right:calc(var(--half)*-1);top:100%;height:40px;padding:0 0 0 16px;
+  background:url("./assets/cards/cast_foot_l.png") 0 0/16px 32px no-repeat border-box,
+    url("./assets/cards/cast_foot.png") 0 0/16px 32px repeat-x content-box,linear-gradient(#0a0610 0 0) 0 0/100% 0 no-repeat content-box}
+.card-shade:after{left:100%;top:20px;bottom:0;width:calc(var(--gap,16px) - 4px);
+  background:linear-gradient(#0a0610 0 0) 0 4px/var(--half) 100% no-repeat,url("./assets/cards/cast_gap.png") 0 0/4px 4px}
+@keyframes shade-float{0%,96%,to{background-position-y:0,0,0;background-size:16px 32px,16px 32px,100% 0}36%,84%{background-position-y:2px,2px,0;background-size:16px 32px,16px 32px,100% 2px}48%{background-position-y:4px,4px,0;background-size:16px 32px,16px 32px,100% 4px}}
+@keyframes shade-rise{0%{background-position-y:4px,4px,0;background-size:16px 32px,16px 32px,100% 4px}35%{background-position-y:8px,8px,0;background-size:16px 32px,16px 32px,100% 8px}70%,to{background-position-y:6px,6px,0;background-size:16px 32px,16px 32px,100% 6px}}
+/* What stands in the niche throws its own shape on the wall behind it, down and to the right. */
+.playing-card :is(.grunt-art,.potion-art){background:var(--under) 0 0/100% 100%}
+.playing-card :is(.grunt-sprite,.potion-sprite){filter:drop-shadow(12px 4px 0 var(--shade))}
+.playing-card .weapon-sprite{filter:drop-shadow(14px 8px 0 var(--shade))}   /* it hangs further from the wall */
 
 /* Light on the metal. .card-shine covers the frame (and 8px under it, see the hover below) and never takes a tap.
    :after is a star on the crest's jewel, once in a while and out of step with the other cards; :before is a band of light
@@ -80,7 +123,12 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 #app .hud{position:relative}
 #app .px-modal:before{content:"";position:absolute;top:-16px;left:var(--mid15);width:30px;height:18px;pointer-events:none;image-rendering:pixelated;background:url("./assets/cards/foot_heart.png") 0 0/100% 100%}
 #app .end-modal.won h2{color:#f6e3a4}
-#app .hud:before{content:"";position:absolute;top:-14px;left:var(--mid15);width:30px;height:18px;pointer-events:none;image-rendering:pixelated;background:url("./assets/cards/foot_heart.png") 0 0/100% 100%}
+#app .hud:before{content:"";position:absolute;inset:-14px -10px -10px;padding:24px 0 20px;pointer-events:none;image-rendering:pixelated;
+  background:url("./assets/cards/foot_heart.png") var(--mid) 0/30px 18px no-repeat border-box,var(--rim-dock,none) 0 0/6px 120px no-repeat content-box,var(--rim-dock,none) 100% 0/6px 120px no-repeat content-box}
+/* The dock hangs on the same wall: both its sides catch the room's light (above), and its shadow falls all round and below. */
+#app .hud:after{content:"";position:absolute;z-index:-1;inset:-4px -26px -42px;padding:0 16px 32px;pointer-events:none;image-rendering:pixelated;
+  background:url("./assets/cards/cast_side.png") 100% 0/16px 16px repeat-y content-box border-box,url("./assets/cards/cast_side_l.png") 0 0/16px 16px repeat-y content-box border-box,
+    url("./assets/cards/cast_foot.png") 0 100%/16px 32px repeat-x border-box content-box}
 /* Whole-pixel pips between two dark brass caps. */
 #app .hp{justify-content:space-between}
 #app .hp-pips:before,#app .hp-pips:after{content:"";flex:none;width:4px;height:16px;background:linear-gradient(#8e6a34 0 4px,#5a3c2c 0)}
@@ -92,13 +140,15 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 #app .rules-content li{border-top-color:#5a3c2c}
 
 /* A mouse or the keyboard comes to a card: it rises off the table, light crosses its frame and its jewel flashes. */
-@keyframes card-rise{0%{transform:translateY(-4px);box-shadow:4px 8px 0 var(--void),0 0 0 2px var(--void)}35%{transform:translateY(-8px);box-shadow:4px 12px 0 var(--void),0 0 0 2px var(--void)}70%,to{transform:translateY(-6px);box-shadow:4px 10px 0 var(--void),0 0 0 2px var(--void)}}
+@keyframes card-rise{0%{transform:translateY(-4px)}35%{transform:translateY(-8px)}70%,to{transform:translateY(-6px)}}
 #app .playing-card:focus-visible{outline:2px solid var(--bone-light);outline-offset:4px}
 #app .playing-card.playing-card:focus-visible:not(:disabled,.pressed,.armed){animation:card-rise .12s step-end both}
+#app .playing-card.playing-card:focus-visible:not(:disabled,.pressed,.armed) .card-shade:before{animation:shade-rise .12s step-end both}
 #app .playing-card:focus-visible:not(.armed) .card-shine:before{animation:frame-sheen .3s step-end backwards}
 #app .playing-card:focus-visible:not(.armed) .card-shine:after{animation:gem-glint .3s step-end .12s backwards}
 @media(hover:hover){
   #app .playing-card.playing-card:hover:not(:disabled,.pressed,.armed){animation:card-rise .12s step-end both}
+  #app .playing-card.playing-card:hover:not(:disabled,.pressed,.armed) .card-shade:before{animation:shade-rise .12s step-end both}
   #app .playing-card:hover:not(:disabled,.armed) .card-shine:before{animation:frame-sheen .3s step-end backwards}
   #app .playing-card:hover:not(:disabled,.armed) .card-shine:after{animation:gem-glint .3s step-end .12s backwards}
   /* Its lower edge leaves the pointer behind as it rises: the shine still holds it, or the card would hop for ever. */
@@ -107,5 +157,5 @@ html body .playing-card.playing-card.playing-card .card-center>*{margin:0}
 
 /* The rank stays on top where a small card pushes the figure under it. */
 html body .playing-card.playing-card.playing-card .corner{z-index:2}
-@media(prefers-reduced-motion:reduce){.card-shine:before,.card-shine:after,#app .seat:after{animation:none!important}
+@media(prefers-reduced-motion:reduce){.card-light:before,.grunt-gem,.card-shade:before{animation:none!important}.card-shine:before,.card-shine:after,#app .seat:after{animation:none!important}
   #app .playing-card.playing-card:is(:hover,:focus-visible):not(:disabled,.pressed){animation:none}}
