@@ -72,7 +72,8 @@ html body:before,html body:after{display:none}
 @keyframes metal-glint{0%{background-position-x:-28px}14%{background-position-x:calc(20% - 28px)}28%{background-position-x:20%}42%{background-position-x:45%}57%{background-position-x:70%}71%{background-position-x:95%}85%{background-position-x:calc(100% + 28px)}}
 
 /* ---- the screen ---- */
-#app{height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);
+/* The frames and shadows that hang over the edge are cut there: a phone would take them for page, and let itself be pinched smaller. */
+#app{overflow:clip;height:100vh;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #app .game-shell{position:static;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);max-width:none;width:100%;margin:0;padding:0 8px 4px;min-height:0}
 
@@ -265,7 +266,7 @@ html body .playing-card.skeleton-card .card-center,html body .playing-card.potio
 #app .px-modal .choice-list{display:grid;gap:8px;margin-top:14px}
 #app .px-modal .choice-list.two{display:flex;flex-wrap:wrap}   /* side by side, or under each other where the text is enlarged */
 #app .px-modal .choice-list.two>*{flex:1 1 0}
-#app .rules-content{list-style:none;margin:0;padding:0 4px 0 0;max-height:min(74vh,640px);overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
+#app .rules-content{list-style:none;margin:0;padding:0 10px 0 0;max-height:min(74vh,640px);overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--dusty) transparent;scrollbar-width:thin}
 #app .rules-content:focus-visible{outline:2px solid var(--bone-light)}
 #app .rules-content li{padding:10px 0 12px;border-top:2px solid var(--violet-dark)}
 #app .rules-content .l-sum{justify-content:flex-start;margin-bottom:4px;padding-left:2px}
