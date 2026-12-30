@@ -34,6 +34,8 @@ body:has(.overlay) #scene-title{visibility:hidden}
 .fx-pip{position:fixed}
 /* About to be lost: still lit, as on the bar itself (ui.css). */
 .fx-doomed{background:linear-gradient(#f2907f 0 4px,#c8424f 0 12px,#9c3d4c 0)}
+/* All the particles (particles-view.js), over the cards and under the numbers. */
+.fx-particles{position:absolute;left:0;top:0;z-index:2;pointer-events:none;image-rendering:pixelated}
 .fx-mote{position:absolute;width:var(--p);height:var(--p)}
 /* A bar that has just filled catches the light, pip by pip. */
 .fx-shimmer{visibility:hidden;background:linear-gradient(#fffaf0 0 4px,#f2907f 0 12px,#c8424f 0)}
