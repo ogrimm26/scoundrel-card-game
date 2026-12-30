@@ -6,6 +6,8 @@ import { moodOf } from "./light.js";
 import { airOfScene, DEPTHS } from "./sounds/air.js";
 import { musicOfRun } from "./music.js";
 import { playSound, soundLead } from "./sound.js";
+import { rush, rubble } from "./particles.js";
+import { createSpray, P } from "./particles-view.js";
 import "./scene.css";
 
 // Draws the dungeon scene on its own fixed layer outside #app, so the full re-render on every click
@@ -22,6 +24,7 @@ const FLAME_SHEET_H = Object.values(FLAME_SPRITES).reduce((h, f) => h + f.h, 0);
 const nameOf = (slug, up) => up ? `${slug}_tall` : slug;
 
 let root = null;
+const dust = createSpray(() => root);   // what goes past you on the way down, behind the cards
 let current = null;    // the scene the game is in
 let painted = null;    // the scene on screen, which lags behind current during a descent
 let tall = null;
@@ -83,6 +86,7 @@ function mount() {
   root.style.setProperty("--fh", FLAME_SHEET_H);
   root.innerHTML = '<div class="scene-drop"><div class="scene-stage"><div class="scene-back"></div><div class="scene-flames"></div><i class="scene-shaft"></i></div></div>';
   document.body.prepend(root);
+  dust.warm();
   const title = document.createElement("div");
   title.id = "scene-title";
   title.setAttribute("role", "status");
@@ -131,11 +135,14 @@ function descend(index) {
   snuff();
   void root.offsetWidth;
   root.classList.add("falling");
+  const w = innerWidth / P, h = innerHeight / P;
+  dust.add(rush({ w, h, n: 90, over: (FALL_MS + LAND_MS * 0.4) / 1000 }));
   descentTimers = [
     setTimeout(() => {   // only the stair is on screen now, the same stretch of it above the new room as below the old one
       paint(index, performance.now() + LAND_MS - 140);
       root.classList.replace("falling", "landing");
     }, FALL_MS),
+    setTimeout(() => dust.add(rubble({ w, n: 40, over: 0.5 })), FALL_MS + LAND_MS - 60),   // you have come down hard
     setTimeout(toll, TOLL_AT - soundLead()),
     setTimeout(endDescent, FALL_MS + LAND_MS + 40)
   ];

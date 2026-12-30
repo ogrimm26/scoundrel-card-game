@@ -2,6 +2,12 @@
 
 The number is the one in the game's menu. It comes from `package.json`.
 
+## 1.2.0 (30 December 2026)
+
+- **Particles.** Sparks fly along the cut of your weapon and hop on the dock, embers rise off a burning card and hang in the air after it is gone, potions splash, shields break into gold, and a tyrant goes out in a storm of violet and gold. Dust and grit come down with the heavy blows, and streak past you on the way to a deeper room.
+- **Quiet light.** An ace, the two blades with runes and the great potion give off a little light of their own.
+- **Rockets** over the castle when you make it out.
+
 ## 1.1.0 (30 December 2026)
 
 - **A new soundtrack.** Four short tunes in place of four long ones, all from the same five notes: a waltz by candlelight for the castle, and a creeping dance, a polka and a tango for the dungeon. Each takes half a minute or a little more, ends with two knocks and goes round.

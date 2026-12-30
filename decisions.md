@@ -140,6 +140,16 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - [AnimSchool — Breathing Life into Idle Animations](https://blog.animschool.edu/2024/06/14/breathing-life-into-idle-animations/): base loop, body-driven overlap, secondary motion, and variation across several loops.
 - [Adafruit — Sprite Animation Fundamentals](https://learn.adafruit.com/makecode-arcade-pixel-animation/sprite-animation-fundamentals): idle as a reusable game animation cycle, from breathing/blinking to more expressive fidgets.
 
+## Particles
+
+- They come from something: a blade, a fire, a flask, a shield, a foot on the floor. They fly the way it was going, and fall, hop or rise as that would. Nothing glitters for no reason.
+- Whole art pixels in the game's own colours. They cool from hot to cold through a row of colours; they never fade, and nothing is half transparent.
+- More for more: a dagger throws a few, a greatsword a shower, and the tyrant's end is the most the game has. An ordinary move stays ordinary.
+- They lie over the cards and under the numbers. What a card costs and what a blow took can always be read.
+- A tap never waits for them and never cuts them off. They are gone within three seconds, most within one.
+- On a table where nothing happens only an ace, a blade with runes and the great potion give off light, a speck at a time.
+- With reduced motion there are none. A phone that can't keep up gets half as many.
+
 ## The end of a run
 
 - Both endings show the same castle, so the picture tells you which one you got: sunlit, its gate open, for a win; black under a blood moon, with the skeleton that killed you before it, for a loss. The words under it stay short.

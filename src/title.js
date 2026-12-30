@@ -10,6 +10,8 @@ import { playSound, wakeEarly } from "./sound.js";
 import { airOfTitle } from "./sounds/air.js";
 import { musicOfTitle } from "./music.js";
 import { feelNow } from "./haptics.js";
+import { stream } from "./particles.js";
+import { createSpray, P } from "./particles-view.js";
 import "./title.css";
 
 const TICK_MS = 80;
@@ -20,6 +22,7 @@ let root = null, stage = null, ctx = null;
 let form = "tall", base = 2;
 let won = 0;
 let air = null, timer = null, last = 0;
+const spray = createSpray(() => root);
 let going = null;                  // on the way in: { timers, done }
 
 export const titleUp = () => Boolean(root);
@@ -143,6 +146,8 @@ export function goIn(done) {
   clearTimeout(timer);
   timer = null;
   root.classList.add("going");
+  const gate = stage.querySelector(".t-gate").getBoundingClientRect();
+  spray.add(stream({ x: (gate.left + gate.width / 2) / P, y: (gate.top + gate.height / 2) / P }));
   going = { done, timers: [
     ...GO_IN.map(([ms, zoom]) => setTimeout(() => put(zoom), ms)),
     setTimeout(arrive, GO_IN_MS)
