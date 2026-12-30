@@ -147,7 +147,8 @@ The first animation prototype is one cute-gothic skeleton grunt. The previous hi
 - More for more: a dagger throws a few, a greatsword a shower, and the tyrant's end is the most the game has. An ordinary move stays ordinary.
 - They lie over the cards and under the numbers. What a card costs and what a blow took can always be read.
 - A tap never waits for them and never cuts them off. They are gone within three seconds, most within one.
-- On a table where nothing happens only an ace, a blade with runes and the great potion give off light, a speck at a time.
+- On a table where nothing happens only an ace, a blade with runes and the great potion give off light, a speck at a time, and the small lights of the room float about: fireflies, wisps, the window's colours, embers. Each room has its own, and a tyrant turns them all to embers.
+- Those lights are slow and few, never on the dock, and most of them are behind the cards. They glow and go dark by turns, and they shy away from a finger and a blow. The air lit round them is the one thing that shows what is behind it.
 - With reduced motion there are none. A phone that can't keep up gets half as many.
 
 ## The end of a run
